@@ -71,8 +71,14 @@ export function nextTransfer(waiting, blocked) {
 	for (const job of waiting) if (job[1] === "remove") return job;
 }
 
+export function automaticDownloads(likes, ignored, saved) {
+	const skip = new Set(ignored);
+	return likes.filter((id) => !skip.has(id) && !saved.has(id));
+}
+
 export function useDownloads(account, library, fav, ui, notify, api) {
 	const key = storageKey(account);
+	const blockedHint = api.mobileDownloads ? ui.waitNetwork : ui.wifiNeeded;
 	const queue = useRef(null);
 	const [saved, setSaved] = useState(new Set());
 	const [jobs, setJobs] = useState(new Set());
@@ -88,6 +94,39 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 			notify(ui.storageError);
 		}
 	}
+	// Native jobs own their queue across WebView pauses and process restarts.
+	// Only read progress while a batch is pending and the UI is visible.
+	async function background(state, kind, ids) {
+		const result = await api.background({ kind, ids, revision: state.revision });
+		if (queue.current !== state || !result || result.revision < state.revision)
+			return;
+		state.revision = result.revision;
+		state.saved = new Set(result.saved);
+		setSaved(state.saved);
+		setJobs(new Set(result.pending));
+		if (result.failed) notify(ui.downloadFailed);
+		else if (kind === "remove") notify(ui.downloadRemoved);
+	}
+	const watching = !!api.background && ready && jobs.size > 0;
+	useEffect(() => {
+		const state = queue.current;
+		if (!watching || !state) return;
+		const refresh = () => {
+			if (document.hidden || state.reading) return;
+			state.reading = true;
+			background(state, "status")
+				.catch(() => {})
+				.finally(() => {
+					state.reading = false;
+				});
+		};
+		const timer = setInterval(refresh, 800);
+		document.addEventListener("visibilitychange", refresh);
+		return () => {
+			clearInterval(timer);
+			document.removeEventListener("visibilitychange", refresh);
+		};
+	}, [key, watching]);
 	useEffect(() => {
 		setReady(false);
 		setJobs(new Set());
@@ -105,12 +144,15 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 		};
 		queue.current = state;
 		setAuto(!!settings.auto);
-		api
-			.list()
-			.then((ids) => {
+		const initial = api.background
+			? background(state, "status")
+			: api.list().then((ids) => {
+					state.saved = new Set(ids);
+				});
+		initial
+			.then(() => {
 				if (queue.current !== state) return;
-				state.saved = new Set(ids);
-				setSaved(new Set(ids));
+				setSaved(state.saved);
 				setReady(true);
 			})
 			.catch(() => notify(ui.downloadFailed));
@@ -138,19 +180,8 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 				else state.saved.delete(id);
 				setSaved(new Set(state.saved));
 				if (!save && !state.waiting.size) notify(ui.downloadRemoved);
-			} catch (error) {
-				if (save && error === "downloadNetwork" && api.networkAvailable) {
-					// The active network changed while the native transfer was running.
-					if (queue.current !== state) return;
-					if (
-						kind !== "auto" ||
-						(state.settings.auto && state.settings.likes.includes(id))
-					)
-						state.waiting.set(id, kind);
-					const allowed = await api.networkAvailable();
-					if (queue.current !== state) return;
-					blocked.current = !allowed;
-				} else state.failed = true;
+			} catch {
+				state.failed = true;
 			}
 			state.active.delete(id);
 			if (queue.current === state) {
@@ -165,6 +196,10 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 	function enqueue(ids, kind) {
 		const state = queue.current;
 		if (!state || !ready) return;
+		if (api.background) {
+			background(state, kind, ids).catch(() => notify(ui.downloadFailed));
+			return;
+		}
 		for (const id of ids) {
 			if (state.active.has(id) || state.saved.has(id) === (kind !== "remove"))
 				continue;
@@ -178,6 +213,7 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 		const state = queue.current;
 		if (!state || !ready || !key) return;
 		if (api.offline) {
+			if (!auto && state.settings.auto && api.background) enqueue([], "auto");
 			state.settings.auto = auto;
 			persist(state);
 			return;
@@ -192,9 +228,11 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 		for (const [id, kind] of state.waiting)
 			if (kind === "auto" && (!auto || !liked.has(id)))
 				state.waiting.delete(id);
-		const skip = new Set(ignored);
+		// Native jobs can wait for Wi-Fi even after the WebView has gone away.
 		enqueue(
-			auto && !api.blocked ? likes.filter((id) => !skip.has(id)) : [],
+			auto && (api.background || !api.blocked)
+				? automaticDownloads(likes, ignored, state.saved)
+				: [],
 			"auto",
 		);
 	}, [ready, key, auto, fav, library, api.offline, api.blocked]);
@@ -204,7 +242,7 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 		const remove = saved.has(t.remote);
 		if (!state || !ready || jobs.has(t.remote) || (api.offline && !remove))
 			return;
-		if (!remove && api.blocked) return notify(ui.wifiNeeded);
+		if (!remove && api.blocked) return notify(blockedHint);
 		const individual = new Set(state.settings.individual);
 		if (remove) individual.delete(t.remote);
 		else individual.add(t.remote);
@@ -288,7 +326,7 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 					: ui.download,
 			start() {
 				if (!state || disabled || done) return;
-				if (api.blocked && count < unique.length) return notify(ui.wifiNeeded);
+				if (api.blocked && count < unique.length) return notify(blockedHint);
 				if (autoFavorites) state.settings.ignored = [];
 				state.settings.lists = [
 					...(state.settings.lists || []).filter((l) => l.key !== list.key),
@@ -308,7 +346,12 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 			setAuto(value);
 		},
 		ready,
-		paused: api.blocked && jobs.size > 0,
+		waiting:
+			api.blocked && jobs.size
+				? api.mobileDownloads
+					? ui.waitNetwork
+					: ui.waitWifi
+				: null,
 		saved,
 		jobs,
 		toggle,

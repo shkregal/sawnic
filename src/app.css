@@ -879,7 +879,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 .num {
 	display: grid;
 	place-items: center;
-	width: 31px;
+	width: var(--number-width);
 	flex-shrink: 0;
 	color: var(--muted);
 	font-size: 13px;
@@ -2136,6 +2136,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 
 /* Playback controls share the existing track button and keyboard focus. */
 .trackLead {
+	--number-width: 31px;
 	display: flex;
 	align-items: center;
 	position: relative;
@@ -2159,6 +2160,10 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 }
 .trackGlyph {
 	opacity: 0;
+}
+/* Center the triangle's visual weight without moving the pause or level bars. */
+.trackGlyph.lucide-play path {
+	transform: translateX(1px);
 }
 .equalizer {
 	height: 17px;
@@ -2222,9 +2227,9 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 .trackLead .equalizer {
 	color: var(--accent);
 }
-@container (min-width: 551px) {
+@container (width > 550px) {
 	.tracks:not(.mini, .queue) .numbered .trackAction {
-		width: 31px;
+		width: var(--number-width);
 		background: none;
 		color: var(--ink);
 	}
@@ -2244,7 +2249,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 }
 .prefTabs {
 	display: grid;
-	grid-template-columns: 0.9fr 0.78fr 1.07fr 1.23fr 1.05fr;
+	grid-template-columns: repeat(5, minmax(0, 1fr));
 	padding: 4px;
 	gap: 2px;
 	border-radius: 13px;
@@ -2265,6 +2270,9 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 	font-size: 12px;
 	font-weight: 520;
 	letter-spacing: -0.02em;
+}
+.settingsDrawer:lang(ru) {
+	width: min(558px, 100%);
 }
 .prefTabs [aria-selected="true"] {
 	color: var(--ink);

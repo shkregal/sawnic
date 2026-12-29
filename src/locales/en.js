@@ -7,6 +7,7 @@ export default {
 	mobileDownloadsHint:
 		"When off, music downloads wait for Wi-Fi. You can still stream.",
 	waitWifi: "Waiting for Wi-Fi",
+	waitNetwork: "Waiting for network",
 	wifiNeeded: "Connect to Wi-Fi or allow mobile downloads in Settings.",
 	searchCollection: "Search by song, artist or album",
 	favoritesShort: "Date liked",

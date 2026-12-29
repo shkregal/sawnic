@@ -425,9 +425,8 @@ function App() {
 	}, [account?.user, account?.server, options?.mobileDownloads]);
 	const files = useDownloads(account, tracks, likes, ui, notify, {
 		blocked: !canDownload,
-		networkAvailable: () => window.refreshDownloads?.(),
-		list: async () => account.downloads,
-		change: (id, save) => call("download", { id, save }),
+		mobileDownloads: options?.mobileDownloads,
+		background: (batch) => call("download", batch),
 		offline: account?.offline,
 	});
 	const { saved, jobs } = files;

@@ -8,6 +8,7 @@ export default {
 	mobileDownloadsHint:
 		"Если выключено, музыка скачивается по Wi-Fi. Слушать онлайн можно в любой сети.",
 	waitWifi: "Ожидание Wi-Fi",
+	waitNetwork: "Ожидание сети",
 	wifiNeeded:
 		"Подключись к Wi-Fi или разреши загрузки через мобильную сеть в настройках.",
 	searchCollection: "Трек, исполнитель или альбом",

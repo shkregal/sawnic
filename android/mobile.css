@@ -814,7 +814,10 @@ main > h2 {
 	gap: 2px;
 }
 .collectionInfo small {
-	font-variant-numeric: tabular-nums;
+	line-height: 1.25;
+	white-space: normal;
+	text-align: center;
+	text-wrap: balance;
 }
 .collectionDownload {
 	color: var(--muted);

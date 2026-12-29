@@ -17,12 +17,11 @@ Under **Assets**, choose **one file** for your device. Each package includes eve
 
 The Windows installer is unsigned. The Android package is signed. The `.yml` and `.blockmap` files are for automatic updates. To verify a download, compare its SHA-256 hash with the entry in `SHA256SUMS.txt`.
 
-## What’s new in 0.5.7
+## What’s new in 0.5.8
 
-- **Offline listening** — Download all of Favorites or a playlist in one go. Search and sort the list to choose what to play. Downloads still include the whole collection.
-- **Android** — Music downloads wait for Wi-Fi or Ethernet by default. You can still stream over mobile data. Turn on **Settings → General → Download over mobile data** to allow downloads on the go.
-- **Desktop** — Use the side buttons on your mouse to move between pages. In **Settings → Sound**, choose how **Previous** works and whether to show the speed controls.
-- **Linux** — Opening the AppImage twice in extract-and-run mode no longer leaves the first window without sound.
+- **Android downloads** can continue when you leave Sawnic or lock the screen. If Android interrupts a batch, Sawnic remembers the queue for that account and skips completed files when it resumes.
+- **Favorites and playlists** on Android use normal spacing in the track count and download status. The status shows whether Sawnic is waiting for Wi-Fi or a network connection.
+- **Desktop** settings tabs have equal widths. The play icon is centered in the track number column and over the artwork in narrow windows.
 
 ## Screenshots
 
@@ -30,7 +29,7 @@ The Windows installer is unsigned. The Android package is signed. The `.yml` and
 
 <p align="center">
   <img src="docs/screenshots/desktop-favorites.png" width="74%" alt="Desktop Favorites with download and sort controls, and a heart beside the lyrics button">
-  <img src="docs/screenshots/android-favorites.png" width="22%" alt="Android Favorites with download, sort, shuffle, play and search controls">
+  <img src="docs/screenshots/android-favorites.png" width="22%" alt="Android Favorites with a partially downloaded collection waiting for Wi-Fi">
 </p>
 
 ### Desktop
@@ -52,7 +51,7 @@ The Windows installer is unsigned. The Android package is signed. The `.yml` and
   <img src="docs/screenshots/android-player.png" width="32%" alt="Now playing with album art, playback controls, audio output, lyrics and queue">
 </p>
 
-*The Favorites screenshots show 0.5.7. The other views show 0.5.1. All screenshots use demo libraries on Linux and Android 14.*
+*The Favorites screenshots show 0.5.8. The other views show 0.5.1. All screenshots use demo libraries on Linux and Android 14.*
 
 ## First listen
 
@@ -86,6 +85,7 @@ Choose **Dark**, **Light**, **OLED black** or **Linen** in **Settings → Appear
 - **Audio output** opens from the Cast icon at the top of Home or in the full player. It selects Android audio devices such as your phone or connected headphones. Chromecast streaming is not included.
 - **Background playback** works with the screen locked. Use the media notification or headset controls. The app pauses when it loses audio focus or headphones disconnect.
 - **Downloads** use Wi-Fi or Ethernet by default. To allow offline music downloads over cellular, turn on **Settings → General → Download over mobile data**. This applies to individual songs, full collections and automatic favorites. Streaming uses its own quality settings.
+- **Background downloads** can pause when Android restricts background activity. After a force stop or reboot, open Sawnic to resume. If you did not save your sign-in, log in to the same account first. An interrupted track starts downloading again from the beginning. Signing out clears pending transfers.
 - **Favorites and playlists** have a download button by the track count. It saves the entire list once, even during a search. Tap the sort label for ordering options or the arrow to reverse the order. Play and Shuffle use the matching tracks. Search by song, artist or album.
 - **Streaming quality** is set separately for Wi-Fi and mobile data. The defaults are Original and 128 kbps. Bitrate limits require transcoding on the server.
 - **Updates** appear on startup or in **Settings → General**. Confirm the Android installation prompt to keep your data.

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+	automaticDownloads,
 	batchStatus,
 	nextTransfer,
 	offlineLibrary,
@@ -123,4 +124,13 @@ test("Wi-Fi restrictions stop manual and automatic transfers while allowing loca
 	waiting.delete("one");
 	assert.equal(nextTransfer(waiting, true), undefined);
 	assert.deepEqual(nextTransfer(waiting, false), ["two", "auto"]);
+});
+
+test("rebuilding automatic downloads skips saved and deliberately removed favorites", () => {
+	const saved = new Set(["a", "other"]);
+	const likes = ["a", "b", "c", "d"];
+	assert.deepEqual(automaticDownloads(likes, ["c"], saved), ["b", "d"]);
+	saved.add("b");
+	assert.deepEqual(automaticDownloads(likes, ["c"], saved), ["d"]);
+	assert.deepEqual(automaticDownloads(likes, [], saved), ["c", "d"]);
 });

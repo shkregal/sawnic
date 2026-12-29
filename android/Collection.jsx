@@ -183,9 +183,7 @@ export function Collection({
 						/>
 					)}
 					{batch?.working && (
-						<small role="status">
-							{files.paused ? ui.waitWifi : batch.label}
-						</small>
+						<small role="status">{files.waiting || batch.label}</small>
 					)}
 				</div>
 			)}

@@ -21,6 +21,7 @@ final class Library {
     private final String password;
     final File folder;
     final SharedPreferences prefs;
+    final DownloadQueue downloads=new DownloadQueue(this);
     final AudioOutput output=new AudioOutput();
     volatile Map<String,JSONObject> tracks = Collections.emptyMap();
     volatile boolean offline;
@@ -66,7 +67,11 @@ final class Library {
         }
         if(!edit.commit())throw new IOException();
     }
-    static Library restore(Context context) throws Exception {
+    static synchronized Library current(Context context)throws Exception{
+        if(active==null)active=restore(context);
+        return active;
+    }
+    private static Library restore(Context context) throws Exception {
         SharedPreferences saved = context.getSharedPreferences("login",0);
         if(!saved.contains("data"))return null;
         Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
@@ -313,6 +318,7 @@ final class Library {
             }
         }catch(Exception ignored){}
         if(result.isEmpty())throw new IOException(disconnected?"offline":"empty");
+        downloads.initialize(saved);
         tracks=result;offline=disconnected;
         return new JSONObject(metadata.toString()).put("user",user).put("server",server)
             .put("downloads",saved).put("offline",offline).put("localHistory",history())
@@ -342,13 +348,16 @@ final class Library {
             (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)||caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET));
         return wifi||options.optBoolean("mobileDownloads",false)?network:null;
     }
-    void download(String id,boolean save)throws Exception{
+    void removeDownload(String id)throws Exception{
+        File audio=file(id);
+        Files.deleteIfExists(audio.toPath());
+        Files.deleteIfExists(new File(audio+".json").toPath());
+    }
+    void download(String id,java.util.function.BooleanSupplier pending)throws Exception{
         JSONObject t=tracks.get(id);
         if(t==null)throw new IOException();
         File audio=file(id),meta=new File(audio+".json"),part=new File(audio+".part");
-        if(!save){
-            Files.deleteIfExists(audio.toPath());Files.deleteIfExists(meta.toPath());return;
-        }
+        if(!pending.getAsBoolean())return;
         Network network=downloadNetwork();
         if(network==null)throw new IOException("downloadNetwork");
         HttpURLConnection c=open(endpoint("stream")+"?"+params("id",id,"format","mp3","maxBitRate","320"),network);
@@ -358,7 +367,7 @@ final class Library {
                 byte[] b=new byte[65536];int n;
                 long checkAt=0;
                 while((n=in.read(b))!=-1){
-                    if(active!=this)throw new IOException();
+                    if(!pending.getAsBoolean())return;
                     long now=android.os.SystemClock.elapsedRealtime();
                     if(now>=checkAt){
                         if(!network.equals(downloadNetwork()))throw new IOException("downloadNetwork");
@@ -368,8 +377,13 @@ final class Library {
                 }
             }
             if(part.length()==0||(c.getContentLengthLong()>0&&part.length()!=c.getContentLengthLong()))throw new IOException();
-            Files.write(meta.toPath(),t.toString().getBytes(UTF_8));
-            Files.move(part.toPath(),audio.toPath(),StandardCopyOption.REPLACE_EXISTING);
+            synchronized(downloads){
+                if(!pending.getAsBoolean())return;
+                if(!network.equals(downloadNetwork()))throw new IOException("downloadNetwork");
+                Files.write(meta.toPath(),t.toString().getBytes(UTF_8));
+                Files.move(part.toPath(),audio.toPath(),StandardCopyOption.REPLACE_EXISTING);
+                downloads.finish(id,true);
+            }
             String key=t.optString("cover");
             if(!key.isEmpty())try{
                 File art=new File(folder,digest("SHA-256",key)+".cover");

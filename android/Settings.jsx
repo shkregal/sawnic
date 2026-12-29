@@ -182,9 +182,7 @@ export function Settings({
 						label={ui.autoDownload}
 						hint={
 							files.jobs.size
-								? (files.paused ? ui.waitWifi : ui.downloading) +
-									" · " +
-									files.jobs.size
+								? (files.waiting || ui.downloading) + " · " + files.jobs.size
 								: ui.autoDownloadHint
 						}
 						value={files.auto}

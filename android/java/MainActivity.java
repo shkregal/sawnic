@@ -254,16 +254,25 @@ public final class MainActivity extends Activity {
     private Object handle(String action,JSONObject args,Library lib)throws Exception{
         if("restore".equals(action)||"login".equals(action)){
             boolean fresh="login".equals(action);
-            Library next=fresh?new Library(this,args):(lib==null?Library.restore(this):lib);
+            Library next=fresh?new Library(this,args):Library.current(this);
             if(next==null)return null;
             if(fresh)next.api("ping");
             JSONObject data=next.library(!fresh);
-            if(fresh)Library.remember(this,args.optBoolean("remember")?args:null);
-            Library.active=next;
+            synchronized(Library.class){
+                if(fresh){
+                    Library.remember(this,args.optBoolean("remember")?args:null);
+                    Library.active=next;
+                }
+                next.downloads.schedule(false,false);
+            }
             return data;
         }
         if("logout".equals(action)){
-            Library.remember(this,null);Library.active=null;
+            synchronized(Library.class){
+                Library.remember(this,null);
+                Library.active=null;
+                if(lib!=null)lib.downloads.clear();
+            }
             if(lib!=null)lib.cache.forget();
             stopService(new Intent(this,Playback.class));
             cache.evictAll();
@@ -294,7 +303,9 @@ public final class MainActivity extends Activity {
                 lib.prefs.edit().putBoolean("showRecentAlbums",args.getBoolean("albums")).apply();
                 break;
             case "options":
+                boolean mobile=lib.options.optBoolean("mobileDownloads");
                 SoundSettings.save(lib,args);
+                if(mobile!=lib.options.optBoolean("mobileDownloads"))lib.downloads.schedule(false,true);
                 runOnUiThread(()->{
                     Playback p=Playback.instance;
                     if(p!=null && lib==Library.active)p.updateSound();
@@ -323,7 +334,7 @@ public final class MainActivity extends Activity {
             case "lyrics":return lib.lyrics(id);
             case "starAlbum":lib.api(args.getBoolean("save")?"star":"unstar","albumId",id);break;
             case "downloadNetwork":return lib.downloadNetwork()!=null;
-            case "download":lib.download(id,args.getBoolean("save"));break;
+            case "download":return lib.downloads.command(args);
             case "star":lib.api(args.getBoolean("save")?"star":"unstar","id",id);break;
             case "playlist":
                 JSONArray list=lib.api("getPlaylist","id",id).getJSONObject("playlist").optJSONArray("entry");
