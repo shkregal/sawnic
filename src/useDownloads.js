@@ -76,6 +76,18 @@ export function automaticDownloads(likes, ignored, saved) {
 	return likes.filter((id) => !skip.has(id) && !saved.has(id));
 }
 
+export function clearedSettings(settings) {
+	// Keep automatic download preferences, but never requeue existing likes after a wipe.
+	return {
+		...settings,
+		lists: [],
+		individual: [],
+		ignored: [
+			...new Set([...(settings.ignored || []), ...(settings.likes || [])]),
+		],
+	};
+}
+
 export function useDownloads(account, library, fav, ui, notify, api) {
 	const key = storageKey(account);
 	const blockedHint = api.mobileDownloads ? ui.waitNetwork : ui.wifiNeeded;
@@ -85,6 +97,7 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 	const [transfer, setTransfer] = useState(null);
 	const [auto, setAuto] = useState(false);
 	const [ready, setReady] = useState(false);
+	const [clearing, setClearing] = useState(false);
 	const blocked = useRef(false);
 	blocked.current = !!api.blocked;
 	function persist(state) {
@@ -92,12 +105,18 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 			localStorage.setItem(state.key, JSON.stringify(state.settings));
 		} catch {
 			notify(ui.storageError);
+			return false;
 		}
+		return true;
 	}
 	// Native jobs own their queue across WebView pauses and process restarts.
 	// Only read progress while a batch is pending and the UI is visible.
 	async function background(state, kind, ids) {
-		const result = await api.background({ kind, ids, revision: state.revision });
+		const result = await api.background({
+			kind,
+			ids,
+			revision: state.revision,
+		});
 		if (queue.current !== state || !result || result.revision < state.revision)
 			return;
 		state.revision = result.revision;
@@ -110,9 +129,9 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 	const watching = !!api.background && ready && jobs.size > 0;
 	useEffect(() => {
 		const state = queue.current;
-		if (!watching || !state) return;
+		if (!watching || !state || state.clearing) return;
 		const refresh = () => {
-			if (document.hidden || state.reading) return;
+			if (document.hidden || state.reading || state.clearing) return;
 			state.reading = true;
 			background(state, "status")
 				.catch(() => {})
@@ -129,6 +148,7 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 	}, [key, watching]);
 	useEffect(() => {
 		setReady(false);
+		setClearing(false);
 		setJobs(new Set());
 		setTransfer(null);
 		setSaved(new Set());
@@ -173,14 +193,17 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 			const save = kind !== "remove";
 			try {
 				await api.change(id, save, (fraction) => {
-					if (queue.current === state) setTransfer({ id, fraction });
+					if (queue.current === state && !state.clearing)
+						setTransfer({ id, fraction });
 				});
 				if (queue.current !== state) return;
+				if (state.clearing) break;
 				if (save) state.saved.add(id);
 				else state.saved.delete(id);
 				setSaved(new Set(state.saved));
 				if (!save && !state.waiting.size) notify(ui.downloadRemoved);
 			} catch {
+				if (state.clearing) break;
 				state.failed = true;
 			}
 			state.active.delete(id);
@@ -195,7 +218,7 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 	}
 	function enqueue(ids, kind) {
 		const state = queue.current;
-		if (!state || !ready) return;
+		if (!state || !ready || state.clearing) return;
 		if (api.background) {
 			background(state, kind, ids).catch(() => notify(ui.downloadFailed));
 			return;
@@ -211,7 +234,7 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 	}
 	useEffect(() => {
 		const state = queue.current;
-		if (!state || !ready || !key) return;
+		if (!state || !ready || !key || state.clearing) return;
 		if (api.offline) {
 			if (!auto && state.settings.auto && api.background) enqueue([], "auto");
 			state.settings.auto = auto;
@@ -235,12 +258,55 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 				: [],
 			"auto",
 		);
-	}, [ready, key, auto, fav, library, api.offline, api.blocked]);
+	}, [ready, key, auto, fav, library, api.offline, api.blocked, clearing]);
 
+	async function clearDownloads() {
+		const state = queue.current;
+		if (!state || !ready || state.clearing) return;
+		const before = state.settings;
+		state.settings = clearedSettings(before);
+		if (!persist(state)) {
+			state.settings = before;
+			return;
+		}
+		state.clearing = true;
+		setClearing(true);
+		state.waiting.clear();
+		try {
+			if (api.background) {
+				await background(state, "clear");
+			} else {
+				await api.clear();
+				state.saved = new Set();
+			}
+			if (queue.current === state && !state.saved.size)
+				notify(ui.downloadsCleared);
+		} catch {
+			if (queue.current !== state) return;
+			notify(ui.downloadFailed);
+			if (api.background) await background(state, "status").catch(() => {});
+			else state.saved = new Set(await api.list().catch(() => state.saved));
+		} finally {
+			state.clearing = false;
+			if (queue.current === state) {
+				state.active.clear();
+				setTransfer(null);
+				setJobs(new Set());
+				setSaved(new Set(state.saved));
+				setClearing(false);
+			}
+		}
+	}
 	function toggle(t) {
 		const state = queue.current;
 		const remove = saved.has(t.remote);
-		if (!state || !ready || jobs.has(t.remote) || (api.offline && !remove))
+		if (
+			!state ||
+			state.clearing ||
+			!ready ||
+			jobs.has(t.remote) ||
+			(api.offline && !remove)
+		)
 			return;
 		if (!remove && api.blocked) return notify(blockedHint);
 		const individual = new Set(state.settings.individual);
@@ -261,7 +327,7 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 			done,
 			working,
 			progress: transfer?.id === t.remote ? transfer.fraction : 0,
-			disabled: !ready || working || (api.offline && !done),
+			disabled: !ready || clearing || working || (api.offline && !done),
 			label: working ? ui.downloading : done ? ui.savedOffline : ui.download,
 			start: () => toggle(t),
 			remove: () => toggle(t),
@@ -294,6 +360,7 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 			!removableTracks(state.settings, unique, list.kind, previous).length;
 		const disabled =
 			!ready ||
+			clearing ||
 			busy ||
 			!items.length ||
 			(api.offline && !done) ||
@@ -342,10 +409,14 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 	return {
 		auto,
 		enable(value) {
+			if (queue.current?.clearing) return;
 			if (value && queue.current) queue.current.settings.ignored = [];
 			setAuto(value);
 		},
-		ready,
+		ready: ready && !clearing,
+		clearing,
+		clearDownloads,
+		bytes: api.bytes,
 		waiting:
 			api.blocked && jobs.size
 				? api.mobileDownloads

@@ -4,6 +4,8 @@ import { DownloadButton, DownloadedIcon } from "./DownloadButton";
 import { useDownloads, offlineLibrary } from "./useDownloads";
 import { Fragment } from "react";
 import { useSleep, SleepPanel } from "./sleep";
+import { useDiscover } from "./useDiscover";
+import { discoverBatch, withDiscover, appendDiscover } from "./discover";
 import { recommend, extendQueue, stopAutoplay } from "./radio";
 import { playlistItems } from "./browse.js";
 import { useBrowse } from "./useBrowse";
@@ -18,6 +20,7 @@ import {
 } from "./playerHooks";
 import {
 	makeQueue,
+	downloadedQueue,
 	moveUpcoming,
 	toggleShuffle,
 	advance,
@@ -73,7 +76,6 @@ import {
 	X,
 	RefreshCw,
 	Ellipsis,
-	AudioLines,
 	ListPlus,
 	MicVocal,
 	Gauge,
@@ -82,7 +84,14 @@ import {
 } from "lucide-react";
 import { Lyrics, useAlbumFilter } from "./features";
 import { RecentSwitch } from "./RecentSwitch";
-import { catalog, makeMix, recentAlbums, recentTracks } from "./library";
+import { MixBanner } from "./MixBanner";
+import {
+	catalog,
+	homeMixes,
+	makeMix,
+	recentAlbums,
+	recentTracks,
+} from "./library";
 const Catalog = createContext(null);
 const nav = [
 	["home", House],
@@ -141,7 +150,7 @@ function Icon({
 		</button>
 	);
 }
-function Cover({ n, cls = "" }) {
+function Cover({ n, cls = "", loading = "lazy" }) {
 	const [failed, setFailed] = useState(null);
 
 	const source = "sawnic://cover/?id=" + encodeURIComponent(n);
@@ -151,7 +160,7 @@ function Cover({ n, cls = "" }) {
 			{n && failed !== n && (
 				<img
 					alt=""
-					loading="lazy"
+					loading={loading}
 					decoding="async"
 					src={source}
 					onError={() => setFailed(n)}
@@ -283,9 +292,8 @@ function App({ data: initialData, account, logout, setAccount }) {
 
 	const { ui, quantity, format, number } = useLocale();
 	const { library, albums, artists, favs, recent, initialLists } = data;
-	const [mixes] = useState(() =>
-		[0, 1, 2, 3].map((k) => makeMix(data, k, favs, recent)).filter(Boolean),
-	);
+	const [localMixes, setMixList] = useState(() => homeMixes(data));
+	const [selectedMix, selectMix] = useState(null);
 	const initial = account.user[0].toUpperCase();
 	const [limit, setLimit] = useState(100);
 	const [queueLimit, setQueueLimit] = useState(80);
@@ -311,6 +319,8 @@ function App({ data: initialData, account, logout, setAccount }) {
 		[history, setHistory] = useState(recent);
 	const files = useDownloads(account, library, fav, ui, notify, {
 		list: window.sawnic.downloads,
+		bytes: window.sawnic.downloadBytes,
+		clear: window.sawnic.clearDownloads,
 		change: window.sawnic.download,
 		offline: data.offline,
 	});
@@ -332,8 +342,6 @@ function App({ data: initialData, account, logout, setAccount }) {
 			}),
 		[library, ui],
 	);
-	const [mixID, setMixID] = useState(0),
-		[mixList, setMixList] = useState(mixes);
 	const sessionKey =
 		"sawn.queue." + JSON.stringify([account.server, account.user]);
 	const [saved] = useState(() => readSession(sessionKey, initialData));
@@ -353,9 +361,18 @@ function App({ data: initialData, account, logout, setAccount }) {
 		() => recentAlbums(data, albumHistory),
 		[data, albumHistory],
 	);
+	const discovery = useDiscover(data, window.sawnic.discover, fav, recentSongs);
+	const mixList = useMemo(
+		() => withDiscover(localMixes, discovery.mix),
+		[localMixes, discovery.mix],
+	);
 	const [reportStats, setReportStats] = usePreference("reportStats", true);
 	const [playback, setPlayback] = useState(
-		() => saved?.queue ?? makeQueue(mixes[0].ids),
+		() =>
+			saved?.queue ?? {
+				...makeQueue(mixList[0].ids),
+				discover: mixList[0].kind === 1,
+			},
 	);
 	const drag = useQueueDrag(playback, setPlayback, moveUpcoming);
 	const { entries: queue, index, random } = playback;
@@ -364,6 +381,19 @@ function App({ data: initialData, account, logout, setAccount }) {
 		[savedVolume, saveVolume] = usePreference("volume", 72),
 		[muted, setMuted] = usePreference("muted", false),
 		[repeat, setRepeat] = useState(saved?.repeat ?? 0);
+	// The idle player starts with the same song as the banner. Never
+	// replace a user's saved, edited or already playing queue on a late reply.
+	const initialQueue = useRef(saved ? null : playback);
+	useEffect(() => {
+		if (playing) initialQueue.current = null;
+		const initial = initialQueue.current;
+		if (initial && discovery.mix) {
+			setPlayback((q) =>
+				q === initial ? { ...makeQueue(discovery.mix.ids), discover: true } : q,
+			);
+			initialQueue.current = null;
+		}
+	}, [discovery.mix, playing]);
 	const volume = muted
 		? 0
 		: savedVolume > 0 && savedVolume <= 100
@@ -392,7 +422,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 	}, []);
 	const page = query ? "search" : trail[pos],
 		current = all[queue[index].id],
-		mix = mixList[mixID];
+		mix = mixList.find((m) => m.kind === selectedMix) ?? mixList[0];
 	const sound = useSound(audio, volume, current.replayGain);
 	const { autoplay, previousMode, showSpeed } = sound.settings;
 	const rateKey = JSON.stringify([
@@ -423,7 +453,51 @@ function App({ data: initialData, account, logout, setAccount }) {
 			setPlayback(stopAutoplay);
 			return;
 		}
-		if (!playing || queue.length - index > 3 || playback.autoStopped) return;
+		if (!playing || playback.autoStopped) return;
+		if (playback.discover && !data.offline && navigator.onLine) {
+			if (queue.length - index > 4) return;
+			let cancelled = false;
+			const exclude = queue
+				.slice(
+					Math.max(0, index - Math.min(60, Math.floor(data.ids.length / 2))),
+				)
+				.map((e) => e.id);
+			const anchor = fav.includes(current.id)
+				? current.id
+				: queue[index - 1]?.id;
+			// Combine the track change and its history update into a single lookup.
+			const timer = setTimeout(() => {
+				discoverBatch(data, window.sawnic.discover, {
+					fav,
+					history,
+					skipped: skipped.current,
+					exclude,
+					anchor,
+					offset: queue.length + (playback.discoverTrim || 0),
+					count: 7,
+					sources: 2,
+				}).then((ids) => {
+					if (cancelled) return;
+					// Don't replace a new playlist or undo an edit while the server was responding.
+					setPlayback((q) =>
+						q !== playback
+							? q
+							: ids.length
+								? appendDiscover(q, ids)
+								: extendQueue(q, data, {
+										fav,
+										history,
+										skipped: skipped.current,
+									}),
+					);
+				});
+			}, 80);
+			return () => {
+				clearTimeout(timer);
+				cancelled = true;
+			};
+		}
+		if (queue.length - index > 3) return;
 		// Removing a recommendation should not cause it to immediately reappear.
 		if (lastExtension.current === queue[index]) return;
 		const extended = extendQueue(playback, data, {
@@ -519,6 +593,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 	);
 	const [kind, ...parts] = page.split("/"),
 		key = parts.join("/");
+	const pageMix = mixList.find((m) => m.kind === Number(key)) ?? mixList[0];
 	const album = kind === "album" || kind === "artist" ? all[key] : null;
 	const list = kind === "list" ? lists[key] : null;
 	const browse = useBrowse(
@@ -529,6 +604,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 			setLimit(100);
 			main.current.scrollTop = 0;
 		},
+		downloads,
 	);
 	const station = page === "radio" ? radio : null;
 	const content = useMemo(
@@ -542,7 +618,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 						: kind === "genre"
 							? data.ids.filter((i) => library[i].genre === library[key].genre)
 							: kind === "mix"
-								? mixList[key].ids
+								? pageMix.ids
 								: page === "albums"
 									? albumFilter.ids
 									: (browse.ids ?? base[page] ?? []),
@@ -557,7 +633,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 			: kind === "genre"
 				? all[key].genre
 				: kind === "mix"
-					? ui[mixList[key].nameKey]
+					? ui[pageMix.nameKey]
 					: page === "search"
 						? ui.searchResults
 						: ui[page];
@@ -703,16 +779,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 						});
 						return [...updated, ...incoming.values()];
 					});
-				setMixList((prev) =>
-					prev.map((m) => {
-						if (m.kind > 1 || m.ids.some((id) => !active.has(id)))
-							return (
-								makeMix(next, m.kind, next.favs, next.recent) ||
-								makeMix(next, 0, next.favs, next.recent)
-							);
-						return m;
-					}),
-				);
+				setMixList((prev) => homeMixes(next, prev));
 			} catch {
 				if (!closed) setSyncError(true);
 			} finally {
@@ -767,7 +834,14 @@ function App({ data: initialData, account, logout, setAccount }) {
 			trackPlayback(trackRates, key, showSpeed).speed,
 		);
 	}
-	function playQueue(nextQueue) {
+	function playQueue(nextQueue, direction = 1) {
+		if (data.offline || !navigator.onLine) {
+			nextQueue = downloadedQueue(nextQueue, library, downloads, direction);
+			if (!nextQueue) {
+				setPlaying(false);
+				return notify(ui.noOfflineTracks);
+			}
+		}
 		sound.swap(transition(nextQueue));
 		listening.reset();
 		setQueueLimit(80);
@@ -780,7 +854,12 @@ function App({ data: initialData, account, logout, setAccount }) {
 		}
 	}
 	function play(q, i = 0, shuffle = random) {
-		if (q.length) playQueue(makeQueue(q, i, shuffle));
+		if (!q.length) return;
+		const wave = mixList.some((m) => m.kind === 1 && m.ids === q);
+		// Keep the 6:1 sequence unless Shuffle was explicitly requested.
+		const next = makeQueue(q, i, wave ? i === null : shuffle);
+		if (wave) next.discover = true;
+		playQueue(next);
 	}
 	function select(q, i, active) {
 		if (active && (playing || elapsed > 0)) setPlaying(!playing);
@@ -844,7 +923,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 				...skipped.current.filter((id) => id !== current.id),
 			].slice(0, 30);
 		const target = advance(playback, d, ended, repeat);
-		if (target) playQueue(target);
+		if (target) playQueue(target, d);
 		else {
 			listening.reset();
 			setElapsed(0);
@@ -887,9 +966,41 @@ function App({ data: initialData, account, logout, setAccount }) {
 			startAudio(true);
 			return;
 		}
+		// The server can disappear between syncs while the OS still reports a network.
+		if (playing && !downloads.has(current.remote)) {
+			const local = downloadedQueue(playback, library, downloads);
+			if (local) return playQueue(local);
+		}
 		notify(ui.playFailed);
 		setPlaying(false);
 	}
+	// A stalled request can leave the audio element without an error for a
+	// long time. Check reachability only while waiting for the first frame.
+	useEffect(() => {
+		if (!playing || !downloads.size || downloads.has(current.remote)) return;
+		const a = audio.current;
+		let cancelled = false;
+		const stalled = () =>
+			!cancelled &&
+			a === audio.current &&
+			!a.error &&
+			a.readyState < HTMLMediaElement.HAVE_CURRENT_DATA;
+		const timer = setTimeout(async () => {
+			if (!stalled()) return;
+			const status = await window.sawnic.serverStatus().catch(() => "offline");
+			if (status !== "offline" || !stalled()) return;
+			const local = downloadedQueue(playback, library, downloads);
+			if (local) playQueue(local);
+			else {
+				setPlaying(false);
+				notify(ui.noOfflineTracks);
+			}
+		}, 1800);
+		return () => {
+			cancelled = true;
+			clearTimeout(timer);
+		};
+	}, [playing, current.remote, playback, downloads, library]);
 	function publishTrack() {
 		const a = audio.current;
 		if (!a || a.paused || a.ended) return;
@@ -1084,13 +1195,15 @@ function App({ data: initialData, account, logout, setAccount }) {
 		};
 	});
 	function downloaded(t, size = 17) {
-		return downloads.has(t.remote) && (
-			<DownloadedIcon
-				size={size}
-				className="accent"
-				role="img"
-				aria-label={ui.downloaded}
-			/>
+		return (
+			downloads.has(t.remote) && (
+				<DownloadedIcon
+					size={size}
+					className="accent"
+					role="img"
+					aria-label={ui.downloaded}
+				/>
+			)
 		);
 	}
 	function heart(id) {
@@ -1257,120 +1370,24 @@ function App({ data: initialData, account, logout, setAccount }) {
 			</section>
 		);
 	}
-	function refreshMix() {
+	async function refreshMix() {
+		if (mix.kind === 1 && !data.offline && navigator.onLine) {
+			const suggested = await discovery.refresh({
+				skipped: skipped.current,
+				exclude: mix.ids.slice(0, Math.min(3, Math.floor(data.ids.length / 4))),
+			});
+			if (suggested) return suggested;
+		}
+		if (mix.serverMix) return notify(ui.noMix);
 		const refreshed = makeMix(data, mix.kind, fav, history);
 		if (!refreshed) return notify(ui.noMix);
-		setMixList(mixList.map((m, i) => (i === mixID ? refreshed : m)));
+		return refreshed;
+	}
+	function commitMix(refreshed) {
+		if (!refreshed) return notify(ui.coverLoadFailed);
+		if (refreshed.serverMix) discovery.commit(refreshed);
+		else setMixList((prev) => prev.map((m) => (m === mix ? refreshed : m)));
 		notify(ui.mixUpdated);
-	}
-	function changeMix(d) {
-		setMixID((mixID + d + mixes.length) % mixes.length);
-	}
-	function mixPlay(m) {
-		const active = playback.source === m.ids && playing;
-		return (
-			<button
-				className="primary"
-				onClick={() =>
-					active
-						? setPlaying(false)
-						: playback.source === m.ids
-							? setPlaying(true)
-							: play(m.ids)
-				}
-			>
-				{active ? (
-					<Pause size={18} fill="currentColor" />
-				) : (
-					<Play size={18} fill="currentColor" />
-				)}
-				{active ? ui.pause : ui.play}
-			</button>
-		);
-	}
-	function bundle(id) {
-		return (
-			<div className="bundle">
-				{mixList[id].art.map((n, i) => (
-					<Cover n={n} key={i} cls={"record r" + i} />
-				))}
-			</div>
-		);
-	}
-	function banner() {
-		return (
-			<div
-				className="hero"
-				style={{
-					"--tone":
-						mix.kind === 0
-							? "color-mix(in srgb,var(--accent) 65%, #200e01)"
-							: mix.tone,
-				}}
-			>
-				<div className="grain" />
-				<div className="copy">
-					<div className="kicker">
-						<AudioLines size={21} />
-						{ui.madeForYou}
-					</div>
-					<h1 onClick={() => go("mix/" + mixID)}>{ui[mix.nameKey]}</h1>
-					<p>{ui[mix.descKey]}</p>
-					<div className="actions row">
-						{mixPlay(mix)}
-						<Icon
-							label={ui.shuffleMix}
-							icon={Shuffle}
-							cls="glass"
-							onClick={() => play(mix.ids, null, true)}
-						/>
-						{mix.kind < 2 && (
-							<Icon
-								label={ui.refreshMix}
-								icon={RefreshCw}
-								size={18}
-								cls="glass"
-								onClick={refreshMix}
-							/>
-						)}
-					</div>
-				</div>
-				<button
-					className="visual"
-					onClick={() => go("mix/" + mixID)}
-					aria-label={format("openItem", { name: ui[mix.nameKey] })}
-					key={mixID}
-				>
-					{bundle(mixID)}
-				</button>
-				<div className="dots">
-					{mixList.map((m, i) => (
-						<button
-							key={i}
-							className={i === mixID ? "chosen" : ""}
-							aria-label={ui[m.nameKey]}
-							onClick={() => setMixID(i)}
-						/>
-					))}
-				</div>
-				<div className="navmix row">
-					<Icon
-						label={ui.previousMix}
-						cls="dark"
-						icon={ChevronLeft}
-						size={18}
-						onClick={() => changeMix(-1)}
-					/>
-					<Icon
-						label={ui.nextMix}
-						cls="dark"
-						icon={ChevronRight}
-						size={18}
-						onClick={() => changeMix(1)}
-					/>
-				</div>
-			</div>
-		);
 	}
 	function shelf(section) {
 		const people = section === "artists";
@@ -1399,9 +1416,26 @@ function App({ data: initialData, account, logout, setAccount }) {
 		);
 	}
 	function home() {
+		// An automatic update still controls the current station. An explicit
+		// refresh gives Play a new list, without interrupting the old one.
+		const activeMix =
+			playback.source === mix.ids ||
+			(mix.kind === 1 && playback.discover && !mix.refreshed);
 		return (
 			<>
-				{banner()}
+				<MixBanner
+					mix={mix}
+					mixes={mixList}
+					select={selectMix}
+					library={all}
+					Cover={Cover}
+					open={() => go("mix/" + mix.kind)}
+					refresh={refreshMix}
+					commit={commitMix}
+					playing={playing && activeMix}
+					toggle={() => (activeMix ? setPlaying(!playing) : play(mix.ids))}
+					play={(slot) => play(mix.ids, slot, slot === null || random)}
+				/>
 				{favorites()}
 				{recentShelf.length ? (
 					shelf("recent")
@@ -1428,8 +1462,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 			);
 		if (kind === "genre")
 			return files.collection(kind, content, library[key].genre);
-		if (kind === "mix")
-			return files.collection(kind, content, mixList[key].kind);
+		if (kind === "mix") return files.collection(kind, content, pageMix.kind);
 		if (station && !station.loading)
 			return files.collection("radio", content, library[station.seed].remote);
 		if (page === "fav") return files.collection(page, fav);
@@ -1450,7 +1483,9 @@ function App({ data: initialData, account, logout, setAccount }) {
 				<div className={album ? "pagehead albumHead" : "pagehead"}>
 					{station && <Cover n={all[station.seed].art} />}
 					{(album || kind === "mix") && (
-						<Cover n={album ? album.art : mixList[key].art[1]} />
+						<Cover
+							n={album ? album.art : library[pageMix.ids[pageMix.slots[0]]].art}
+						/>
 					)}
 					<div>
 						<h1>{pageTitle}</h1>

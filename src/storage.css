@@ -1,0 +1,48 @@
+.storage {
+	border-top: 1px solid var(--line);
+	padding: 14px 4px;
+	font-weight: 500;
+}
+.storageInfo,
+.storageConfirm > div {
+	display: flex;
+	align-items: center;
+	gap: 11px;
+}
+.storageInfo > svg,
+.storage small {
+	color: var(--muted);
+}
+.storageInfo .icon {
+	margin-left: auto;
+	width: 40px;
+	height: 40px;
+}
+.storage small {
+	display: block;
+	margin-top: 4px;
+	font-size: 13px;
+	font-weight: 400;
+	white-space: normal;
+	line-height: 1.5;
+}
+.storageConfirm {
+	margin-top: 10px;
+}
+.storageConfirm > div {
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	margin-top: 8px;
+}
+.storageConfirm button {
+	font-size: 14px;
+	padding: 10px 4px;
+}
+.storageConfirm button:last-child,
+.storageInfo .icon:hover:not(:disabled) {
+	color: #ff746f;
+}
+[data-theme="light"] .storageConfirm button:last-child,
+[data-theme="light"] .storageInfo .icon:hover:not(:disabled) {
+	color: #bd292e;
+}

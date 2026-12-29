@@ -1,3 +1,4 @@
+import { Storage } from "../src/Storage";
 import { useMobileUpdate, UpdateNotice, mobileRelease } from "./Updates";
 import { shouldRestartTrack } from "../src/playback.js";
 import { Transition } from "../src/Transition";
@@ -53,10 +54,12 @@ import {
 import { RecentSwitch } from "../src/RecentSwitch";
 import {
 	catalog,
-	makeMix,
+	homeMixes,
 	recentAlbums,
 	recentTracks,
 } from "../src/library.js";
+import { useDiscover } from "../src/useDiscover";
+import { withDiscover } from "../src/discover";
 import { recommend } from "../src/radio.js";
 import { createLocale } from "../src/i18n.js";
 
@@ -162,6 +165,8 @@ function slideStep(rail) {
 function MixCarousel({
 	mixes,
 	selectedMix,
+	now,
+	toggle,
 	ui,
 	tracks,
 	play,
@@ -201,6 +206,9 @@ function MixCarousel({
 				{slides.map((mix, slot) => {
 					const copy = count > 1 && (slot === 0 || slot === slides.length - 1);
 					const title = ui[mix.nameKey];
+					const current = now.mixKind === mix.kind;
+					const playing = current && now.playing;
+					const Action = playing ? Pause : Play;
 					const view = () => {
 						selectedMix.current = mix.kind;
 						open("group", {
@@ -216,7 +224,10 @@ function MixCarousel({
 							key={slot}
 							inert={copy ? "" : undefined}
 							aria-hidden={copy || undefined}
-							style={{ "--tone": mix.tone }}
+							style={mix.palette}
+							onClick={(e) => {
+								if (!e.target.closest("button")) view();
+							}}
 						>
 							<div>
 								<small>
@@ -226,19 +237,33 @@ function MixCarousel({
 								<h1>
 									<button onClick={view}>{title}</button>
 								</h1>
-								<button className="primary" onClick={() => play(mix.ids)}>
-									<Play size={17} fill="currentColor" />
-									{ui.play}
+								<button
+									className="primary"
+									onClick={() =>
+										current ? toggle() : play(mix.ids, 0, mix.kind)
+									}
+								>
+									<Action size={17} fill="currentColor" />
+									{playing ? ui.pause : ui.play}
 								</button>
 							</div>
-							<button className="collage" aria-label={title} onClick={view}>
-								{mix.ids
-									.slice(0, 3)
+							<div className="collage">
+								{mix.slots
+									.slice()
 									.reverse()
-									.map((i) => (
-										<Cover key={i} t={tracks[i]} />
-									))}
-							</button>
+									.map((slot) => {
+										const t = tracks[mix.ids[slot]];
+										return (
+											<button
+												key={slot}
+												aria-label={ui.play + " · " + t.name + " · " + t.artist}
+												onClick={() => play(mix.ids, slot, mix.kind)}
+											>
+												<Cover t={t} />
+											</button>
+										);
+									})}
+							</div>
 						</div>
 					);
 				})}
@@ -371,15 +396,8 @@ function App() {
 			document.removeEventListener("visibilitychange", refresh);
 		};
 	}, [account?.user, account?.server]);
-	const selectedMix = useRef(0);
-	const mixes = useMemo(
-		() =>
-			db &&
-			[0, 1, 2, 3]
-				.map((kind) => makeMix(db, kind, db.favs, db.recent))
-				.filter(Boolean),
-		[db],
-	);
+	const selectedMix = useRef(null);
+	const localMixes = useMemo(() => (db ? homeMixes(db) : []), [db]);
 	const tracks = db?.library;
 	const showRecentAlbums = !!account?.showRecentAlbums;
 	function setShowRecentAlbums(albums) {
@@ -390,6 +408,16 @@ function App() {
 	const recentSongs = useMemo(
 		() => (db ? recentTracks(db, history) : []),
 		[db, history],
+	);
+	const discovery = useDiscover(
+		db,
+		(id) => call("discover", { id }),
+		likes,
+		recentSongs,
+	);
+	const mixes = useMemo(
+		() => withDiscover(localMixes, discovery.mix),
+		[localMixes, discovery.mix],
 	);
 	const recent = useMemo(
 		() => (db ? recentAlbums(db, history) : []),
@@ -427,6 +455,7 @@ function App() {
 		blocked: !canDownload,
 		mobileDownloads: options?.mobileDownloads,
 		background: (batch) => call("download", batch),
+		bytes: () => call("downloadBytes"),
 		offline: account?.offline,
 	});
 	const { saved, jobs } = files;
@@ -493,6 +522,8 @@ function App() {
 			old.id === state.id &&
 			!!old.retained === !!state.retained &&
 			old.queueIndex === state.queueIndex &&
+			old.occurrence === state.occurrence &&
+			old.mixKind === state.mixKind &&
 			old.queueVersion === state.queueVersion &&
 			old.position === state.position &&
 			old.playing === state.playing &&
@@ -515,7 +546,7 @@ function App() {
 			const data = await call(form ? "login" : "restore", form);
 			if (data) {
 				const initial = offlineLibrary(data, data);
-				selectedMix.current = 0;
+				selectedMix.current = null;
 				setHistory(data.localHistory || []);
 				setLikedAlbums(new Set(data.starredAlbums));
 				initial.db = catalog(initial);
@@ -638,9 +669,26 @@ function App() {
 	function toggle() {
 		send(now.playing ? "pause" : "play");
 	}
-	function play(ids, index = 0) {
-		if (ids.length)
-			send("queue", { ids: ids.map((i) => tracks[i].remote), index });
+	function play(
+		ids,
+		index = 0,
+		mixKind = page.kind === "mix" ? page.groupId : -1,
+	) {
+		if (!ids.length) return;
+		const order = ids.map((i) => tracks[i].remote);
+		if (
+			(account.offline || !navigator.onLine) &&
+			!order.some((id) => saved.has(id))
+		)
+			return notify(ui.noOfflineTracks);
+		send("queue", {
+			ids: order,
+			index,
+			mixKind,
+			...(mixKind === 1
+				? { favorites: likes.slice(0, 200).map((i) => tracks[i].remote) }
+				: {}),
+		});
 	}
 	async function favorite(t) {
 		const save = !likes.includes(t.id);
@@ -815,9 +863,10 @@ function App() {
 		}
 	}
 	function rows(ids, count = limit, record = false) {
+		let occurrence = 0;
 		return ids.slice(0, count).map((id, i) => {
 			const t = tracks[id],
-				active = t.remote === now.id;
+				active = t.remote === now.id && occurrence++ === (now.occurrence ?? 0);
 			const badge = jobs.has(t.remote) ? (
 				<LoaderCircle className="spin" />
 			) : saved.has(t.remote) ? (
@@ -884,6 +933,8 @@ function App() {
 			<>
 				<MixCarousel
 					selectedMix={selectedMix}
+					now={now}
+					toggle={toggle}
 					mixes={mixes}
 					ui={ui}
 					tracks={tracks}
@@ -958,7 +1009,16 @@ function App() {
 			const items = l.items ?? (await call("playlist", { id: l.key }));
 			go("group", { title: l.title, ids: db.toIds(items), listKey: l.key });
 		} catch {
-			notify(ui.playlistFailed);
+			const local = offlineLibrary(account, {
+				offline: true,
+				tracks: Array.from(saved, (remote) => ({ remote })),
+			}).playlists.find((item) => item.key === l.key);
+			if (!local) return notify(ui.playlistFailed);
+			go("group", {
+				title: l.title,
+				ids: db.toIds(local.items),
+				listKey: l.key,
+			});
 		}
 	}
 	function albumView() {
@@ -1066,6 +1126,14 @@ function App() {
 		if (key === "settings")
 			return (
 				<MobileSettings
+					storage={
+						<Storage
+							files={files}
+							ui={ui}
+							quantity={quantity}
+							language={lang}
+						/>
+					}
 					updates={updates}
 					ui={ui}
 					account={account}

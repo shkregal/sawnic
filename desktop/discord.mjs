@@ -3,9 +3,6 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
 export const SAWNIC_ID = "1587177258987163794";
-export const validAppId = (id) =>
-	typeof id === "string" && /^[1-9]\d{16,19}$/.test(id);
-
 export function socketPaths(platform = process.platform, env = process.env) {
 	const names = Array.from({ length: 10 }, (_, i) => "discord-ipc-" + i);
 	if (platform === "win32") return names.map((name) => "\\\\.\\pipe\\" + name);
@@ -30,7 +27,7 @@ export function frame(op, payload) {
 	return Buffer.concat([header, data]);
 }
 
-export function activity(track, appId = SAWNIC_ID) {
+export function activity(track) {
 	if (!track) return null;
 	const text = (s) =>
 		Array.from((s || "").trim())
@@ -41,9 +38,7 @@ export function activity(track, appId = SAWNIC_ID) {
 	if (!title) return null;
 	return {
 		type: 2,
-		...(appId === SAWNIC_ID
-			? { assets: { large_image: "sawnic", large_text: "Sawnic" } }
-			: {}),
+		assets: { large_image: "sawnic", large_text: "Sawnic" },
 		details: title.length === 1 ? "♫ " + title : title,
 		...(artist ? { state: artist.length === 1 ? "♫ " + artist : artist } : {}),
 		...(Number.isFinite(track.start)
@@ -69,6 +64,7 @@ export class DiscordPresence {
 		this.notify = notify;
 		this.paths = paths;
 		this.status = "off";
+		this.enabled = false;
 		this.track = null;
 	}
 	statusChange(next) {
@@ -77,11 +73,11 @@ export class DiscordPresence {
 			this.notify(next);
 		}
 	}
-	configure(id) {
-		if (this.id === id && this.status !== "rejected") return;
+	configure(enabled) {
+		if (enabled === this.enabled && this.status !== "rejected") return;
 		this.disconnect();
-		if (!validAppId(id)) return;
-		this.id = id;
+		if (enabled !== true) return;
+		this.enabled = true;
 		this.statusChange("connecting");
 		this.connect(0);
 	}
@@ -89,7 +85,7 @@ export class DiscordPresence {
 		clearTimeout(this.retry);
 		const socket = this.socket;
 		this.socket = null;
-		this.id = null;
+		this.enabled = false;
 		if (socket) {
 			if (this.ready && socket.writable) socket.end(frame(1, command(null)));
 			else socket.destroy();
@@ -103,12 +99,12 @@ export class DiscordPresence {
 	}
 	publish() {
 		if (!this.socket?.writable) return;
-		const packet = command(activity(this.track, this.id));
+		const packet = command(activity(this.track));
 		this.nonce = packet.nonce;
 		this.socket.write(frame(1, packet));
 	}
 	connect(index) {
-		if (!this.id) return;
+		if (!this.enabled) return;
 		if (index >= this.paths.length) {
 			this.statusChange("waiting");
 			this.retry = setTimeout(() => this.connect(0), 15000);
@@ -122,7 +118,7 @@ export class DiscordPresence {
 		socket.on("error", () => socket.destroy());
 		socket.on("connect", () => {
 			if (socket === this.socket)
-				socket.write(frame(0, { v: 1, client_id: this.id }));
+				socket.write(frame(0, { v: 1, client_id: SAWNIC_ID }));
 		});
 		socket.on("data", (data) => {
 			buffer = Buffer.concat([buffer, data]);

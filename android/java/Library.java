@@ -25,6 +25,7 @@ final class Library {
     final AudioOutput output=new AudioOutput();
     volatile Map<String,JSONObject> tracks = Collections.emptyMap();
     volatile boolean offline;
+    private volatile boolean noSonic;
     volatile JSONObject options;
     private static final String KEY = "sawnic.session";
     private static final SecureRandom rng = new SecureRandom();
@@ -118,13 +119,17 @@ final class Library {
     }
     JSONObject api(String route,String... args)throws Exception{
         HttpURLConnection c=open(endpoint(route));
+        if("ping".equals(route)||"getSonicSimilarTracks".equals(route)||"getSimilarSongs2".equals(route)){c.setConnectTimeout(3500);c.setReadTimeout(3500);}
         try{
             byte[] body=params(args).getBytes(UTF_8);
             c.setRequestMethod("POST");c.setDoOutput(true);
             c.setRequestProperty("Content-Type","application/x-www-form-urlencoded");
             c.setFixedLengthStreamingMode(body.length);
             try(OutputStream out=c.getOutputStream()){out.write(body);}
-            if(c.getResponseCode()!=200)throw new IOException();
+            int status=c.getResponseCode();
+            if("getSonicSimilarTracks".equals(route)&&(status==404||status==405||status==501))noSonic=true;
+            if(status==401||status==403)throw new IOException("login");
+            if(status!=200)throw new IOException();
             JSONObject r=new JSONObject(new String(read(c.getInputStream(),16000000),UTF_8)).getJSONObject("subsonic-response");
             if(!"ok".equals(r.optString("status"))){
                 JSONObject error=r.optJSONObject("error");
@@ -133,6 +138,34 @@ final class Library {
             }
             return r;
         }finally{c.disconnect();}
+    }
+    // Use the song ID for AudioMuse, including the older Instant Mix route.
+    List<String> discover(String id) throws Exception {
+        Map<String,JSONObject> catalog=tracks;
+        if(!connected()||!catalog.containsKey(id))return Collections.emptyList();
+        List<String> matches=new ArrayList<>();
+        for(String route:new String[]{"getSonicSimilarTracks","getSimilarSongs2"}){
+            if(this!=active)break;
+            boolean sonic=route.equals("getSonicSimilarTracks");
+            if(sonic&&noSonic)continue;
+            try{
+                JSONObject response=api(route,"id",id,"count","60");
+                JSONObject group=sonic?response:response.optJSONObject("similarSongs2");
+                JSONArray songs=group==null?null:group.optJSONArray(sonic?"sonicMatch":"song");
+                if(songs==null)continue;
+                for(int i=0;i<Math.min(songs.length(),60);i++){
+                    JSONObject t=songs.optJSONObject(i);
+                    if(sonic&&t!=null)t=t.optJSONObject("entry");
+                    if(t==null)continue;
+                    String remote=t.optString("id");
+                    if(!remote.equals(id)&&catalog.containsKey(remote))matches.add(remote);
+                }
+                if(!matches.isEmpty())break;
+            }catch(IOException e){
+                if("login".equals(e.getMessage())||e instanceof java.net.SocketTimeoutException)break;
+            }
+        }
+        return matches;
     }
     JSONArray lyrics(String id)throws Exception{
         JSONObject song=tracks.get(id);
@@ -326,6 +359,9 @@ final class Library {
             .put("options",options)
             .put("showRecentAlbums",prefs.getBoolean("showRecentAlbums",false))
             .put("wifi",prefs.getInt("wifi",0)).put("cell",prefs.getInt("cell",128));
+    }
+    boolean connected(){
+        return !offline && context.getSystemService(ConnectivityManager.class).getActiveNetwork()!=null;
     }
     String stream(String id,boolean fallback)throws Exception{
         File local=file(id);

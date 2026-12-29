@@ -1,3 +1,5 @@
+import { chooseDiscover } from "./discover.js";
+
 function unique(ids, key) {
 	const seen = new Set();
 	return ids.filter((id) => {
@@ -121,11 +123,13 @@ export function catalog(
 	};
 }
 
+// A mix owns its background and controls on both platforms. Keep the
+// application accent outside the banner, including during a mix refresh.
 const presets = [
-	["yourMix", "yourMixDesc", "#ad4c23"],
-	["discover", "discoverDesc", "#62458c"],
-	["onRepeat", "onRepeatDesc", "#99631f"],
-	["fresh", "freshDesc", "#284786"],
+	["yourMix", "yourMixDesc", "#b94e18", "#ff803c"],
+	["discover", "discoverDesc", "#7045a5", "#c7a6ff"],
+	["onRepeat", "onRepeatDesc", "#a53a5d", "#ff9bb5"],
+	["fresh", "freshDesc", "#176e68", "#70e1cf"],
 ];
 // Retain the best 35 artists and, for smaller collections, the best
 // 35 tracks overall. Equal scores keep their original library order.
@@ -188,23 +192,64 @@ export function makeMix(data, kind, fav, history) {
 		);
 	}
 	if (!choices.length) return null;
-	let [nameKey, descKey, tone] = presets[kind];
-	if (!kind && !artists.size) descKey = "libraryMix";
-	const covers = [
-		...new Set(
-			[...choices, ...data.albums.slice(0, 5)]
-				.map((i) => library[i].art)
-				.filter(Boolean),
-		),
-	];
+	// Keep the same cadence while connecting or if the provider is unavailable.
+	if (kind === 1) choices = chooseDiscover(data, [choices], { fav, history });
+	return mixCard(
+		data,
+		kind,
+		choices,
+		kind === 0 && !artists.size ? "libraryMix" : null,
+	);
+}
+
+export function mixCard({ library }, kind, choices, description = null) {
+	let [nameKey, descKey, tone, accent] = presets[kind];
+	if (description) descKey = description;
+	// A cover is a shortcut to a real position in this mix. Never pad it with
+	// unrelated albums or let repeated artwork hide another available cover.
+	const slots = [];
+	const covers = new Set();
+	for (const [slot, id] of choices.entries()) {
+		const art = library[id].art;
+		if (!art || covers.has(art)) continue;
+		covers.add(art);
+		slots.push(slot);
+		if (slots.length === 3) break;
+	}
+	if (!slots.length) slots.push(0);
 	return {
 		nameKey,
 		descKey,
-		tone,
+		palette: { "--tone": tone, "--accent": accent },
 		kind,
 		ids: choices,
-		art: [1, 0, 2].map((n) => covers[n % covers.length]),
+		slots,
 	};
+}
+
+export function homeMixes(data, previous = []) {
+	const active = previous.length ? new Set(data.ids) : null;
+	const liked = new Set(data.favs);
+	const seen = new Set(data.recent);
+	return [1, 0, 2, 3]
+		.map((kind) => {
+			const prior = previous.find((mix) => mix.kind === kind);
+			if (
+				prior &&
+				kind < 2 &&
+				prior.ids.every((id, slot) => {
+					if (!active.has(id)) return false;
+					if (!kind) return true;
+					if (liked.has(id)) return (slot + 1) % 7 === 0;
+					return (
+						!seen.has(id) && !data.library[id].plays && !data.library[id].played
+					);
+				})
+			)
+				return prior;
+			return makeMix(data, kind, data.favs, data.recent);
+		})
+		.filter(Boolean);
 }
 
 export function recentTracks(db, localHistory) {

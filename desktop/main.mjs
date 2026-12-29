@@ -209,6 +209,8 @@ async function start() {
 	});
 	handle("server-status", () => client.serverStatus());
 	handle("sync", () => downloads.library(true));
+	handle("download-bytes", () => downloads.downloadBytes());
+	handle("clear-downloads", () => downloads.clearDownloads());
 	handle("downloads", () => [...downloads.available.keys()]);
 	handle("download", (id, save) => {
 		const store = downloads;
@@ -236,6 +238,7 @@ async function start() {
 		downloads = undefined;
 		return info();
 	});
+	handle("discover", (id) => client.discover(id));
 	handle("similar", async (artist) => {
 		if (typeof artist !== "string" || !artist || artist.length > 512) return [];
 		const result = await client.call(

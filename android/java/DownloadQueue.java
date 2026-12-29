@@ -16,7 +16,8 @@ final class DownloadQueue {
     private static final String KEY="pendingDownloads";
     private final Library lib;
     private final LinkedHashMap<String,String> waiting=new LinkedHashMap<>();
-    private final Set<String> saved=new HashSet<>();
+    private final Set<String> saved=java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private long audioBytes=-1;
     private boolean loaded,failed;
     private long revision;
 
@@ -40,10 +41,29 @@ final class DownloadQueue {
         if(!edit.commit())throw new IOException();
     }
 
+    synchronized long bytes()throws Exception{
+        if(audioBytes<0){
+            long size=0;
+            for(String id:saved)size+=lib.file(id).length();
+            audioBytes=size;
+        }
+        return audioBytes;
+    }
+    boolean has(String id){return saved.contains(id);}
+
     synchronized JSONObject command(JSONObject args)throws Exception{
         if(lib!=Library.active)throw new IOException();
         String kind=args.optString("kind","status");
-        if("status".equals(kind)){
+        if("clear".equals(kind)){
+            clear();
+            revision++;
+            failed=false;
+            audioBytes=-1;
+            for(Iterator<String> it=saved.iterator();it.hasNext();){
+                try{lib.removeDownload(it.next());it.remove();}
+                catch(Exception e){failed=true;}
+            }
+        }else if("status".equals(kind)){
             if(args.optLong("revision",-1)==revision)return null;
         }else{
             JSONArray ids=args.getJSONArray("ids");
@@ -54,6 +74,7 @@ final class DownloadQueue {
             }
             if("auto".equals(kind)&&requested.isEmpty()&&!waiting.containsValue("auto"))return null;
             if("remove".equals(kind)){
+                audioBytes=-1;
                 for(String id:requested){
                     waiting.remove(id);
                     lib.removeDownload(id);
@@ -121,8 +142,11 @@ final class DownloadQueue {
 
     synchronized void finish(String id,boolean ok)throws IOException{
         if(!pending(id))return;
-        if(ok)saved.add(id);
-        else failed=true;
+        if(ok&&saved.add(id)){
+            if(audioBytes>=0)try{audioBytes+=lib.file(id).length();}
+            catch(Exception e){audioBytes=-1;}
+        }
+        else if(!ok)failed=true;
         waiting.remove(id);
         revision++;
         if(waiting.isEmpty()||!ok)persist();

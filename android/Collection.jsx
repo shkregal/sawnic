@@ -70,6 +70,7 @@ export function Collection({
 	);
 	const order = options?.includes(sort?.order) ? sort.order : options?.[0];
 	const reverse = !!sort?.reverse;
+	const [downloaded, setDownloaded] = useState(false);
 	const [search, setSearch] = useState("");
 	const [genre, setGenre] = useState("");
 	const [days, setDays] = useState(0);
@@ -90,7 +91,7 @@ export function Collection({
 				: null,
 		[source, order, seed],
 	);
-	const ids = useMemo(() => {
+	const sorted = useMemo(() => {
 		if (albums) {
 			const result = albumResults(
 				{ ...db, starredAlbums: likedAlbums },
@@ -128,6 +129,17 @@ export function Collection({
 		likedAlbums,
 	]);
 
+	const ids = useMemo(
+		() =>
+			downloaded && !grid
+				? sorted.filter((id) => files.saved.has(db.library[id].remote))
+				: sorted,
+		[sorted, downloaded, grid, db, files.saved],
+	);
+	function toggleDownloaded() {
+		setDownloaded(!downloaded);
+		reset();
+	}
 	// The play queue follows search and sort. The offline snapshot always uses
 	// the original, complete collection, including duplicate playlist entries.
 	let batch;
@@ -166,7 +178,7 @@ export function Collection({
 		: section === "search"
 			? ui.search
 			: ui.searchCollection;
-	const count = quantity("trackCount", source.length);
+	const count = quantity("trackCount", ids.length);
 	return (
 		<>
 			{!grid && !!source.length && section !== "search" && (
@@ -276,19 +288,35 @@ export function Collection({
 					</select>
 				</div>
 			)}
-			<label className="search collectionSearch">
-				<Search size={19} />
-				<input
-					type="search"
-					placeholder={placeholder}
-					aria-label={placeholder}
-					value={search}
-					onChange={(e) => {
-						setSearch(e.target.value);
-						reset();
-					}}
-				/>
-			</label>
+			<div className="collectionFind">
+				<label className="search collectionSearch">
+					<Search size={19} />
+					<input
+						type="search"
+						placeholder={placeholder}
+						aria-label={placeholder}
+						value={search}
+						onChange={(e) => {
+							setSearch(e.target.value);
+							reset();
+						}}
+					/>
+				</label>
+				{!grid && (
+					<button
+						className="icon downloadedFilter"
+						aria-label={ui.onlyDownloaded}
+						title={ui.onlyDownloaded}
+						aria-pressed={downloaded}
+						onClick={() => {
+							if (!downloaded) notify(ui.onlyDownloaded);
+							toggleDownloaded();
+						}}
+					>
+						<ListFilter size={21} />
+					</button>
+				)}
+			</div>
 			{!ids.length ? (
 				<p>
 					{section === "recent" && !source.length
@@ -329,6 +357,19 @@ export function Collection({
 									<X />
 								</button>
 							</div>
+							{!grid && (
+								<button
+									className="sortOption"
+									aria-pressed={downloaded}
+									onClick={() => {
+										toggleDownloaded();
+										setSorting(false);
+									}}
+								>
+									{ui.onlyDownloaded}
+									{downloaded && <Check size={20} />}
+								</button>
+							)}
 							{options.map((value) => (
 								<button
 									key={value}

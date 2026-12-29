@@ -15,7 +15,8 @@ public final class Playback extends Service {
     static Playback instance;
     static List<String> upcoming;
     private List<String> queue=Collections.emptyList();
-    private int index;
+    private int index, occurrence, mixKind=-1;
+    private boolean localOnly;
     private Library library;
     private AudioManager manager;
     private AudioFocusRequest focus;
@@ -70,8 +71,48 @@ public final class Playback extends Service {
             catch(Exception ignored){}
         });
     }
+    private final ExecutorService recommendations=Executors.newSingleThreadExecutor();
+    private Discovery discovery;
+    private Future<?> pendingDiscovery;
+    void favorite(Library source,String id,boolean liked){
+        if(source==library&&discovery!=null){
+            discovery.favorite(id,liked);
+            prepareDiscovery();
+        }
+    }
+    private void prepareDiscovery(){
+        if(pendingDiscovery!=null)pendingDiscovery.cancel(true);
+        if(discovery==null||localOnly||queue.size()-index>4||!library.connected()
+            ||!library.options.optBoolean("autoplay")||library!=Library.active)return;
+        Library source=library;
+        Discovery session=discovery;
+        List<String> seeds=session.sources(queue,index);
+        int version=queueVersion;
+        pendingDiscovery=recommendations.submit(()->{
+            List<List<String>> results=new ArrayList<>();
+            for(String seed:seeds){
+                if(Thread.currentThread().isInterrupted()||source!=Library.active)return;
+                try{results.add(source.discover(seed));}catch(Exception ignored){}
+            }
+            if(Thread.currentThread().isInterrupted())return;
+            handler.post(()->{
+                if(instance!=this||session!=discovery||version!=queueVersion||localOnly||
+                    source!=Library.active||!source.options.optBoolean("autoplay"))return;
+                List<String> next=session.select(source,queue,index,results);
+                if(next.isEmpty())return;
+                int trim=Math.max(0,index-100);
+                if(trim>0){
+                    queue.subList(0,trim).clear();
+                    index-=trim;
+                    session.trimmed+=trim;
+                }
+                queue.addAll(next);
+                queueVersion++;
+            });
+        });
+    }
     private void extend(){
-        if(library.offline || !library.options.optBoolean("autoplay") || index+1<queue.size() || library.tracks.size()<2)return;
+        if(localOnly || !library.connected() || !library.options.optBoolean("autoplay") || index+1<queue.size() || library.tracks.size()<2)return;
         Set<String> seen=new HashSet<>(queue);
         String pick=null;
         int best=-1;
@@ -232,6 +273,9 @@ public final class Playback extends Service {
             library=Library.active;
             queue=upcoming;upcoming=null;queueVersion++;
             index=intent.getIntExtra("index",0);
+            mixKind=intent.getIntExtra("mixKind",-1);
+            discovery=mixKind==1?new Discovery(intent.getStringArrayListExtra("favorites")):null;
+            localOnly=false;
             start(false);
         }else if("pause".equals(action))pause();
         else if("play".equals(action))resume();
@@ -286,7 +330,23 @@ public final class Playback extends Service {
             getSystemService(NotificationManager.class).notify(41,note);
         }
     }
+    // MediaPlayer may retry an HTTP 503 for minutes without calling onError.
+    // Probe only a stalled remote stream, never add a round trip to normal play.
+    private final Runnable checkStream=()->{
+        MediaPlayer pending=player;
+        Library source=library;
+        if(pending==null||ready||!playing||source.downloads.has(queue.get(index)))return;
+        reports.execute(()->{
+            try{source.api("ping");}
+            catch(Exception unavailable){
+                handler.post(()->{
+                    if(player==pending&&!ready&&playing&&library==Library.active)error(true);
+                });
+            }
+        });
+    };
     private void clearPlayer(){
+        handler.removeCallbacks(checkStream);
         handler.removeCallbacks(monitor);
         sound.close();
         ready=false;actualRate=1f;pendingSeek=-1;
@@ -297,11 +357,41 @@ public final class Playback extends Service {
             manager.requestAudioFocus(focus)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED){pause();return false;}
         return true;
     }
-    private void start(boolean fallback){
+    // Keep repeated entries in order and remap the requested position once.
+    // Called on network loss or after the server rejects both stream formats.
+    private boolean useDownloads(int direction){
+        List<String> local=new ArrayList<>();
+        int before=0;
+        for(int i=0;i<queue.size();i++){
+            String id=queue.get(i);
+            if(!library.downloads.has(id))continue;
+            if(i<index)before++;
+            local.add(id);
+        }
+        if(local.isEmpty())return false;
+        if(direction<0&&!library.downloads.has(queue.get(index)))before--;
+        index=(before+local.size())%local.size();
+        queue=local;
+        queueVersion++;
+        localOnly=true;
+        return true;
+    }
+    private void start(boolean fallback){start(fallback,1);}
+    private void start(boolean fallback,int direction){
         if(player!=null)endFade();
         if(library!=Library.active||index<0||index>=queue.size()){stopSelf();return;}
         clearPlayer();
+        if(!fallback && !library.connected() && (!localOnly || !library.downloads.has(queue.get(index)))){
+            if(!useDownloads(direction)){
+                track=library.tracks.get(queue.get(index));
+                if(track==null){stopSelf();return;}
+                playing=true;publish();
+                failed=true;pause();return;
+            }
+        }
         String id=queue.get(index);
+        occurrence=0;
+        for(int i=0;i<index;i++)if(id.equals(queue.get(i)))occurrence++;
         if(track!=null&&!library.tracks.containsKey(track.optString("remote")))reconcile(library);
         track=library.tracks.get(id);
         if(track==null){stopSelf();return;}
@@ -317,7 +407,9 @@ public final class Playback extends Service {
             player.setWakeMode(this,PowerManager.PARTIAL_WAKE_LOCK);
             player.setOnPreparedListener(p->{
                 if(p!=player)return;
+                handler.removeCallbacks(checkStream);
                 ready=true;
+                prepareDiscovery();
                 gain=sound.apply(p,track,library.options);
                 if(outgoing!=null){
                     fadeTime=Math.min(fadeTime,(long)((outgoing.getDuration()-outgoing.getCurrentPosition())/outgoingRate));
@@ -340,7 +432,7 @@ public final class Playback extends Service {
                     pause();seek(0);sleep(0);return;
                 }
                 extend();
-                if(index+1<queue.size())skip(1);
+                if(index+1<queue.size())skip(1,false);
                 else {pause();seek(0);}
             });
             player.setOnSeekCompleteListener(p->{if(p==player)publish();});
@@ -350,11 +442,15 @@ public final class Playback extends Service {
             });
             player.setDataSource(library.stream(id,fallback));
             player.prepareAsync();
+            if(!library.downloads.has(id))handler.postDelayed(checkStream,1800);
         }catch(Exception e){error(fallback);}
     }
     private void error(boolean fallback){
         clearPlayer();
-        if(!fallback&&playing&&!library.offline){start(true);return;}
+        if(!fallback&&playing&&library.connected()){start(true);return;}
+        if(playing&&!library.downloads.has(queue.get(index))&&useDownloads(1)){
+            start(false);return;
+        }
         failed=true;pause();
     }
     // A rescan may remove a song while MediaPlayer still has the stream open.
@@ -381,8 +477,13 @@ public final class Playback extends Service {
         index=at;
         start(false);
     }
-    void skip(int delta){
+    void skip(int delta){skip(delta,true);}
+    private void skip(int delta,boolean manual){
         if(queue.isEmpty())return;
+        if(manual&&delta>0&&discovery!=null){
+            if(position()<20000)discovery.skip(queue.get(index));
+            extend();
+        }
         if(delta<0&&playing&&position()>=3000){
             seek(0);
             return;
@@ -392,7 +493,7 @@ public final class Playback extends Service {
             if(queue.size()==1){seek(0);return;}
         }
         index=(index+delta+queue.size())%queue.size();
-        start(false);
+        start(false,delta);
     }
     void pause(){
         endFade();handler.removeCallbacks(monitor);
@@ -407,6 +508,7 @@ public final class Playback extends Service {
         playing=true;publish();
         if(!requestFocus())return;
         if(ready){player.start();updateSpeed();library.played(track);watch();}
+        else {handler.removeCallbacks(checkStream);handler.postDelayed(checkStream,1800);}
     }
     void seek(long ms){
         endFade();
@@ -423,6 +525,7 @@ public final class Playback extends Service {
             .put("position",position()).put("duration",duration()).put("ready",ready);
         if(!library.tracks.containsKey(track.optString("remote")))state.put("retained",track);
         state.put("endTimer",stopAtEnd).put("timer",secondsLeft());
+        state.put("mixKind",mixKind).put("occurrence",occurrence);
         state.put("eqFailed",sound.unavailable).put("queueIndex",index).put("queueVersion",queueVersion);
         library.output.describe(state,ready&&playing?player:null);
         return state;
@@ -432,6 +535,7 @@ public final class Playback extends Service {
         manager.abandonAudioFocusRequest(focus);
         if(removeModeListener!=null)removeModeListener.run();
         unregisterReceiver(unplug);
+        recommendations.shutdownNow();
         pictures.shutdownNow();reports.shutdownNow();endFade();
         handler.removeCallbacksAndMessages(null);
         clearPlayer();

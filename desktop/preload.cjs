@@ -21,7 +21,6 @@ contextBridge.exposeInMainWorld("sawnic", {
 	desktopUpdate: (patch) => ipcRenderer.invoke("desktop-update", patch),
 	desktopLanguage: (language) =>
 		ipcRenderer.invoke("desktop-language", language),
-	discordPortal: () => ipcRenderer.invoke("discord-portal"),
 	playback: (track) => ipcRenderer.invoke("playback", track),
 	discordStatus: (callback) => {
 		const listener = (_, status) => callback(status);
@@ -32,6 +31,8 @@ contextBridge.exposeInMainWorld("sawnic", {
 	connect: (account) => ipcRenderer.invoke("connect", account),
 	disconnect: () => ipcRenderer.invoke("disconnect"),
 	load: () => ipcRenderer.invoke("load"),
+	downloadBytes: () => ipcRenderer.invoke("download-bytes"),
+	clearDownloads: () => ipcRenderer.invoke("clear-downloads"),
 	downloads: () => ipcRenderer.invoke("downloads"),
 	download: async (id, save, progress) => {
 		const listener = (_, track, fraction) => {
@@ -54,6 +55,7 @@ contextBridge.exposeInMainWorld("sawnic", {
 	reportPlay: (id, submission) =>
 		ipcRenderer.invoke("report-play", id, submission),
 	star: (id, value) => ipcRenderer.invoke("star", id, value),
+	discover: (id) => ipcRenderer.invoke("discover", id),
 	similar: (artist) => ipcRenderer.invoke("similar", artist),
 	playlist: (id) => ipcRenderer.invoke("playlist", id),
 	progress: (callback) => {

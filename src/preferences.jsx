@@ -1,3 +1,4 @@
+import { Storage } from "./Storage";
 import { AudioLines, Moon, ChevronDown } from "lucide-react";
 import { SleepPanel } from "./sleep";
 import { bands, presets } from "./sound";
@@ -10,7 +11,6 @@ import {
 	Palette,
 	PanelLeft,
 	Plug,
-	ExternalLink,
 } from "lucide-react";
 import { LanguageSelect, useLocale } from "./locale";
 import { minSpeed, maxSpeed, shiftSpeed, pitchShift } from "./playback.js";
@@ -158,12 +158,11 @@ export function Preferences({
 	hidden,
 	setHidden,
 }) {
-	const { ui } = useLocale();
+	const { ui, quantity, language } = useLocale();
 	const [tab, setTab] = useState("general");
 	const [prefs, setPrefs] = useState(null),
 		[busy, setBusy] = useState(false),
 		[error, setError] = useState(false);
-	const [draft, setDraft] = useState("");
 	const tabsRef = useRef(null);
 	const timerRef = useRef(null);
 	useEffect(() => {
@@ -171,10 +170,7 @@ export function Preferences({
 		window.sawnic
 			.desktopInfo()
 			.then((state) => {
-				if (mounted) {
-					setPrefs(state);
-					setDraft(state.appId);
-				}
+				if (mounted) setPrefs(state);
 			})
 			.catch(() => setError(true));
 		const stop = window.sawnic.discordStatus((status) =>
@@ -196,8 +192,6 @@ export function Preferences({
 			setBusy(false);
 		}
 	}
-	const valid = /^[1-9]\d{16,19}$/.test(draft);
-	const changed = draft !== prefs?.appId;
 	function navigate(e) {
 		const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
 		if (!step) return;
@@ -290,6 +284,7 @@ export function Preferences({
 									: ui.autoDownloadHint
 							}
 						/>
+						<Storage {...{ files, ui, quantity, language }} />
 						<Toggle
 							label={ui.reportStats}
 							description={ui.statsHint}
@@ -388,48 +383,14 @@ export function Preferences({
 							label="Discord Rich Presence"
 							checked={prefs.discord}
 							description={ui.discordHint}
-							disabled={busy || (!valid && !prefs.discord)}
-							onChange={(discord) =>
-								update(discord ? { discord, appId: draft } : { discord })
-							}
+							disabled={busy}
+							onChange={(discord) => update({ discord })}
 						/>
 						<div className="discordConfig">
-							<label>
-								Application ID
-								<input
-									inputMode="numeric"
-									autoComplete="off"
-									maxLength={20}
-									value={draft}
-									onChange={(e) => setDraft(e.target.value.trim())}
-									placeholder={ui.discordPlaceholder}
-									aria-invalid={Boolean(draft && !valid)}
-								/>
-							</label>
-							{draft && !valid && <small role="alert">{ui.badId}</small>}
-							{changed && (valid || !draft) && (
-								<button
-									className="primary"
-									disabled={busy}
-									onClick={() =>
-										update({ appId: draft, discord: prefs.discord && !!draft })
-									}
-								>
-									{ui.saveId}
-								</button>
-							)}
 							<small role="status" className={"discordState " + prefs.status}>
 								{ui["discord_" + prefs.status]}
 							</small>
 							<small>{ui.discordHelp}</small>
-							<button
-								className="portalLink"
-								onClick={() =>
-									window.sawnic.discordPortal().catch(() => setError(true))
-								}
-							>
-								Discord Developer Portal <ExternalLink size={15} />
-							</button>
 						</div>
 					</>
 				)}

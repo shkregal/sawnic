@@ -37,6 +37,7 @@ public final class MainActivity extends Activity {
     private int waitingInstall=-1;
     private static final ExecutorService syncRequests=Executors.newSingleThreadExecutor();
     private static final ExecutorService requests=Executors.newSingleThreadExecutor();
+    private static final ExecutorService mixes=Executors.newFixedThreadPool(3);
     private static final ExecutorService lyricRequests=Executors.newSingleThreadExecutor();
     private static final ExecutorService transfers=Executors.newSingleThreadExecutor();
     private final LruCache<String,byte[]> cache=new LruCache<String,byte[]>(16*1024*1024){
@@ -233,7 +234,7 @@ public final class MainActivity extends Activity {
                 });
                 return;
             }
-            ("sync".equals(action)?syncRequests:"download".equals(action)?transfers:"lyrics".equals(action)?lyricRequests:requests).execute(()->{
+            ("discover".equals(action)?mixes:"sync".equals(action)?syncRequests:"download".equals(action)?transfers:"lyrics".equals(action)?lyricRequests:requests).execute(()->{
                 try{
                     JSONObject value=new JSONObject(body);
                     Object result;
@@ -330,12 +331,21 @@ public final class MainActivity extends Activity {
                 if(!Arrays.asList(0,96,128,192,256,320).contains(rate))throw new IOException();
                 lib.prefs.edit().putInt(args.getBoolean("wifi")?"wifi":"cell",rate).apply();
                 break;
+            case "discover":return new JSONArray(lib.discover(id));
             case "history":return lib.history();
             case "lyrics":return lib.lyrics(id);
             case "starAlbum":lib.api(args.getBoolean("save")?"star":"unstar","albumId",id);break;
+            case "downloadBytes":return lib.downloads.bytes();
             case "downloadNetwork":return lib.downloadNetwork()!=null;
             case "download":return lib.downloads.command(args);
-            case "star":lib.api(args.getBoolean("save")?"star":"unstar","id",id);break;
+            case "star":
+                boolean liked=args.getBoolean("save");
+                lib.api(liked?"star":"unstar","id",id);
+                runOnUiThread(()->{
+                    Playback p=Playback.instance;
+                    if(p!=null&&lib==Library.active)p.favorite(lib,id,liked);
+                });
+                break;
             case "playlist":
                 JSONArray list=lib.api("getPlaylist","id",id).getJSONObject("playlist").optJSONArray("entry");
                 JSONArray ids=new JSONArray();
@@ -352,11 +362,18 @@ public final class MainActivity extends Activity {
                     order.add(remote);
                 }
                 if(mapped<0)throw new IOException();
-                final int index=mapped;
+                final int index=mapped, mixKind=args.optInt("mixKind",-1);
+                ArrayList<String> favorites=new ArrayList<>();
+                JSONArray likedIds=args.optJSONArray("favorites");
+                if(mixKind==1 && likedIds!=null)
+                    for(int i=0;i<Math.min(200,likedIds.length());i++){
+                        String song=likedIds.optString(i);
+                        if(lib.tracks.containsKey(song))favorites.add(song);
+                    }
                 runOnUiThread(()->{
                     if(lib!=Library.active)return;
                     Playback.upcoming=order;
-                    startForegroundService(new Intent(this,Playback.class).setAction("queue").putExtra("index",index));
+                    startForegroundService(new Intent(this,Playback.class).setAction("queue").putExtra("index",index).putExtra("mixKind",mixKind).putStringArrayListExtra("favorites",favorites));
                 });
                 break;
             case "play":case "pause":case "prev":case "next":case "seek":

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import {
+	HardDrive,
 	ListFilter,
 	ArrowUpNarrowWide,
 	ArrowDownWideNarrow,
@@ -32,7 +33,7 @@ function Picker({ icon: Icon, label, options, value, onChange }) {
 		</label>
 	);
 }
-export function useBrowse(data, page, ids, reset) {
+export function useBrowse(data, page, ids, reset, downloads) {
 	const { ui } = useLocale();
 	const [prefs, save] = usePreference("sectionSort", []);
 	const [filters, setFilters] = useState({});
@@ -41,15 +42,28 @@ export function useBrowse(data, page, ids, reset) {
 	const saved = prefs.find((p) => p?.page === page);
 	const order = options?.includes(saved?.order) ? saved.order : options?.[0];
 	const reverse = !!saved?.reverse;
-	const { search = "", genre = "", days = 0 } = filters[page] || {};
+	const {
+		search = "",
+		genre = "",
+		days = 0,
+		downloaded = false,
+	} = filters[page] || {};
 	const index = useMemo(
 		() => (options && ids ? browseIndex(data, page, ids) : null),
 		[data, page, ids, options],
 	);
-	const result = useMemo(
+	const tracks = playlist || page === "songs" || page === "fav";
+	const sorted = useMemo(
 		() =>
 			index ? browseRows(index, { order, reverse, search, genre, days }) : null,
 		[index, order, reverse, search, genre, days],
+	);
+	const result = useMemo(
+		() =>
+			downloaded && tracks
+				? sorted?.filter(({ id }) => downloads.has(data.library[id].remote))
+				: sorted,
+		[sorted, downloaded, tracks, downloads, data],
 	);
 	const visible = useMemo(() => result?.map((r) => r.id), [result]);
 	if (!result) return {};
@@ -91,6 +105,17 @@ export function useBrowse(data, page, ids, reset) {
 				>
 					<Direction size={18} />
 				</button>
+				{tracks && (
+					<button
+						className="icon downloadedFilter"
+						aria-label={ui.onlyDownloaded}
+						title={ui.onlyDownloaded}
+						aria-pressed={downloaded}
+						onClick={() => filter({ downloaded: !downloaded })}
+					>
+						<HardDrive size={18} />
+					</button>
+				)}
 				{page === "new" && (
 					<>
 						<Picker

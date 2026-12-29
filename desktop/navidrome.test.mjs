@@ -149,3 +149,52 @@ test("Profile distinguishes a working server from network and sign-in failures",
 		assert.equal(await client.serverStatus(), expected);
 	}
 });
+
+test("Discover queries sonic matches with a track ID and uses the order returned by Navidrome", async () => {
+	const client = new Navidrome(account, async (url, { body }) => {
+		assert(url.endsWith("/rest/getSonicSimilarTracks.view"));
+		assert.equal(body.get("id"), "seed-track");
+		assert.equal(body.get("count"), "60");
+		return Response.json({
+			"subsonic-response": {
+				status: "ok",
+				sonicMatch: [
+					{ entry: { id: "b" }, similarity: 0.97 },
+					{ entry: { id: "a" }, similarity: 0.89 },
+				],
+			},
+		});
+	});
+	assert.deepEqual(await client.discover("seed-track"), ["b", "a"]);
+});
+test("Legacy Instant Mix uses the same song ID and never retries a rejected login", async () => {
+	const routes = [];
+	const client = new Navidrome(account, async (url, { body }) => {
+		routes.push(url.split("/").pop());
+		assert.equal(body.get("id"), "seed-track");
+		if (routes.length === 1) return new Response("missing", { status: 404 });
+		return Response.json({
+			"subsonic-response": {
+				status: "ok",
+				similarSongs2: { song: [{ id: "one" }] },
+			},
+		});
+	});
+	assert.deepEqual(await client.discover("seed-track"), ["one"]);
+	assert.deepEqual(routes, [
+		"getSonicSimilarTracks.view",
+		"getSimilarSongs2.view",
+	]);
+	assert.deepEqual(await client.discover("seed-track"), ["one"]);
+	assert.equal(routes.length, 3);
+	assert.equal(routes.at(-1), "getSimilarSongs2.view");
+	let calls = 0;
+	const offline = new Navidrome(account, async () => {
+		calls++;
+		return Response.json({
+			"subsonic-response": { status: "failed", error: { code: 40 } },
+		});
+	});
+	assert.deepEqual(await offline.discover("seed-track"), []);
+	assert.equal(calls, 1);
+});

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
 	automaticDownloads,
 	batchStatus,
+	clearedSettings,
 	nextTransfer,
 	offlineLibrary,
 	removableTracks,
@@ -133,4 +134,22 @@ test("rebuilding automatic downloads skips saved and deliberately removed favori
 	saved.add("b");
 	assert.deepEqual(automaticDownloads(likes, ["c"], saved), ["d"]);
 	assert.deepEqual(automaticDownloads(likes, [], saved), ["c", "d"]);
+});
+
+test("Wiping local music preserves auto favorites without re-adding existing likes", () => {
+	const next = clearedSettings({
+		auto: true,
+		likes: ["a", "b"],
+		ignored: ["a"],
+		individual: ["c"],
+		lists: [{ key: "one", items: ["b", "c"] }],
+	});
+	assert.equal(next.auto, true);
+	assert.deepEqual(next.individual, []);
+	assert.deepEqual(next.lists, []);
+	assert.deepEqual(next.likes, ["a", "b"]);
+	assert.deepEqual(
+		automaticDownloads(["c", "a", "b"], next.ignored, new Set()),
+		["c"],
+	);
 });

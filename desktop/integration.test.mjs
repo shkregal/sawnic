@@ -9,7 +9,6 @@ import {
 	DiscordPresence,
 	SAWNIC_ID,
 	frame,
-	validAppId,
 	socketPaths,
 	activity,
 } from "./discord.mjs";
@@ -80,8 +79,6 @@ test("Packaged Windows startup registers the current executable", () => {
 	assert.equal(manager.enabled(), false);
 });
 test("Discord publishes only playback information, excluding any library URLs", () => {
-	assert.ok(validAppId("1234567890123456789"));
-	assert.equal(validAppId("wrong-id"), false);
 	assert.equal(socketPaths("win32")[0], "\\\\.\\pipe\\discord-ipc-0");
 	const playing = activity({
 		title: "Sound",
@@ -100,11 +97,10 @@ test("Discord publishes only playback information, excluding any library URLs", 
 	});
 	assert.equal(activity(null), null);
 });
-test("Sawnic uses its own Discord artwork only on its registered application", () => {
-	assert.ok(validAppId(SAWNIC_ID));
-	const track = { title: "Test", artist: "Artist" };
-	assert.equal(activity(track, SAWNIC_ID).assets.large_image, "sawnic");
-	assert.equal(activity(track, "1234567890123456789").assets, undefined);
+test("A legacy application ID cannot enable Discord presence", () => {
+	const rpc = new DiscordPresence(() => {}, []);
+	rpc.configure("1234567890123456789");
+	assert.equal(rpc.status, "off");
 });
 test(
 	"Local IPC handles fragmented READY, ping, updates, pause and disconnect",
@@ -131,7 +127,7 @@ test(
 		server.listen(address);
 		await once(server, "listening");
 		const connected = once(server, "connection");
-		rpc.configure(SAWNIC_ID);
+		rpc.configure(true);
 		[peer] = await connected;
 		const read = async () => {
 			const [buf] = await once(peer, "data");
@@ -163,7 +159,7 @@ test(
 		assert.equal(rpc.status, "sharing");
 		rpc.update(null);
 		assert.equal((await read()).msg.args.activity, null);
-		rpc.disconnect();
+		rpc.configure(false);
 		assert.equal(rpc.status, "off");
 	},
 );

@@ -405,7 +405,16 @@ main {
 	scrollbar-width: none;
 	container-type: inline-size;
 }
+@property --tone {
+	syntax: "<color>";
+	inherits: true;
+	initial-value: #7045a5;
+}
 .hero {
+	cursor: pointer;
+	touch-action: pan-y;
+	user-select: none;
+	transition: --tone 0.42s ease;
 	height: clamp(258px, 22.4cqw, 348px);
 	background:
 		radial-gradient(ellipse 52% 145% at 75% 85%, var(--tone), transparent 91%),
@@ -437,6 +446,27 @@ main {
 	z-index: 2;
 	width: 52%;
 	margin-bottom: 3px;
+	translate: var(--pull, 0) 0;
+	transition: translate 0.15s ease-out;
+}
+.hero h1 button {
+	font: inherit;
+	letter-spacing: inherit;
+}
+.mixDescription {
+	position: relative;
+}
+.hiddenCopy {
+	visibility: hidden;
+}
+.previewTrack {
+	position: absolute;
+	inset: 0;
+	color: #fff;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	animation: appear 0.18s ease-out;
 }
 .kicker {
 	gap: 8px;
@@ -457,7 +487,6 @@ h1 {
 }
 .hero h1 {
 	margin: 12px 0 10px;
-	cursor: pointer;
 }
 p {
 	color: #b4b1b2;
@@ -511,8 +540,25 @@ p {
 	display: grid;
 	place-items: center;
 	animation: appear 0.32s ease-out;
+	translate: var(--pull, 0) 0;
+	transition: translate 0.15s ease-out;
+}
+.visual:before {
+	content: "";
+	position: absolute;
+	width: 128%;
+	aspect-ratio: 1;
+	border-radius: 50%;
+	pointer-events: none;
+	background: repeating-radial-gradient(
+		circle,
+		#fff1 0 1px,
+		transparent 1.5px 12px
+	);
+	mask-image: radial-gradient(circle, black 12%, transparent 70%);
 }
 .bundle {
+	grid-area: 1 / 1;
 	display: block;
 	position: relative;
 	height: 77%;
@@ -520,10 +566,54 @@ p {
 	transform: translateY(-1%);
 	transition: transform 0.35s;
 }
-.visual:hover .bundle {
-	transform: translateY(-2.5%) scale(1.02);
+.glass[aria-busy="true"] {
+	background: #ffffff24;
+}
+.glass[aria-busy="true"] svg {
+	animation: refreshCovers 0.9s linear infinite;
+}
+@keyframes refreshCovers {
+	to {
+		rotate: 1turn;
+	}
+}
+.bundle.pending {
+	visibility: hidden;
+}
+.bundle.leaving {
+	animation: retireCovers 0.44s ease both;
+}
+.bundle.entering .record:not(.stationary) {
+	animation: revealCover 0.4s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+}
+.bundle.entering .record.r0 {
+	--offset: 10%;
+	animation-delay: 50ms;
+}
+.bundle.entering .record.r2 {
+	--offset: -10%;
+	animation-delay: 95ms;
+}
+@keyframes retireCovers {
+	to {
+		opacity: 0;
+	}
+}
+@keyframes revealCover {
+	from {
+		opacity: 0;
+		translate: var(--offset, 0) 7%;
+		scale: 0.96;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.bundle.leaving {
+		display: none;
+	}
 }
 .record {
+	width: 100%;
+	height: 100%;
 	position: absolute;
 	inset: 0;
 	box-shadow:
@@ -531,6 +621,62 @@ p {
 		0 1px 5px #0d020428,
 		inset 0 0 0 1px #ffffff2b;
 	border-radius: 5.5%;
+}
+.record .art {
+	width: 100%;
+	height: 100%;
+	border-radius: inherit;
+	pointer-events: none;
+}
+.previewPlay {
+	display: grid;
+	place-items: center;
+	position: absolute;
+	inset: 0;
+	background: #10091640;
+	border-radius: inherit;
+	color: white;
+	opacity: 0;
+	transition: opacity 0.16s;
+	pointer-events: none;
+}
+.previewPlay svg {
+	width: clamp(36px, 4cqw, 56px);
+	height: auto;
+	padding: 6%;
+	box-sizing: border-box;
+	border-radius: 50%;
+	background: #120e13bc;
+	border: 1px solid #fff4;
+}
+.record:is(:hover, :focus-visible) .previewPlay {
+	opacity: 1;
+}
+.r0 .previewPlay svg {
+	rotate: 14deg;
+}
+.r2 .previewPlay svg {
+	rotate: -14deg;
+}
+.r1 .previewPlay svg {
+	rotate: 3deg;
+}
+.record:is(:hover, :focus-visible) {
+	z-index: 4;
+	scale: 1.045;
+	translate: 0 -3%;
+}
+.record {
+	transition:
+		scale 0.22s ease,
+		translate 0.22s ease,
+		transform 0.22s ease;
+}
+.bundle[data-count="2"] .r1 {
+	transform: translateX(21%) rotate(5deg);
+}
+.bundle[data-count="2"] .r0 {
+	transform: translateX(-28%) rotate(-11deg) scale(0.93);
 }
 .r0 {
 	transform: translate(-47%, 4%) rotate(-14deg) scale(0.87);
@@ -2474,8 +2620,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 	opacity: 0.55;
 }
 .prefTabs button:focus-visible,
-.prefToggle input:focus-visible,
-.discordConfig input:focus-visible {
+.prefToggle input:focus-visible {
 	outline: 2px solid var(--active);
 	outline-offset: 3px;
 }
@@ -2504,8 +2649,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 .prefBody .sourceInfo {
 	margin: 8px 4px;
 }
-.resetNav,
-.portalLink {
+.resetNav {
 	display: flex;
 	align-items: center;
 	gap: 7px;
@@ -2519,20 +2663,6 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 	gap: 10px;
 	border-top: 1px solid var(--line);
 	padding: 20px 4px;
-}
-.discordConfig label {
-	font-size: 14px;
-	font-weight: 500;
-}
-.discordConfig input {
-	margin-top: 8px;
-	font-variant-numeric: tabular-nums;
-}
-.discordConfig .primary {
-	justify-self: start;
-}
-.discordConfig .portalLink {
-	margin: 0;
 }
 .discordConfig .discordState {
 	display: flex;
@@ -3125,4 +3255,9 @@ button:is(.trackmain, .quick, .albumlink):active:not(:disabled) {
 }
 .updateActions small {
 	width: 100%;
+}
+
+.browseFilters .downloadedFilter[aria-pressed="true"] {
+	color: var(--active);
+	background: color-mix(in srgb, var(--active) 12%, transparent);
 }

@@ -28,7 +28,7 @@ export class Downloads {
 		this.cacheEnabled = remember;
 		this.cacheJob = Promise.resolve();
 		this.available = new Map();
-		this.jobs = new Set();
+		this.jobs = new Map();
 		this.tracks = new Map();
 	}
 	file(id) {
@@ -104,22 +104,53 @@ export class Downloads {
 			if (!this.tracks.has(id)) extra.push(item.track);
 		return extra.length ? { ...data, tracks: data.tracks.concat(extra) } : data;
 	}
+	downloadBytes() {
+		let bytes = 0;
+		for (const { size } of this.available.values()) bytes += size;
+		return bytes;
+	}
+	async clearDownloads() {
+		if (this.clearing) throw Error("api");
+		this.clearing = true;
+		try {
+			const pending = [...this.jobs.values()];
+			for (const job of pending) job.controller.abort();
+			await Promise.allSettled(pending.map((job) => job.work));
+			// Only audio pairs from this account. Keep the catalog and login intact.
+			for (const id of this.available.keys()) await this.remove(id);
+		} finally {
+			this.clearing = false;
+		}
+	}
+	async remove(id) {
+		const file = this.file(id);
+		await rm(file, { force: true });
+		this.available.delete(id);
+		await rm(file + ".json", { force: true });
+	}
 	async change(id, save, onProgress) {
 		if (
 			typeof id !== "string" ||
 			typeof save !== "boolean" ||
+			this.clearing ||
 			this.jobs.has(id)
 		)
 			throw Error("api");
+		const controller = new AbortController();
+		const work = this.transfer(id, save, onProgress, controller.signal);
+		this.jobs.set(id, { controller, work });
+		try {
+			await work;
+		} finally {
+			this.jobs.delete(id);
+		}
+	}
+	async transfer(id, save, onProgress, signal) {
 		const file = this.file(id);
-		this.jobs.add(id);
 		try {
 			if (!save) {
 				if (!this.available.has(id)) throw Error("api");
-				await rm(file, { force: true });
-				this.available.delete(id);
-				await rm(file + ".json", { force: true });
-				return;
+				return await this.remove(id);
 			}
 			if (this.available.has(id)) return;
 			const track = this.tracks.get(id);
@@ -131,7 +162,7 @@ export class Downloads {
 			const req = new Request(
 				"sawnic://stream/?" +
 					new URLSearchParams({ id, ...(mp3 ? { format: "mp3" } : {}) }),
-				{ signal: AbortSignal.timeout(600000) },
+				{ signal: AbortSignal.any([signal, AbortSignal.timeout(600000)]) },
 			);
 			const response = await this.client.media(req);
 			if (response.status !== 200 || !response.body) throw Error("api");
@@ -150,7 +181,7 @@ export class Downloads {
 				}, 250);
 			}
 			try {
-				await pipeline(response.body, output);
+				await pipeline(response.body, output, { signal: req.signal });
 			} finally {
 				clearInterval(timer);
 			}
@@ -169,7 +200,6 @@ export class Downloads {
 			await rename(file + ".json.part", file + ".json");
 			this.available.set(id, item);
 		} finally {
-			this.jobs.delete(id);
 			await Promise.all(
 				[".part", ".json.part"].map((s) =>
 					rm(file + s, { force: true }).catch(() => {}),

@@ -1,4 +1,11 @@
 export default {
+	storageTitle: "Downloaded music",
+	clearDownloads: "Remove all downloads",
+	clearDownloadsHint:
+		"Remove these offline copies from this device and cancel pending downloads? Your server, playlists and favorites will stay unchanged. Only new favorites will be downloaded automatically if enabled.",
+	downloadsCleared: "Downloads removed",
+	onlyDownloaded: "Downloaded only",
+	noOfflineTracks: "No downloaded tracks here. Connect to the server to play.",
 	offlineRemoved: "Collection removed from downloads. Shared tracks kept.",
 	confirmOffline: "Remove offline copy?",
 	autoDownload: "Automatically download favorites",
@@ -101,6 +108,7 @@ export default {
 	trackMenu: "Options for {name}",
 	emptyFavorites: "Select the heart next to a track to add it here.",
 	noMix: "No new recommendations yet",
+	coverLoadFailed: "Could not load covers. Try refreshing again.",
 	mixUpdated: "Mix refreshed",
 	pause: "Pause",
 	play: "Play",
@@ -176,8 +184,9 @@ export default {
 	unknownGenre: "Unknown genre",
 	yourMix: "Your Mix",
 	yourMixDesc: "Based on your favorite tracks and artists",
-	discover: "Discover",
-	discoverDesc: "Tracks from your library you haven’t played yet",
+	discover: "My Wave",
+	discoverDesc: "A mix from your library",
+	discoverStream: "New finds with a few of your favorites",
 	onRepeat: "On Repeat",
 	onRepeatDesc: "The tracks you keep coming back to",
 	fresh: "Fresh Finds",
@@ -331,16 +340,14 @@ export default {
 		"Choose what to show in the sidebar. The logo always takes you home.",
 	discordHint:
 		"Show the track, artist and playback time in Discord while you listen.",
-	discordPlaceholder: "Enter your public application ID",
-	badId: "Enter a numeric Application ID.",
-	saveId: "Save ID",
 	discord_off: "Sharing is off",
 	discord_connecting: "Connecting to Discord…",
 	discord_waiting: "Waiting for the Discord desktop app",
 	discord_ready: "Connected. Start playback to share a track.",
 	discord_sharing: "Discord received the current track",
-	discord_rejected: "Discord rejected the activity. Check the Application ID.",
+	discord_rejected:
+		"Discord rejected the activity. Turn sharing off and on to retry.",
 	discordHelp:
-		"The Sawnic ID is already set. Open Discord on your desktop and enable activity sharing in privacy settings.",
+		"Open Discord on your desktop and enable activity sharing in privacy settings.",
 	pauseItem: "Pause {name}",
 };

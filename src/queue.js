@@ -86,6 +86,9 @@ export function saveOrder(queue, library, repeat) {
 		items: queue.entries.map(({ id, slot, auto }) =>
 			auto ? [library[id].remote, slot, true] : [library[id].remote, slot],
 		),
+		...(queue.discover
+			? { discover: true, discoverTrim: queue.discoverTrim || 0 }
+			: {}),
 		...(queue.autoStopped ? { autoStopped: true } : {}),
 		index: queue.index,
 		random: queue.random,
@@ -130,6 +133,14 @@ export function restoreOrder(order, point, data) {
 			: 0;
 	return {
 		queue: {
+			...(order.discover === true
+				? {
+						discover: true,
+						discoverTrim: Number.isSafeInteger(order.discoverTrim)
+							? order.discoverTrim
+							: 0,
+					}
+				: {}),
 			...(order.autoStopped === true ? { autoStopped: true } : {}),
 			entries,
 			index,
@@ -141,5 +152,28 @@ export function restoreOrder(order, point, data) {
 		submitted: same && point.submitted === true,
 		heard:
 			same && Number.isFinite(point.heard) && point.heard > 0 ? point.heard : 0,
+	};
+}
+
+// Keep original slots for repeated songs and preserve the source so a banner
+// can resume the same queue. If the requested slot is missing, try the next.
+export function downloadedQueue(queue, library, saved, direction = 1) {
+	let index = 0;
+	const entries = queue.entries.filter(({ id }, i) => {
+		if (!saved.has(library[id].remote)) return false;
+		if (i < queue.index) index++;
+		return true;
+	});
+	if (!entries.length) return null;
+	if (
+		direction < 0 &&
+		!saved.has(library[queue.entries[queue.index].id].remote)
+	)
+		index = (index + entries.length - 1) % entries.length;
+	return {
+		...queue,
+		entries,
+		index: index % entries.length,
+		autoStopped: true,
 	};
 }

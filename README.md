@@ -17,11 +17,12 @@ Under **Assets**, choose **one file** for your device. Each package includes eve
 
 The Windows installer is unsigned. The Android package is signed. The `.yml` and `.blockmap` files are for automatic updates. To verify a download, compare its SHA-256 hash with the entry in `SHA256SUMS.txt`.
 
-## What’s new in 0.5.8
+## What’s new in 0.6.0
 
-- **Android downloads** can continue when you leave Sawnic or lock the screen. If Android interrupts a batch, Sawnic remembers the queue for that account and skips completed files when it resumes.
-- **Favorites and playlists** on Android use normal spacing in the track count and download status. The status shows whether Sawnic is waiting for Wi-Fi or a network connection.
-- **Desktop** settings tabs have equal widths. The play icon is centered in the track number column and over the artwork in narrow windows.
+- **My Wave** takes the first spot on Home. It aims for six tracks you haven’t played followed by one favorite. With autoplay on, the queue keeps growing, even with the screen locked on Android.
+- **Home mixes** keep their own colors when you change the app accent or refresh the music. My Wave is violet, Your Mix is orange, On Repeat is rose and Fresh Finds is teal.
+- **Offline listening** has a **Downloaded only** filter and a storage summary. Open **Settings → General → Downloaded music** to check the space used or remove all offline copies from this device.
+- **Discord Rich Presence** uses the built-in Sawnic application ID. Just turn it on in **Settings → Integrations** on desktop.
 
 ## Screenshots
 
@@ -34,7 +35,7 @@ The Windows installer is unsigned. The Android package is signed. The `.yml` and
 
 ### Desktop
 
-![Home with Your Mix, favorites, recently played albums and the desktop player](docs/screenshots/desktop-home.png)
+![Home with My Wave, favorites, recently played albums and the desktop player](docs/screenshots/desktop-home.png)
 
 <details>
 <summary>Browse albums on desktop</summary>
@@ -46,18 +47,22 @@ The Windows installer is unsigned. The Android package is signed. The `.yml` and
 ### Android
 
 <p align="center">
-  <img src="docs/screenshots/android-home.png" width="32%" alt="Android Home with a personal mix, favorites and the mini player">
+  <img src="docs/screenshots/android-home.png" width="32%" alt="Android Home with My Wave, favorites and recently played albums">
   <img src="docs/screenshots/android-album.png" width="32%" alt="Album view with download, shuffle and track controls">
   <img src="docs/screenshots/android-player.png" width="32%" alt="Now playing with album art, playback controls, audio output, lyrics and queue">
 </p>
 
-*The Favorites screenshots show 0.5.8. The other views show 0.5.1. All screenshots use demo libraries on Linux and Android 14.*
+*The Home screenshots show 0.6.0, Favorites shows 0.5.8 and the remaining views show 0.5.1. All screenshots use demo libraries on Linux and Android 14.*
 
 ## First listen
 
 1. Enter **your own server URL**, including `https://`. On desktop, replace the prefilled address if you use a different server.
 2. Enter your Navidrome username and password and sign in. **Remember me on this device** is already selected on Android and on computers with secure storage. Turn it off on a shared device.
-3. On **Home**, start **Your Mix** or open an album in **Recently played**. Mixes are built on your device from the music and history in your library.
+3. On **Home**, start **My Wave**, switch to **Your Mix** or open an album in **Recently played**.
+
+**My Wave** asks your Navidrome server for songs similar to selected tracks from your library. It uses favorites, listening history and skips to shape the queue. A server with the AudioMuse plugin can supply matches through Navidrome. Sawnic can start with local picks while the server responds or if recommendations are unavailable. The mix adapts if you run out of unheard songs or favorites. **Your Mix** still uses local listening history, favorite artists and genres.
+
+Select a mix title or the background to see its tracks. Select a cover to start at that song. On desktop, hover over a cover to preview the artist and title or drag across the banner to switch mixes.
 
 Use **Previous**, **Play/Pause** and **Next** in the player. By default, **Previous** goes back one track during the first three seconds or while paused. After three seconds, press it once to restart the song or twice to go back one track. Select the artist under the title in the expanded player to open their music.
 
@@ -68,6 +73,8 @@ To listen offline, choose **Download** in Favorites, a playlist, an album, an ar
 To save one song on Android, open **Now playing → … → Download this track**. On desktop, right-click a track and choose **Download** or use the arrow beside the heart in **Now playing**. A filled circle with a down arrow marks tracks available offline. To remove a copy, choose **Remove download** in the track menu or select the filled arrow in **Now playing** on desktop and confirm.
 
 To keep future favorites available offline, enable **Automatically download favorites** in Settings. It’s off by default to save storage and mobile data. Only downloaded tracks play offline, even if you can see your entire catalog.
+
+**Remove all downloads** cancels pending transfers and clears offline copies for the signed-in account on this device. Your music on the server, playlists and likes stay intact. If automatic downloads are on, only new favorites download after clearing storage.
 
 Drag the right edge of the desktop sidebar to resize it. Drag it all the way left to show only icons, or double-click the edge to switch between icons and your previous width. Sawnic remembers the layout. With the divider focused, use the left and right arrow keys to resize it or Enter to toggle it.
 
@@ -80,7 +87,7 @@ Choose **Dark**, **Light**, **OLED black** or **Linen** in **Settings → Appear
 - **Settings → General** includes language, start page, automatic favorite downloads and listening history. **Appearance** controls the theme, accent and compact layout.
 - **Settings → Sound** includes autoplay, ReplayGain normalization, crossfade between queued songs and a six-band equalizer with five presets. The equalizer uses the device’s audio effects. Band frequencies and availability vary by device.
 - Enable **Show speed controls in the player** in **Sound** and tap the speedometer in **Now playing**. Choose 0.5× to 2× and optionally preserve pitch. The app remembers these settings per track.
-- **Home** shows up to four mixes. Swipe in either direction or tap a dot to switch. Tap the cover to explore a mix. Open an album to see its tracks and more releases by the artist.
+- **Home** shows up to four mixes. Swipe in either direction or tap a dot to switch. Tap a cover to play its track or the background to open the mix. Open an album to see its tracks and more releases by the artist.
 - **Now playing** opens when you tap the mini player. Use the microphone for lyrics and the list icon for the queue. Tap a timed lyric to seek or choose a song in the queue. Open **… → Sleep timer** to stop after a set duration or at the end of the track. The timer runs in the playback service, including when the screen is locked.
 - **Audio output** opens from the Cast icon at the top of Home or in the full player. It selects Android audio devices such as your phone or connected headphones. Chromecast streaming is not included.
 - **Background playback** works with the screen locked. Use the media notification or headset controls. The app pauses when it loses audio focus or headphones disconnect.
@@ -92,10 +99,10 @@ Choose **Dark**, **Light**, **OLED black** or **Linen** in **Settings → Appear
 
 ## Desktop listening
 
-- **Home** starts with Made for You on both desktop and Android. Favorites, Recently played albums, Recently added, Most played and Artists follow in that order. Each recently played album appears once. Open Albums from the sidebar to browse the full collection. Sawnic builds mixes locally from your favorites, genres, artists and available listening history.
+- **Home** starts with Made for You on both desktop and Android. Favorites, Recently played albums, Recently added, Most played and Artists follow in that order. Each recently played album appears once. Open Albums from the sidebar to browse the full collection.
 - **Library** supports album search and nine browsing modes. Press **Ctrl+K** to search. Select the heart on a track to update your favorites on the server.
 - **Sorting and filters** are available in Favorites, Artists, Tracks and Recently added. Choose a sort field, then use the arrow to reverse the order. Each view remembers its own sort. In Recently added you can combine a date range with a genre and search by album or artist.
-- **Autoplay** adds up to 15 recommendations near the end of the queue. It starts on and yields to repeat. Clear the queue to stop recommendations for this session or turn autoplay off in **Settings → Sound**.
+- **Autoplay** adds more recommendations near the end of the queue. It starts on and yields to repeat. Clear the queue to stop recommendations for this session or turn autoplay off in **Settings → Sound**.
 - **Track radio** starts from a track’s right-click or **…** menu. Refresh the selection, shuffle it or save it as a Navidrome playlist. Sawnic ranks tracks locally and uses similar songs from the server when available.
 - **Sleep timer** is in **Settings → Sound**. Set a duration or stop at the end of the track. The last 15 seconds fade out. Select the moon to extend or cancel the timer.
 - **Normalize volume** in **Settings → Sound** starts off. Choose Quiet, Normal or Loud. Tracks without ReplayGain track gain stay unchanged. Sawnic limits boosts by the reported peak and avoids boosting when it is missing.

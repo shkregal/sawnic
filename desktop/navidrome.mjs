@@ -58,13 +58,37 @@ export class Navidrome {
 			redirect: "error",
 			signal: AbortSignal.timeout(timeout),
 		});
-		if (!r.ok) throw new Error("offline");
+		if (!r.ok) {
+			if (
+				name === "getSonicSimilarTracks" &&
+				[404, 405, 501].includes(r.status)
+			)
+				this.noSonic = true;
+			if ([401, 403].includes(r.status)) throw new Error("login");
+			throw new Error("offline");
+		}
 		const data = (await r.json())["subsonic-response"];
 		if (data?.status !== "ok")
 			throw new Error(
 				[40, 41, 44].includes(data?.error?.code) ? "login" : "api",
 			);
 		return data;
+	}
+	// Navidrome's AudioMuse plugin can serve the OpenSubsonic extension
+	// or Instant Mix on older versions. Both requests use a SONG id.
+	async discover(id) {
+		if (typeof id !== "string" || !id || id.length > 512) return [];
+		const args = { id, count: 60 };
+		if (!this.noSonic)
+			try {
+				const result = await this.call("getSonicSimilarTracks", args, 3500);
+				const ids = result.sonicMatch?.map((m) => m.entry?.id).filter(Boolean);
+				if (ids?.length) return ids.slice(0, 60);
+			} catch (e) {
+				if (e.message === "login" || e.name === "TimeoutError") return [];
+			}
+		const result = await this.call("getSimilarSongs2", args, 3500);
+		return (result.similarSongs2?.song ?? []).slice(0, 60).map((t) => t.id);
 	}
 	async serverStatus() {
 		try {

@@ -120,6 +120,7 @@ export function Settings({
 	children,
 	langSelect,
 	files,
+	storage,
 	quality,
 	words,
 	eqFailed,
@@ -189,6 +190,7 @@ export function Settings({
 						change={files.enable}
 					/>
 					{toggle("mobileDownloads", ui.mobileDownloadsHint)}
+					{storage}
 					{toggle("reportStats", ui.statsHint)}
 					<UpdateSettings state={updates} Switch={Switch} />
 					{children}

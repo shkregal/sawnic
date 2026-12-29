@@ -1,12 +1,11 @@
 import { desktopControls } from "./controls.mjs";
-import { app, dialog, Tray, Menu, nativeImage, shell } from "electron";
+import { app, dialog, Tray, Menu, nativeImage } from "electron";
 import { readFileSync, writeFileSync, renameSync } from "node:fs";
 import path from "node:path";
 import { startupManager, startupMode } from "./startup.mjs";
-import { DiscordPresence, SAWNIC_ID, validAppId } from "./discord.mjs";
+import { DiscordPresence } from "./discord.mjs";
 
-const portal = "https://discord.com/developers/applications";
-const defaults = { closeToTray: true, discord: false, appId: SAWNIC_ID };
+const defaults = { closeToTray: true, discord: false };
 function readPreferences(file) {
 	try {
 		const saved = JSON.parse(readFileSync(file, "utf8"));
@@ -16,8 +15,7 @@ function readPreferences(file) {
 				typeof saved.startMinimized === "boolean"
 					? saved.startMinimized
 					: undefined,
-			discord: saved.discord === true && validAppId(saved.appId),
-			appId: validAppId(saved.appId) ? saved.appId : SAWNIC_ID,
+			discord: saved.discord === true,
 		};
 	} catch {
 		return { ...defaults };
@@ -155,7 +153,6 @@ export function desktopIntegration(win, handle, icon, clearCache) {
 		controls.language(language);
 		trayMenu();
 	});
-	handle("discord-portal", () => shell.openExternal(portal));
 	handle("desktop-update", (patch) => {
 		if (typeof patch.autostart === "boolean") {
 			startup.set(patch.autostart);
@@ -167,16 +164,10 @@ export function desktopIntegration(win, handle, icon, clearCache) {
 		if (typeof patch.closeToTray === "boolean")
 			next.closeToTray = patch.closeToTray;
 		if (typeof patch.discord === "boolean") next.discord = patch.discord;
-		if (patch.appId !== undefined) {
-			if (patch.appId !== "" && !validAppId(patch.appId))
-				throw new Error("api");
-			next.appId = patch.appId;
-		}
-		if (next.discord && !next.appId) throw new Error("api");
 		writeFileSync(file + ".tmp", JSON.stringify(next), { mode: 0o600 });
 		renameSync(file + ".tmp", file);
 		prefs = next;
-		presence.configure(prefs.discord ? prefs.appId : null);
+		presence.configure(prefs.discord);
 		return info();
 	});
 	handle("playback", (track) => {
@@ -193,7 +184,7 @@ export function desktopIntegration(win, handle, icon, clearCache) {
 			duration: track.duration,
 		});
 	});
-	presence.configure(prefs.discord ? prefs.appId : null);
+	presence.configure(prefs.discord);
 	return {
 		ready: () => {
 			const mode = startupMode(

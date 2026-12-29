@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tmpdir } from "node:os";
-import { access, mkdtemp, rm } from "node:fs/promises";
+import { access, mkdtemp, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Downloads } from "./offline.mjs";
 test("Downloads survive a restart and honor ranges, isolation and removal", async (t) => {
@@ -104,3 +104,43 @@ test("Clearing an in-flight catalog write preserves offline audio and the downlo
 		"audio",
 	);
 });
+
+test(
+	"Clear downloads cancels an active transfer without clearing cache or another account",
+	{ timeout: 5000 },
+	async (t) => {
+		const root = await mkdtemp(path.join(tmpdir(), "sawnic-clear-"));
+		t.after(() => rm(root, { recursive: true, force: true }));
+		const client = {
+			account: { server: "https://example.test", user: "demo" },
+			load: async () => ({ tracks: [{ remote: "a" }, { remote: "b" }] }),
+			media: async () => new Response("sample"),
+		};
+		const store = new Downloads(root, client);
+		const other = new Downloads(root, {
+			...client,
+			account: { ...client.account, user: "other" },
+		});
+		for (const downloads of [store, other]) {
+			await downloads.open();
+			await downloads.library();
+			await downloads.change("a", true);
+			assert.equal(downloads.downloadBytes(), 6);
+		}
+		await writeFile(store.cacheFile, "keep");
+		client.media = async (req) =>
+			new Promise((resolve, reject) => {
+				req.signal.addEventListener("abort", () => reject(Error("cancelled")));
+			});
+		const pending = assert.rejects(store.change("b", true), /cancelled/);
+		await store.clearDownloads();
+		await pending;
+		assert.equal(store.jobs.size, 0);
+		assert.equal(store.downloadBytes(), 0);
+		assert.equal(other.downloadBytes(), 6);
+		await access(store.cacheFile);
+		const reopened = new Downloads(root, client);
+		await reopened.open();
+		assert.equal(reopened.available.size, 0);
+	},
+);

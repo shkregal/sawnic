@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { catalog, makeMix } from "./library.js";
+import { catalog, makeMix, homeMixes, mixCard } from "./library.js";
 const tracks = [
 	{
 		remote: "one",
@@ -58,7 +58,7 @@ test("Discover excludes favorites and previously played tracks", () => {
 	const d = catalog({ tracks, favIds: ["three"] });
 	const m = makeMix(d, 1, d.favs, d.recent);
 	assert.deepEqual(m.ids, [3]);
-	assert.equal(new Set(m.art).size, 3);
+	assert.deepEqual(m.slots, [0]);
 	assert.equal(makeMix(d, 1, d.favs, [3]), null);
 });
 test("Handle a small library without history or cover art", () => {
@@ -93,5 +93,63 @@ test("Large mixes keep the highest scoring track per artist before filling remai
 			result.ids,
 			[...new Set([...first, ...ranked])].slice(0, 35),
 		);
+	}
+});
+
+test("Discover appears and disappears across syncs without duplicating Your Mix", () => {
+	const heard = tracks.slice(0, 2);
+	const old = catalog({ tracks: heard });
+	const before = homeMixes(old);
+	assert.deepEqual(
+		before.map((m) => m.kind),
+		[0, 2, 3],
+	);
+	const next = catalog({ tracks }, old);
+	const available = homeMixes(next, before);
+	assert.deepEqual(
+		available.map((m) => m.kind),
+		[1, 0, 2, 3],
+	);
+	assert.equal(available[1], before[0]);
+	const after = homeMixes(catalog({ tracks: heard }, next), available);
+	assert.deepEqual(
+		after.map((m) => m.kind),
+		[0, 2, 3],
+	);
+	const played = catalog(
+		{ tracks: tracks.map((t) => ({ ...t, plays: 1 })) },
+		next,
+	);
+	assert.deepEqual(
+		homeMixes(played, available).map((m) => m.kind),
+		[0, 2, 3],
+	);
+});
+
+test("Banner covers always point to playable slots from distinct albums", () => {
+	const db = catalog({ tracks });
+	const mix = makeMix(db, 0, [], []);
+	const covers = mix.slots.map((slot) => db.library[mix.ids[slot]].art);
+	assert.equal(covers.length, 3);
+	assert.equal(new Set(covers).size, 3);
+});
+
+test("Each Home mix keeps its own palette across refreshes and server results", () => {
+	const db = catalog({ tracks });
+	const made = homeMixes(db);
+	const colors = made.map((m) => m.palette);
+	assert.equal(new Set(colors.map((c) => c["--tone"])).size, 4);
+	assert.equal(new Set(colors.map((c) => c["--accent"])).size, 4);
+	assert.equal(made.find((m) => m.kind === 0).palette["--tone"], "#b94e18");
+	for (const m of made) {
+		for (const value of Object.values(m.palette))
+			assert.match(value, /^#[a-f0-9]{6}$/i);
+		const rebuilt = mixCard(
+			db,
+			m.kind,
+			m.ids.slice().reverse(),
+			"discoverStream",
+		);
+		assert.deepEqual(rebuilt.palette, m.palette);
 	}
 });
