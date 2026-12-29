@@ -665,6 +665,9 @@ h2 {
 	flex: 1;
 	padding-right: 10px;
 }
+.quick > .accent {
+	margin-right: 10px;
+}
 .quick:hover {
 	background: #343436;
 }
@@ -879,6 +882,11 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 	color: var(--muted);
 	font-size: 13px;
 }
+.trackSaved {
+	display: grid;
+	place-items: center;
+	flex: 0 0 17px;
+}
 .track .meta {
 	flex: 1;
 }
@@ -932,6 +940,9 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 .drawer .row {
 	justify-content: center;
 	margin-top: 12px;
+}
+.drawer .section-title .row {
+	margin-top: 0;
 }
 .drawer .link {
 	font-size: 14px;
@@ -2891,24 +2902,15 @@ button:is(.trackmain, .quick, .albumlink):active:not(:disabled) {
 	}
 }
 
-.savePlaylist {
-	display: inline-flex;
-	align-items: center;
-	gap: 7px;
-	padding: 8px 14px;
-	border: 1px solid var(--stroke);
-	border-radius: 24px;
-	margin-top: 12px;
-	background: var(--card);
-	font-weight: 550;
+.collectionActions {
+	flex-wrap: wrap;
 }
-.savePlaylist[aria-pressed="true"],
-.savePlaylist:disabled {
+.saveCollection[aria-pressed="true"],
+.saveCollection[aria-busy="true"],
+.trackDownload[aria-pressed="true"],
+.trackDownload[aria-busy="true"] {
 	color: var(--active);
 	opacity: 1;
-}
-.savePlaylist:hover:not(:disabled) {
-	border-color: var(--active);
 }
 
 @keyframes showSession {

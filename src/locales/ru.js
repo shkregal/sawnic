@@ -1,5 +1,5 @@
 export default {
-	offlineRemoved: "Локальная копия плейлиста удалена",
+	offlineRemoved: "Подборка удалена из загрузок. Общие треки сохранены.",
 	confirmOffline: "Удалить с устройства?",
 	autoDownload: "Автоматически скачивать избранное",
 	autoDownloadHint:

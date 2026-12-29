@@ -32,7 +32,17 @@ contextBridge.exposeInMainWorld("sawnic", {
 	disconnect: () => ipcRenderer.invoke("disconnect"),
 	load: () => ipcRenderer.invoke("load"),
 	downloads: () => ipcRenderer.invoke("downloads"),
-	download: (id, save) => ipcRenderer.invoke("download", id, save),
+	download: async (id, save, progress) => {
+		const listener = (_, track, fraction) => {
+			if (track === id) progress(fraction);
+		};
+		if (save && progress) ipcRenderer.on("download-progress", listener);
+		try {
+			return await ipcRenderer.invoke("download", id, save);
+		} finally {
+			ipcRenderer.removeListener("download-progress", listener);
+		}
+	},
 	sync: () => ipcRenderer.invoke("sync"),
 	serverStatus: () => ipcRenderer.invoke("server-status"),
 	lyrics: (id, artist, title) =>

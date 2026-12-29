@@ -1,5 +1,5 @@
 export default {
-	offlineRemoved: "Offline playlist removed",
+	offlineRemoved: "Collection removed from downloads. Shared tracks kept.",
 	confirmOffline: "Remove offline copy?",
 	autoDownload: "Automatically download favorites",
 	autoDownloadHint:

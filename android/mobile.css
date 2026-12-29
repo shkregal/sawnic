@@ -662,6 +662,7 @@ main > h2 {
 }
 .intro {
 	margin: 12px 0;
+	flex-wrap: wrap;
 }
 .more {
 	margin: 18px auto;
@@ -795,7 +796,9 @@ main > h2 {
 	padding: 10px 16px;
 }
 .batch[aria-pressed="true"],
-.batch:disabled {
+.batch[aria-busy="true"],
+.trackDownload[aria-pressed="true"],
+.trackDownload[aria-busy="true"] {
 	color: var(--accent);
 	opacity: 1;
 }
@@ -920,10 +923,6 @@ main > h2 {
 .albumSaved,
 .albumView .track .liked {
 	color: var(--accent);
-}
-.albumSaved svg {
-	fill: var(--accent);
-	color: #171717;
 }
 .albumView .track .main {
 	min-height: 54px;

@@ -104,7 +104,7 @@ export class Downloads {
 			if (!this.tracks.has(id)) extra.push(item.track);
 		return extra.length ? { ...data, tracks: data.tracks.concat(extra) } : data;
 	}
-	async change(id, save) {
+	async change(id, save, onProgress) {
 		if (
 			typeof id !== "string" ||
 			typeof save !== "boolean" ||
@@ -135,12 +135,26 @@ export class Downloads {
 			);
 			const response = await this.client.media(req);
 			if (response.status !== 200 || !response.body) throw Error("api");
-			await pipeline(
-				response.body,
-				createWriteStream(file + ".part", { mode: 0o600 }),
-			);
-			const size = (await stat(file + ".part")).size;
 			const expected = Number(response.headers.get("content-length"));
+			const output = createWriteStream(file + ".part", { mode: 0o600 });
+			// Sample disk writes rather than sending an IPC message for every chunk.
+			let timer;
+			if (onProgress && expected > 0) {
+				let last = 0;
+				timer = setInterval(() => {
+					const bytes = output.bytesWritten;
+					if (bytes > last && bytes < expected) {
+						last = bytes;
+						onProgress(bytes / expected);
+					}
+				}, 250);
+			}
+			try {
+				await pipeline(response.body, output);
+			} finally {
+				clearInterval(timer);
+			}
+			const size = (await stat(file + ".part")).size;
 			if (!size || (expected && expected !== size)) throw Error("api");
 			const item = {
 				track,

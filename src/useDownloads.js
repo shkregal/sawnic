@@ -19,6 +19,8 @@ export function offlineLibrary(account, data) {
 	const snapshot = read(storageKey(account));
 	const ids = new Set(data.tracks.map((t) => t.remote));
 	const playlists = (snapshot.lists || [])
+		// Albums saved by older Android builds only have the prefixed key.
+		.filter((l) => !l.kind && !String(l.key).startsWith("sawnic-album:"))
 		.map((l) => {
 			const items = l.items.filter((id) => ids.has(id));
 			return { ...l, items, count: items.length, readonly: true };
@@ -27,11 +29,48 @@ export function offlineLibrary(account, data) {
 	return { ...data, playlists, favIds: snapshot.likes };
 }
 
+export function batchStatus(list, library, saved, jobs, previous, transfer) {
+	const items = list.ids.map((id) => library[id].remote);
+	const distinct = new Set(items);
+	const unique = [...distinct];
+	const count = unique.filter((id) => saved.has(id)).length;
+	const working = unique.some((id) => jobs.has(id));
+	const partial =
+		transfer && distinct.has(transfer.id) && !saved.has(transfer.id)
+			? transfer.fraction
+			: 0;
+	const progress =
+		working && unique.length ? (count + partial) / unique.length : 0;
+	// Artist rankings and generated mixes can change order between visits.
+	// Playlist snapshots must preserve their exact order and duplicates.
+	const done =
+		!!previous &&
+		count === unique.length &&
+		(list.kind
+			? previous.items.length === unique.length &&
+				previous.items.every((id) => distinct.has(id))
+			: previous.title === list.title &&
+				previous.items.length === items.length &&
+				previous.items.every((id, i) => items[i] === id));
+	return { items, unique, count, working, done, progress };
+}
+
+export function removableTracks(settings, ids, kind, previous) {
+	const keep = new Set(settings.individual);
+	if (kind !== "fav") for (const id of settings.likes || []) keep.add(id);
+	for (const list of settings.lists || []) {
+		if (list === previous) continue;
+		for (const id of list.items) keep.add(id);
+	}
+	return ids.filter((id) => !keep.has(id));
+}
+
 export function useDownloads(account, library, fav, ui, notify, api) {
 	const key = storageKey(account);
 	const queue = useRef(null);
 	const [saved, setSaved] = useState(new Set());
 	const [jobs, setJobs] = useState(new Set());
+	const [transfer, setTransfer] = useState(null);
 	const [auto, setAuto] = useState(false);
 	const [ready, setReady] = useState(false);
 	function persist(state) {
@@ -44,6 +83,7 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 	useEffect(() => {
 		setReady(false);
 		setJobs(new Set());
+		setTransfer(null);
 		setSaved(new Set());
 		if (!key) return;
 		const settings = read(key);
@@ -80,7 +120,9 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 			state.active.add(id);
 			const save = kind !== "remove";
 			try {
-				await api.change(id, save);
+				await api.change(id, save, (fraction) => {
+					if (queue.current === state) setTransfer({ id, fraction });
+				});
 				if (queue.current !== state) return;
 				if (save) state.saved.add(id);
 				else state.saved.delete(id);
@@ -90,7 +132,10 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 				state.failed = true;
 			}
 			state.active.delete(id);
-			if (queue.current === state) setJobs(new Set(state.waiting.keys()));
+			if (queue.current === state) {
+				setTransfer(null);
+				setJobs(new Set(state.waiting.keys()));
+			}
 		}
 		state.running = false;
 		if (queue.current === state && state.failed) notify(ui.downloadFailed);
@@ -132,8 +177,9 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 
 	function toggle(t) {
 		const state = queue.current;
-		if (!state || jobs.has(t.remote)) return;
 		const remove = saved.has(t.remote);
+		if (!state || !ready || jobs.has(t.remote) || (api.offline && !remove))
+			return;
 		const individual = new Set(state.settings.individual);
 		if (remove) individual.delete(t.remote);
 		else individual.add(t.remote);
@@ -145,36 +191,70 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 		persist(state);
 		enqueue([t.remote], remove ? "remove" : "manual");
 	}
+	function track(t) {
+		const done = saved.has(t.remote);
+		const working = jobs.has(t.remote);
+		return {
+			done,
+			working,
+			progress: transfer?.id === t.remote ? transfer.fraction : 0,
+			disabled: !ready || working || (api.offline && !done),
+			label: working ? ui.downloading : done ? ui.savedOffline : ui.download,
+			start: () => toggle(t),
+			remove: () => toggle(t),
+		};
+	}
 	function playlist(list) {
 		const state = queue.current;
-		const items = list.ids.map((id) => library[id].remote);
-		const unique = [...new Set(items)];
-		const count = unique.filter((id) => saved.has(id)).length;
-		const working = unique.some((id) => jobs.has(id));
 		const previous = state?.settings.lists?.find((l) => l.key === list.key);
-		const done =
-			count === unique.length &&
-			previous?.title === list.title &&
-			JSON.stringify(previous.items) === JSON.stringify(items);
+		const {
+			items,
+			unique,
+			count,
+			working: busy,
+			progress,
+			done: savedBatch,
+		} = batchStatus(list, library, saved, jobs, previous, transfer);
+		const autoFavorites = list.kind === "fav" && auto;
+		const done = savedBatch || (autoFavorites && count === unique.length);
+		// A single song may be transferring without its entire album being queued.
+		const working =
+			busy &&
+			(!!previous || autoFavorites) &&
+			unique.some((id) => jobs.has(id) && !saved.has(id));
+		// Auto favorites stay marked as saved while every song is available.
+		// Don't offer removal if all of them belong to other downloads.
+		const protectedFavorites =
+			autoFavorites &&
+			done &&
+			state &&
+			!removableTracks(state.settings, unique, list.kind, previous).length;
+		const disabled =
+			!ready ||
+			busy ||
+			!items.length ||
+			(api.offline && !done) ||
+			protectedFavorites;
 		return {
+			key: list.key,
 			working,
+			progress,
 			done,
-			disabled: !ready || working || !items.length || (api.offline && !done),
+			disabled,
 			remove() {
-				if (!state || !ready || !done) return;
-				const other = state.settings.lists.filter((l) => l.key !== list.key);
-				const keep = new Set([
-					...(state.settings.likes || []),
-					...(state.settings.individual || []),
-				]);
-				for (const l of other) for (const id of l.items) keep.add(id);
-				state.settings.lists = other;
-				persist(state);
-				enqueue(
-					unique.filter((id) => !keep.has(id)),
-					"remove",
+				if (!state || disabled || !done) return;
+				state.settings.lists = (state.settings.lists || []).filter(
+					(l) => l.key !== list.key,
 				);
-				notify(ui.offlineRemoved);
+				const remove = removableTracks(state.settings, unique, list.kind);
+				// As with a single track, don't immediately auto-download a removal.
+				if (autoFavorites)
+					state.settings.ignored = [
+						...new Set([...(state.settings.ignored || []), ...remove]),
+					];
+				persist(state);
+				if (remove.length) enqueue(remove, "remove");
+				else notify(ui.offlineRemoved);
 			},
 			label: working
 				? count + " / " + unique.length
@@ -182,10 +262,13 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 					? ui.savedOffline
 					: ui.download,
 			start() {
-				if (!state || !ready) return;
+				if (!state || disabled || done) return;
+				if (autoFavorites) state.settings.ignored = [];
 				state.settings.lists = [
 					...(state.settings.lists || []).filter((l) => l.key !== list.key),
-					{ key: list.key, title: list.title, items },
+					list.kind
+						? { key: list.key, kind: list.kind, items: unique }
+						: { key: list.key, title: list.title, items },
 				];
 				persist(state);
 				enqueue(unique, "manual");
@@ -202,6 +285,10 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 		saved,
 		jobs,
 		toggle,
+		track,
+		collection(kind, ids, id = "") {
+			return playlist({ key: "sawnic-" + kind + ":" + id, kind, ids });
+		},
 		playlist,
 	};
 }

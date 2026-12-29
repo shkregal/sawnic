@@ -1,6 +1,6 @@
 import { SidebarLayout } from "./SidebarLayout";
 import { Transition } from "./Transition";
-import { PlaylistDownload } from "./PlaylistDownload";
+import { DownloadButton, DownloadedIcon } from "./DownloadButton";
 import { useDownloads, offlineLibrary } from "./useDownloads";
 import { Fragment } from "react";
 import { useSleep, SleepPanel } from "./sleep";
@@ -42,7 +42,6 @@ import {
 	Moon,
 	Radio,
 	Download,
-	CircleCheck,
 	House,
 	Link2,
 	GripVertical,
@@ -523,7 +522,6 @@ function App({ data: initialData, account, logout, setAccount }) {
 		key = parts.join("/");
 	const album = kind === "album" || kind === "artist" ? all[key] : null;
 	const list = kind === "list" ? lists[key] : null;
-	const batch = list?.loaded && list.ids.length ? files.playlist(list) : null;
 	const browse = useBrowse(
 		data,
 		list?.key ? "list/" + list.key : page,
@@ -1069,6 +1067,16 @@ function App({ data: initialData, account, logout, setAccount }) {
 		window.addEventListener("keydown", keydown);
 		return () => window.removeEventListener("keydown", keydown);
 	});
+	function downloaded(t) {
+		return downloads.has(t.remote) && (
+			<DownloadedIcon
+				size={17}
+				className="accent"
+				role="img"
+				aria-label={ui.downloaded}
+			/>
+		);
+	}
 	function heart(id) {
 		return (
 			<Icon
@@ -1078,6 +1086,17 @@ function App({ data: initialData, account, logout, setAccount }) {
 				solid={fav.includes(id)}
 				onClick={() => toggleFav(id)}
 				size={19}
+			/>
+		);
+	}
+	function downloadCurrent() {
+		return (
+			<DownloadButton
+				key={current.remote}
+				compact
+				batch={files.track(current)}
+				ui={ui}
+				notify={notify}
 			/>
 		);
 	}
@@ -1140,16 +1159,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 										running={active && playing}
 									/>
 									<span className="meta">
-										<strong>
-											{downloads.has(t.remote) && (
-												<CircleCheck
-													size={13}
-													className="accent"
-													aria-label={ui.downloaded}
-												/>
-											)}{" "}
-											{t.name}
-										</strong>
+										<strong>{t.name}</strong>
 										<small>{t.artist}</small>
 									</span>
 								</button>
@@ -1162,6 +1172,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 								{page === "top" && mode === "normal" && (
 									<small>{quantity("playCount", t.plays)}</small>
 								)}
+								<span className="trackSaved">{downloaded(t)}</span>
 								{heart(id)}
 								<small className="dur">
 									{t.seconds ? time(t.seconds) : "—"}
@@ -1216,18 +1227,10 @@ function App({ data: initialData, account, logout, setAccount }) {
 							>
 								<TrackLead art={t.art} running={current.id === id && playing} />
 								<span className="meta">
-									<strong>
-										{downloads.has(t.remote) && (
-											<CircleCheck
-												size={13}
-												className="accent"
-												aria-label={ui.downloaded}
-											/>
-										)}{" "}
-										{t.name}
-									</strong>
+									<strong>{t.name}</strong>
 									<small>{t.artist}</small>
 								</span>
+								{downloaded(t)}
 							</button>
 						);
 					})}
@@ -1396,6 +1399,26 @@ function App({ data: initialData, account, logout, setAccount }) {
 			</>
 		);
 	}
+	function openCollection() {
+		if (!content.length) return null;
+		if (list?.loaded) return files.playlist(list);
+		if (album)
+			return files.collection(
+				kind,
+				content,
+				kind === "artist" ? album.artistKey : album.albumKey,
+			);
+		if (kind === "genre")
+			return files.collection(kind, content, library[key].genre);
+		if (kind === "mix")
+			return files.collection(kind, content, mixList[key].kind);
+		if (station && !station.loading)
+			return files.collection("radio", content, library[station.seed].remote);
+		if (page === "fav") return files.collection(page, fav);
+		if (page === "top" || page === "recent")
+			return files.collection(page, content);
+		return null;
+	}
 	function view() {
 		const grid =
 				page === "artists" ||
@@ -1403,6 +1426,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 				page === "albums" ||
 				page === "new",
 			people = page === "artists";
+		const batch = !grid && openCollection();
 		return (
 			<div className="page">
 				<div className="pagehead">
@@ -1421,14 +1445,6 @@ function App({ data: initialData, account, logout, setAccount }) {
 									setLimit(100);
 									main.current.scrollTop = 0;
 								}}
-							/>
-						)}
-						{batch && (
-							<PlaylistDownload
-								key={list.key}
-								className="savePlaylist"
-								batch={batch}
-								ui={ui}
 							/>
 						)}
 						{station && (
@@ -1479,7 +1495,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 							</p>
 						)}
 						{!grid && !!content.length && (
-							<div className="row">
+							<div className="row collectionActions">
 								<button className="primary" onClick={() => play(content)}>
 									<Play size={18} fill="currentColor" />
 									{ui.play}
@@ -1489,6 +1505,16 @@ function App({ data: initialData, account, logout, setAccount }) {
 									label={ui.shuffle}
 									onClick={() => play(content, null, true)}
 								/>
+								{batch && (
+									<DownloadButton
+										key={batch.key}
+										compact
+										className="saveCollection"
+										batch={batch}
+										ui={ui}
+										notify={notify}
+									/>
+								)}
 								<small>{quantity("trackCount", content.length)}</small>
 							</div>
 						)}
@@ -1709,7 +1735,16 @@ function App({ data: initialData, account, logout, setAccount }) {
 				{panel === "now" && (
 					<>
 						<Cover n={current.art} cls="jumbo" />
-						<Title right={heart(current.id)}>{current.name}</Title>
+						<Title
+							right={
+								<>
+									{downloadCurrent()}
+									{heart(current.id)}
+								</>
+							}
+						>
+							{current.name}
+						</Title>
 						<p>
 							<button
 								className="nowArtist"
@@ -2105,6 +2140,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 							</span>
 						</button>
 						{heart(current.id)}
+						{downloadCurrent()}
 						{sleep.active && (
 							<button
 								type="button"
@@ -2237,7 +2273,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 								onClick={() => files.toggle(library[menu.id])}
 							>
 								{downloads.has(all[menu.id].remote) ? (
-									<CircleCheck />
+									<DownloadedIcon aria-hidden="true" />
 								) : (
 									<Download />
 								)}
