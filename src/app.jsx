@@ -1,6 +1,6 @@
 import { SidebarLayout } from "./SidebarLayout";
 import { Transition } from "./Transition";
-import { PlaylistDownload } from "./PlaylistDownload";
+import { DownloadButton, DownloadedIcon } from "./DownloadButton";
 import { useDownloads, offlineLibrary } from "./useDownloads";
 import { Fragment } from "react";
 import { useSleep, SleepPanel } from "./sleep";
@@ -42,7 +42,6 @@ import {
 	Moon,
 	Radio,
 	Download,
-	CircleCheck,
 	House,
 	Link2,
 	GripVertical,
@@ -375,7 +374,6 @@ function App({ data: initialData, account, logout, setAccount }) {
 		if (value) saveVolume(value);
 	}
 	const [picked, setPicked] = useState(null),
-		[showSpeed, setShowSpeed] = usePreference("showSpeed", false),
 		[trackRates, setTrackRates] = usePreference("trackRates", []),
 		[dense, setDense] = usePreference("dense", false),
 		[duration, setDuration] = useState(0),
@@ -395,6 +393,8 @@ function App({ data: initialData, account, logout, setAccount }) {
 	const page = query ? "search" : trail[pos],
 		current = all[queue[index].id],
 		mix = mixList[mixID];
+	const sound = useSound(audio, volume, current.replayGain);
+	const { autoplay, previousMode, showSpeed } = sound.settings;
 	const rateKey = JSON.stringify([
 		account.server,
 		account.user,
@@ -407,7 +407,6 @@ function App({ data: initialData, account, logout, setAccount }) {
 	function changePlayback(patch) {
 		setTrackRates((rates) => updateTrackPlayback(rates, rateKey, patch));
 	}
-	const sound = useSound(audio, volume, current.replayGain);
 	const sleep = useSleep(audio, sound, setPlaying);
 	const countdown =
 		sleep.left == null
@@ -417,7 +416,6 @@ function App({ data: initialData, account, logout, setAccount }) {
 			: time(sleep.left);
 	const [radio, setRadio] = useState(null);
 	const skipped = useRef([]);
-	const { autoplay } = sound.settings;
 	const lastExtension = useRef(null);
 	useEffect(() => {
 		if (!autoplay || repeat) {
@@ -469,7 +467,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 		current.remote,
 		listening.stats,
 	);
-	useMediaKeys(current, playing, {
+	useMediaKeys(current, playing, previousMode, {
 		play: () => setPlaying(true),
 		pause: () => setPlaying(false),
 		nexttrack: () => next(),
@@ -523,7 +521,6 @@ function App({ data: initialData, account, logout, setAccount }) {
 		key = parts.join("/");
 	const album = kind === "album" || kind === "artist" ? all[key] : null;
 	const list = kind === "list" ? lists[key] : null;
-	const batch = list?.loaded && list.ids.length ? files.playlist(list) : null;
 	const browse = useBrowse(
 		data,
 		list?.key ? "list/" + list.key : page,
@@ -584,7 +581,10 @@ function App({ data: initialData, account, logout, setAccount }) {
 		}
 		main.current.scrollTop = 0;
 	}
+	const canBack = !!pos || !!query;
+	const canForward = pos < trail.length - 1 && !query;
 	function move(d) {
+		if (d < 0 ? !canBack : !canForward) return;
 		setLimit(100);
 		close();
 		if (query) {
@@ -831,7 +831,10 @@ function App({ data: initialData, account, logout, setAccount }) {
 			});
 	}
 	function next(d = 1, ended = false) {
-		if (d < 0 && shouldRestartTrack(playing, audio.current.currentTime)) {
+		if (
+			d < 0 &&
+			shouldRestartTrack(playing, audio.current.currentTime, previousMode)
+		) {
 			jump(0);
 			return;
 		}
@@ -1043,6 +1046,13 @@ function App({ data: initialData, account, logout, setAccount }) {
 		startAudio();
 	}, [playing, current.id]);
 	useEffect(() => {
+		// Chromium also emits native app commands for these buttons. Handle
+		// only the DOM events so one physical press moves exactly one page.
+		const mouseup = (e) => {
+			if (e.button !== 3 && e.button !== 4) return;
+			e.preventDefault();
+			move(e.button === 3 ? -1 : 1);
+		};
 		const keydown = (e) => {
 			if (e.key === "Escape") {
 				close();
@@ -1067,8 +1077,22 @@ function App({ data: initialData, account, logout, setAccount }) {
 			}
 		};
 		window.addEventListener("keydown", keydown);
-		return () => window.removeEventListener("keydown", keydown);
+		window.addEventListener("mouseup", mouseup);
+		return () => {
+			window.removeEventListener("keydown", keydown);
+			window.removeEventListener("mouseup", mouseup);
+		};
 	});
+	function downloaded(t, size = 17) {
+		return downloads.has(t.remote) && (
+			<DownloadedIcon
+				size={size}
+				className="accent"
+				role="img"
+				aria-label={ui.downloaded}
+			/>
+		);
+	}
 	function heart(id) {
 		return (
 			<Icon
@@ -1078,6 +1102,17 @@ function App({ data: initialData, account, logout, setAccount }) {
 				solid={fav.includes(id)}
 				onClick={() => toggleFav(id)}
 				size={19}
+			/>
+		);
+	}
+	function downloadCurrent() {
+		return (
+			<DownloadButton
+				key={current.remote}
+				compact
+				batch={files.track(current)}
+				ui={ui}
+				notify={notify}
 			/>
 		);
 	}
@@ -1140,17 +1175,11 @@ function App({ data: initialData, account, logout, setAccount }) {
 										running={active && playing}
 									/>
 									<span className="meta">
-										<strong>
-											{downloads.has(t.remote) && (
-												<CircleCheck
-													size={13}
-													className="accent"
-													aria-label={ui.downloaded}
-												/>
-											)}{" "}
-											{t.name}
-										</strong>
-										<small>{t.artist}</small>
+										<strong>{t.name}</strong>
+										<small className="trackArtist">
+											{downloaded(t, 14)}
+											<span>{t.artist}</span>
+										</small>
 									</span>
 								</button>
 								<button
@@ -1216,18 +1245,10 @@ function App({ data: initialData, account, logout, setAccount }) {
 							>
 								<TrackLead art={t.art} running={current.id === id && playing} />
 								<span className="meta">
-									<strong>
-										{downloads.has(t.remote) && (
-											<CircleCheck
-												size={13}
-												className="accent"
-												aria-label={ui.downloaded}
-											/>
-										)}{" "}
-										{t.name}
-									</strong>
+									<strong>{t.name}</strong>
 									<small>{t.artist}</small>
 								</span>
+								{downloaded(t)}
 							</button>
 						);
 					})}
@@ -1396,6 +1417,26 @@ function App({ data: initialData, account, logout, setAccount }) {
 			</>
 		);
 	}
+	function openCollection() {
+		if (!content.length) return null;
+		if (list?.loaded) return files.playlist(list);
+		if (album)
+			return files.collection(
+				kind,
+				content,
+				kind === "artist" ? album.artistKey : album.albumKey,
+			);
+		if (kind === "genre")
+			return files.collection(kind, content, library[key].genre);
+		if (kind === "mix")
+			return files.collection(kind, content, mixList[key].kind);
+		if (station && !station.loading)
+			return files.collection("radio", content, library[station.seed].remote);
+		if (page === "fav") return files.collection(page, fav);
+		if (page === "top" || page === "recent")
+			return files.collection(page, content);
+		return null;
+	}
 	function view() {
 		const grid =
 				page === "artists" ||
@@ -1403,9 +1444,10 @@ function App({ data: initialData, account, logout, setAccount }) {
 				page === "albums" ||
 				page === "new",
 			people = page === "artists";
+		const batch = !grid && openCollection();
 		return (
 			<div className="page">
-				<div className="pagehead">
+				<div className={album ? "pagehead albumHead" : "pagehead"}>
 					{station && <Cover n={all[station.seed].art} />}
 					{(album || kind === "mix") && (
 						<Cover n={album ? album.art : mixList[key].art[1]} />
@@ -1421,14 +1463,6 @@ function App({ data: initialData, account, logout, setAccount }) {
 									setLimit(100);
 									main.current.scrollTop = 0;
 								}}
-							/>
-						)}
-						{batch && (
-							<PlaylistDownload
-								key={list.key}
-								className="savePlaylist"
-								batch={batch}
-								ui={ui}
 							/>
 						)}
 						{station && (
@@ -1479,7 +1513,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 							</p>
 						)}
 						{!grid && !!content.length && (
-							<div className="row">
+							<div className="row collectionActions">
 								<button className="primary" onClick={() => play(content)}>
 									<Play size={18} fill="currentColor" />
 									{ui.play}
@@ -1489,6 +1523,16 @@ function App({ data: initialData, account, logout, setAccount }) {
 									label={ui.shuffle}
 									onClick={() => play(content, null, true)}
 								/>
+								{batch && (
+									<DownloadButton
+										key={batch.key}
+										compact
+										className="saveCollection"
+										batch={batch}
+										ui={ui}
+										notify={notify}
+									/>
+								)}
 								<small>{quantity("trackCount", content.length)}</small>
 							</div>
 						)}
@@ -1709,7 +1753,16 @@ function App({ data: initialData, account, logout, setAccount }) {
 				{panel === "now" && (
 					<>
 						<Cover n={current.art} cls="jumbo" />
-						<Title right={heart(current.id)}>{current.name}</Title>
+						<Title
+							right={
+								<>
+									{downloadCurrent()}
+									{heart(current.id)}
+								</>
+							}
+						>
+							{current.name}
+						</Title>
 						<p>
 							<button
 								className="nowArtist"
@@ -1785,8 +1838,6 @@ function App({ data: initialData, account, logout, setAccount }) {
 							syncError,
 							dense,
 							setDense,
-							showSpeed,
-							setShowSpeed,
 							reportStats,
 							setReportStats,
 							files,
@@ -1824,7 +1875,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 				<Icon
 					icon={SkipBack}
 					label={
-						shouldRestartTrack(playing, elapsed)
+						shouldRestartTrack(playing, elapsed, previousMode)
 							? ui.restartTrack
 							: ui.previousTrack
 					}
@@ -1860,14 +1911,14 @@ function App({ data: initialData, account, logout, setAccount }) {
 				cls="prev"
 				icon={ChevronLeft}
 				label={ui.back}
-				disabled={!pos && !query}
+				disabled={!canBack}
 				onClick={() => move(-1)}
 			/>
 			<Icon
 				cls="forward"
 				icon={ChevronRight}
 				label={ui.forward}
-				disabled={pos === trail.length - 1 || !!query}
+				disabled={!canForward}
 				onClick={() => move(1)}
 			/>
 		</div>
@@ -2104,7 +2155,6 @@ function App({ data: initialData, account, logout, setAccount }) {
 								<small>{current.artist}</small>
 							</span>
 						</button>
-						{heart(current.id)}
 						{sleep.active && (
 							<button
 								type="button"
@@ -2157,6 +2207,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 								)}
 							</button>
 						)}
+						{heart(current.id)}
 						<Icon
 							icon={MicVocal}
 							label={ui.lyrics}
@@ -2237,7 +2288,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 								onClick={() => files.toggle(library[menu.id])}
 							>
 								{downloads.has(all[menu.id].remote) ? (
-									<CircleCheck />
+									<DownloadedIcon aria-hidden="true" />
 								) : (
 									<Download />
 								)}

@@ -210,7 +210,13 @@ async function start() {
 	handle("server-status", () => client.serverStatus());
 	handle("sync", () => downloads.library(true));
 	handle("downloads", () => [...downloads.available.keys()]);
-	handle("download", (id, save) => downloads.change(id, save));
+	handle("download", (id, save) => {
+		const store = downloads;
+		return store.change(id, save, (fraction) => {
+			if (downloads === store && !win.isDestroyed())
+				win.webContents.send("download-progress", id, fraction);
+		});
+	});
 	handle("lyrics", (id, artist, title) => client.lyrics(id, artist, title));
 	handle("load", async () => {
 		downloads = new Downloads(app.getPath("userData"), client, remembered);

@@ -17,7 +17,21 @@ Under **Assets**, choose **one file** for your device. Each package includes eve
 
 The Windows installer is unsigned. The Android package is signed. The `.yml` and `.blockmap` files are for automatic updates. To verify a download, compare its SHA-256 hash with the entry in `SHA256SUMS.txt`.
 
+## What’s new in 0.5.7
+
+- **Offline listening** — Download all of Favorites or a playlist in one go. Search and sort the list to choose what to play. Downloads still include the whole collection.
+- **Android** — Music downloads wait for Wi-Fi or Ethernet by default. You can still stream over mobile data. Turn on **Settings → General → Download over mobile data** to allow downloads on the go.
+- **Desktop** — Use the side buttons on your mouse to move between pages. In **Settings → Sound**, choose how **Previous** works and whether to show the speed controls.
+- **Linux** — Opening the AppImage twice in extract-and-run mode no longer leaves the first window without sound.
+
 ## Screenshots
+
+### Favorites on desktop and Android
+
+<p align="center">
+  <img src="docs/screenshots/desktop-favorites.png" width="74%" alt="Desktop Favorites with download and sort controls, and a heart beside the lyrics button">
+  <img src="docs/screenshots/android-favorites.png" width="22%" alt="Android Favorites with download, sort, shuffle, play and search controls">
+</p>
 
 ### Desktop
 
@@ -38,7 +52,7 @@ The Windows installer is unsigned. The Android package is signed. The `.yml` and
   <img src="docs/screenshots/android-player.png" width="32%" alt="Now playing with album art, playback controls, audio output, lyrics and queue">
 </p>
 
-*Captured in Sawnic 0.5.1 on Linux and Android 14 using a demo library.*
+*The Favorites screenshots show 0.5.7. The other views show 0.5.1. All screenshots use demo libraries on Linux and Android 14.*
 
 ## First listen
 
@@ -46,11 +60,15 @@ The Windows installer is unsigned. The Android package is signed. The `.yml` and
 2. Enter your Navidrome username and password and sign in. **Remember me on this device** is already selected on Android and on computers with secure storage. Turn it off on a shared device.
 3. On **Home**, start **Your Mix** or open an album in **Recently played**. Mixes are built on your device from the music and history in your library.
 
-Use **Previous**, **Play/Pause** and **Next** in the player. **Previous** goes back one track during the first three seconds or while paused. After three seconds, press it once to restart the song or twice to go back one track. Select the artist under the title in the expanded player to open their music.
+Use **Previous**, **Play/Pause** and **Next** in the player. By default, **Previous** goes back one track during the first three seconds or while paused. After three seconds, press it once to restart the song or twice to go back one track. Select the artist under the title in the expanded player to open their music.
 
 When you stay signed in, Sawnic saves a separate catalog for each server and user. After the first sync, you can start listening while Sawnic checks for changes in the background. Signing out clears the catalog and keeps your downloads.
 
-**For offline listening**, download a playlist or individual tracks while connected. You can also turn on **Settings → General → Automatically download favorites** once to save existing and new favorites. This is off by default to save storage and mobile data. Only downloaded tracks play offline, even if you can see your entire catalog.
+To listen offline, choose **Download** in Favorites, a playlist, an album, an artist page, a mix or a track radio session. You can also save Most played and Recently played tracks, plus genres on desktop. A ring around the arrow shows progress.
+
+To save one song on Android, open **Now playing → … → Download this track**. On desktop, right-click a track and choose **Download** or use the arrow beside the heart in **Now playing**. A filled circle with a down arrow marks tracks available offline. To remove a copy, choose **Remove download** in the track menu or select the filled arrow in **Now playing** on desktop and confirm.
+
+To keep future favorites available offline, enable **Automatically download favorites** in Settings. It’s off by default to save storage and mobile data. Only downloaded tracks play offline, even if you can see your entire catalog.
 
 Drag the right edge of the desktop sidebar to resize it. Drag it all the way left to show only icons, or double-click the edge to switch between icons and your previous width. Sawnic remembers the layout. With the divider focused, use the left and right arrow keys to resize it or Enter to toggle it.
 
@@ -67,9 +85,10 @@ Choose **Dark**, **Light**, **OLED black** or **Linen** in **Settings → Appear
 - **Now playing** opens when you tap the mini player. Use the microphone for lyrics and the list icon for the queue. Tap a timed lyric to seek or choose a song in the queue. Open **… → Sleep timer** to stop after a set duration or at the end of the track. The timer runs in the playback service, including when the screen is locked.
 - **Audio output** opens from the Cast icon at the top of Home or in the full player. It selects Android audio devices such as your phone or connected headphones. Chromecast streaming is not included.
 - **Background playback** works with the screen locked. Use the media notification or headset controls. The app pauses when it loses audio focus or headphones disconnect.
-- **Downloads** are available on albums, playlists and in the **…** menu of a track. Turn on automatic downloads for favorites in Settings if you want them. Downloads can use mobile data.
+- **Downloads** use Wi-Fi or Ethernet by default. To allow offline music downloads over cellular, turn on **Settings → General → Download over mobile data**. This applies to individual songs, full collections and automatic favorites. Streaming uses its own quality settings.
+- **Favorites and playlists** have a download button by the track count. It saves the entire list once, even during a search. Tap the sort label for ordering options or the arrow to reverse the order. Play and Shuffle use the matching tracks. Search by song, artist or album.
 - **Streaming quality** is set separately for Wi-Fi and mobile data. The defaults are Original and 128 kbps. Bitrate limits require transcoding on the server.
-- **Updates** are manual. Install the new APK over the previous version to keep your data.
+- **Updates** appear on startup or in **Settings → General**. Confirm the Android installation prompt to keep your data.
 
 ## Desktop listening
 
@@ -80,10 +99,11 @@ Choose **Dark**, **Light**, **OLED black** or **Linen** in **Settings → Appear
 - **Track radio** starts from a track’s right-click or **…** menu. Refresh the selection, shuffle it or save it as a Navidrome playlist. Sawnic ranks tracks locally and uses similar songs from the server when available.
 - **Sleep timer** is in **Settings → Sound**. Set a duration or stop at the end of the track. The last 15 seconds fade out. Select the moon to extend or cancel the timer.
 - **Normalize volume** in **Settings → Sound** starts off. Choose Quiet, Normal or Loud. Tracks without ReplayGain track gain stay unchanged. Sawnic limits boosts by the reported peak and avoids boosting when it is missing.
-- **Offline listening** is available through **Download** on a playlist or a track menu. Enable **Automatically download favorites** in Settings to save existing and new favorites. This is off by default. Removing a favorite keeps the downloaded copy. Use the track menu to remove it. Stay signed in to reopen your downloads offline after a restart. Signing out leaves the copies on disk for this account.
+- **Offline listening** is available through **Now playing**, collection pages and track menus. Enable **Automatically download favorites** in **Settings → General** to save existing and new favorites. Removing a favorite keeps the downloaded copy. Stay signed in to reopen your downloads offline after a restart. Signing out leaves the copies on disk for this account.
 - **Sound** is in **Settings → Sound**. The six-band equalizer starts off. Pick a preset or move a band by up to 12 dB. Double-click a slider to reset it. **Crossfade** starts at 0 seconds (off). Choose up to 12 seconds of overlap for automatic and manual track changes. Overlap is shortened for short tracks and when switching near the end of a song.
 - **Playback** remembers volume and mute across restarts. Shuffle follows the order shown in the queue, and **Play next** takes priority. Select the microphone to open lyrics from Navidrome. With [synced lyrics](https://opensubsonic.github.io/docs/endpoints/getlyricsbysongid/), select a line to jump to it.
-- **Track speed** is optional. Enable **Settings → General → Show speed controls in the player**, then select the speedometer. Choose a speed between 0.5× and 2×, or use the semitone buttons. Turn on **Preserve pitch** to change tempo alone. Double-click the slider to reset the speed. Sawnic remembers these choices per track on this device. Hiding the controls temporarily returns all tracks to 1×.
+- **Previous button** in **Settings → Sound** controls the player, media keys, tray and taskbar controls. **Auto** uses the three-second rule. Choose **Previous track** to always go back one song or **Restart track** to always replay the current song.
+- **Track speed** is optional. Enable **Settings → Sound → Show speed controls in the player**, then select the speedometer. Choose a speed between 0.5× and 2×, or use the semitone buttons. Turn on **Preserve pitch** to change tempo alone. Double-click the slider to reset the speed. Sawnic remembers these choices per track on this device. Hiding the controls temporarily returns all tracks to 1×.
 - **Share a track** by right-clicking it or opening **⋯** and choosing **Copy link**. This creates a [public link](https://opensubsonic.github.io/docs/endpoints/createshare/) on your server for seven days and copies it to the clipboard. Anyone with the link can listen. Your account needs sharing permission.
 - **Playlists** are saved on Navidrome. Search by track title, artist or album and sort the view without changing the saved order. Create a playlist from the sidebar or add a track from its menu. You can rename and delete your own playlists and remove individual entries.
 - **Queue** remembers the order, current track, playback position, shuffle and repeat on this device for each server and account. The player starts paused. Drag a queue handle to reorder upcoming tracks, or focus it and press ↑ or ↓. System media controls work where supported.
@@ -97,8 +117,8 @@ Open **Profile** to check your server connection. You can change the saved login
 
 | Section | Options |
 | --- | --- |
-| General | Language, startup, minimize to tray, saved login, track speed controls, listening history and updates |
-| Sound | Autoplay, volume normalization, equalizer, presets, crossfade and sleep timer |
+| General | Language, startup, minimize to tray, saved login, listening history and updates |
+| Sound | Autoplay, Previous button, track speed controls, volume normalization, equalizer, presets, crossfade and sleep timer |
 | Appearance | Dark, Light, OLED black or Linen, ten accent colors and compact layout |
 | Sidebar | Choose which library sections to show. The Sawnic logo always takes you home. |
 | Integrations | Share your current track through Discord Rich Presence |
@@ -108,6 +128,8 @@ Choose a **Start page** in **Settings → General** to open a specific section a
 By default, closing the window keeps music playing in the system tray when available. Choose **Quit** from the tray menu or press **Ctrl+Q** to exit.
 
 ### Desktop playback controls
+
+Use the side buttons on your mouse to go back and forward through your page history. They follow the same history as the arrows in the sidebar.
 
 Click the tray icon to hide the window or bring it back. A minimized window is restored. On Linux, the desktop determines how the tray icon is activated. Right-click the tray icon while signed in to go back, play or pause and skip ahead. The same controls appear in the Windows taskbar thumbnail. Minimize the window to keep the taskbar button visible when closing to tray is enabled.
 
@@ -174,5 +196,7 @@ Sawnic is licensed under the [GNU General Public License, version 3 only](LICENS
 You can fork, modify and distribute Sawnic under the GPL. If you publish a modified app, give it a distinct name and icon. The [name and logo policy](TRADEMARKS.md) explains how to credit Sawnic and identify unofficial builds.
 
 ## Credits
+
+Thanks to [DanShkr](https://github.com/DanShkr) for the [offline download and progress controls](https://github.com/shkregal/sawnic/pull/1) in 0.5.7.
 
 The [Sawnic icon](assets/disc.svg) draws on the chainsaw design at sawn.space. Font and dependency license notices are in [assets](assets/).

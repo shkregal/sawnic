@@ -1,7 +1,9 @@
 export const minSpeed = 0.5;
 export const maxSpeed = 2;
 
-export function shouldRestartTrack(playing, positionSeconds) {
+export function shouldRestartTrack(playing, positionSeconds, mode = "auto") {
+	if (mode === "restart") return true;
+	if (mode === "previous") return false;
 	return playing && positionSeconds >= 3;
 }
 

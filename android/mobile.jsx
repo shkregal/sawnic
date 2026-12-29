@@ -4,7 +4,8 @@ import { Transition } from "../src/Transition";
 import { palette } from "../src/appearance.js";
 import { Settings as MobileSettings, SpeedPanel } from "./Settings";
 import { LyricsPanel, QueuePanel } from "./PlayerPanels";
-import { PlaylistDownload } from "../src/PlaylistDownload";
+import { Collection } from "./Collection";
+import { DownloadedIcon } from "../src/DownloadButton";
 import { useDownloads, offlineLibrary } from "../src/useDownloads";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -28,7 +29,6 @@ import {
 	SkipForward,
 	Heart,
 	Ellipsis,
-	CheckCircle2,
 	Disc3,
 	Radio,
 	RefreshCw,
@@ -98,6 +98,7 @@ const words = {
 		refresh: "Refresh library",
 		clear: "Clear cache and restart",
 		more: "More",
+		downloadTrack: "Download this track",
 		album: "Album",
 		moreBy: "More by",
 		artist: "Go to artist",
@@ -122,6 +123,7 @@ const words = {
 		refresh: "Обновить библиотеку",
 		clear: "Очистить кэш и перезапустить",
 		more: "Ещё",
+		downloadTrack: "Скачать этот трек",
 		album: "Альбом",
 		moreBy: "Ещё от",
 		artist: "Перейти к исполнителю",
@@ -201,7 +203,12 @@ function MixCarousel({
 					const title = ui[mix.nameKey];
 					const view = () => {
 						selectedMix.current = mix.kind;
-						open("group", { title, ids: mix.ids });
+						open("group", {
+							title,
+							ids: mix.ids,
+							kind: "mix",
+							groupId: mix.kind,
+						});
 					};
 					return (
 						<div
@@ -273,7 +280,7 @@ function App() {
 		[error, setError] = useState(""),
 		[account, setAccount] = useState(null);
 	const [trail, setTrail] = useState([{ key: "home" }]),
-		[q, setQ] = useState(""),
+		[sorting, setSorting] = useState(false),
 		[limit, setLimit] = useState(60);
 	const [now, setNow] = useState({}),
 		[expanded, expand] = useState(false),
@@ -400,12 +407,30 @@ function App() {
 			active = false;
 		};
 	}, [account, now.playing, now.ready, now.id]);
+	const [canDownload, setCanDownload] = useState(false);
+	useEffect(() => {
+		setCanDownload(false);
+		if (!account) return;
+		let active = true;
+		window.refreshDownloads = async () => {
+			const allowed = await call("downloadNetwork").catch(() => false);
+			if (active) setCanDownload(allowed);
+			return active && allowed;
+		};
+		window.refreshDownloads();
+		return () => {
+			active = false;
+			delete window.refreshDownloads;
+		};
+	}, [account?.user, account?.server, options?.mobileDownloads]);
 	const files = useDownloads(account, tracks, likes, ui, notify, {
+		blocked: !canDownload,
+		networkAvailable: () => window.refreshDownloads?.(),
 		list: async () => account.downloads,
 		change: (id, save) => call("download", { id, save }),
 		offline: account?.offline,
 	});
-	const { saved, jobs, toggle: download } = files;
+	const { saved, jobs } = files;
 	// Sync can fail before the download index is ready. Derive the offline
 	// lists from the current index, including any later removals.
 	const playlists = useMemo(() => {
@@ -413,7 +438,7 @@ function App() {
 		return offlineLibrary(account, {
 			offline: true,
 			tracks: Array.from(saved, (remote) => ({ remote })),
-		}).playlists.filter((list) => !list.key.startsWith("sawnic-album:"));
+		}).playlists;
 	}, [account, saved]);
 	const current = useMemo(
 		() => playingTrack(db, now.id, now.retained),
@@ -432,7 +457,7 @@ function App() {
 	}
 	function reset() {
 		document.activeElement?.blur();
-		setQ("");
+		setSorting(false);
 		setLimit(60);
 		if (scroll.current) scroll.current.scrollTop = 0;
 		setMenu(null);
@@ -444,6 +469,10 @@ function App() {
 		setTrail((old) => [...(root ? [] : old), { key, ...details }]);
 	}
 	function back() {
+		if (sorting) {
+			setSorting(false);
+			return true;
+		}
 		if (updates.visible && !expanded && !menu && key !== "settings") {
 			if (!updates.downloading) updates.later();
 			return true;
@@ -716,11 +745,14 @@ function App() {
 			</>
 		);
 	}
-	function text(t) {
+	function text(t, badge) {
 		return (
 			<span className="meta">
 				<strong>{t.name}</strong>
-				<small>{t.artist}</small>
+				<small>
+					{badge}
+					{t.artist}
+				</small>
 			</span>
 		);
 	}
@@ -751,8 +783,18 @@ function App() {
 			/>
 		);
 	}
+	function openRadio(seed) {
+		const ids = [seed.id, ...recommend(db, seed.id, { fav: likes })];
+		play(ids);
+		go("group", { title: ui.radio, ids, kind: "radio", groupId: seed.remote });
+	}
 	function openArtist(t) {
-		go("group", { title: t.artist, ids: db.group(t.id, true) });
+		go("group", {
+			title: t.artist,
+			ids: db.group(t.id, true),
+			kind: "artist",
+			groupId: t.artistKey,
+		});
 	}
 	function openAlbum(t) {
 		go("album", { record: t.id, ids: db.group(t.id) });
@@ -777,6 +819,16 @@ function App() {
 		return ids.slice(0, count).map((id, i) => {
 			const t = tracks[id],
 				active = t.remote === now.id;
+			const badge = jobs.has(t.remote) ? (
+				<LoaderCircle className="spin" />
+			) : saved.has(t.remote) ? (
+				<DownloadedIcon
+					className="saved"
+					role="img"
+					aria-label={ui.downloaded}
+				/>
+			) : null;
+			const collection = key === "fav" || !!page.listKey;
 			return (
 				<div
 					key={i + "-" + id}
@@ -787,14 +839,10 @@ function App() {
 						onClick={() => (active ? toggle() : play(ids, i))}
 					>
 						{!record && <Cover t={t} />}
-						{text(t)}
+						{text(t, collection && badge)}
 					</button>
-					{jobs.has(t.remote) ? (
-						<LoaderCircle className="spin" />
-					) : (
-						saved.has(t.remote) && <CheckCircle2 className="saved" />
-					)}
-					{record && like(t)}
+					{!collection && badge}
+					{(record || collection) && like(t)}
 					{icon(record ? EllipsisVertical : Ellipsis, w.more, () => setMenu(t))}
 				</div>
 			);
@@ -878,13 +926,32 @@ function App() {
 			</>
 		);
 	}
-	function link(Icon, title, action) {
+	function link(Icon, title, action, disabled = false) {
 		return (
-			<button className="link" key={title} onClick={action}>
+			<button className="link" key={title} onClick={action} disabled={disabled}>
 				<Icon />
 				<strong>{title}</strong>
 				<ChevronRight />
 			</button>
+		);
+	}
+	function downloadLink(track) {
+		const { working, done, disabled } = files.track(track);
+		const label = working
+			? ui.downloading
+			: done
+				? ui.removeDownload
+				: expanded
+					? w.downloadTrack
+					: ui.download;
+		return link(
+			Download,
+			label,
+			() => {
+				files.toggle(track);
+				setMenu(null);
+			},
+			disabled,
 		);
 	}
 	async function openPlaylist(l) {
@@ -901,11 +968,7 @@ function App() {
 		const more = moreAlbums(db, t);
 		const title = w.moreBy + " " + artist;
 		const albumLiked = likedAlbums.has(t.albumKey);
-		const batch = files.playlist({
-			key: "sawnic-album:" + t.albumKey,
-			title: t.album,
-			ids: page.ids,
-		});
+		const batch = files.collection("album", page.ids, t.albumKey);
 		const active = current?.albumKey === t.albumKey;
 		const playing = active && now.playing;
 		const actions = { ...t, name: t.album, artist, record: true };
@@ -939,7 +1002,9 @@ function App() {
 							albumLiked ? "liked" : "",
 						)}
 					<button
-						aria-label={batch.label}
+						aria-label={batch.done ? ui.removeDownload : batch.label}
+						aria-pressed={batch.done}
+						aria-busy={batch.working}
 						className={"icon" + (batch.done ? " albumSaved" : "")}
 						disabled={batch.disabled}
 						onClick={() =>
@@ -949,7 +1014,7 @@ function App() {
 						{batch.working ? (
 							<span className="transfer">{batch.label}</span>
 						) : batch.done ? (
-							<CheckCircle2 />
+							<DownloadedIcon aria-hidden="true" />
 						) : (
 							<Download />
 						)}
@@ -1049,21 +1114,9 @@ function App() {
 				recent: showRecentAlbums ? recent : recentSongs,
 			}[key] ||
 			db.ids;
-		const query = q.trim().toLowerCase();
-		const ids = query
-			? source.filter((i) =>
-					[tracks[i].name, tracks[i].artist, tracks[i].album]
-						.join(" ")
-						.toLowerCase()
-						.includes(query),
-				)
-			: source;
 		const grid =
 			(key === "recent" && showRecentAlbums) ||
 			["new", "albums", "artists", "artistAlbums"].includes(key);
-		const batch = page.listKey
-			? files.playlist({ ids: source, title: page.title, key: page.listKey })
-			: null;
 		return (
 			<>
 				{key === "recent" && (
@@ -1077,56 +1130,33 @@ function App() {
 						}}
 					/>
 				)}
-				<label className="search">
-					<Search />
-					<input
-						type="search"
-						placeholder={ui.search}
-						value={q}
-						onChange={(e) => {
-							setQ(e.target.value);
-							setLimit(60);
-						}}
-					/>
-				</label>
-				{!ids.length ? (
-					<p>
-						{key === "recent" && !source.length
-							? ui.historyEmpty
-							: key === "fav" && !source.length
-								? ui.emptyFavorites
-								: ui.noResults}
-					</p>
-				) : grid ? (
-					<div className="grid">
-						{tiles(ids.slice(0, limit), key === "artists")}
-					</div>
-				) : (
-					<>
-						<div className="row intro">
-							<button className="primary" onClick={() => play(ids)}>
-								<Play size={16} fill="currentColor" />
-								{ui.play}
-							</button>
-							{batch ? (
-								<PlaylistDownload
-									key={page.listKey}
-									className="batch"
-									batch={batch}
-									ui={ui}
-								/>
-							) : (
-								<small>{quantity("trackCount", ids.length)}</small>
-							)}
-						</div>
-						{rows(ids)}
-					</>
-				)}
-				{ids.length > limit && (
-					<button className="more" onClick={() => setLimit((n) => n + 80)}>
-						{ui.showMore}
-					</button>
-				)}
+				<Collection
+					key={JSON.stringify([
+						key,
+						page.listKey,
+						page.kind,
+						page.groupId,
+						grid,
+					])}
+					page={page}
+					source={source}
+					grid={grid}
+					db={db}
+					likedAlbums={likedAlbums}
+					recent={recent}
+					ui={ui}
+					quantity={quantity}
+					play={play}
+					files={files}
+					notify={notify}
+					limit={limit}
+					setLimit={setLimit}
+					scroll={scroll}
+					tiles={tiles}
+					rows={rows}
+					sorting={sorting}
+					setSorting={setSorting}
+				/>
 			</>
 		);
 	}
@@ -1331,13 +1361,7 @@ function App() {
 							) : menu.remove ? (
 								<>
 									{link(Download, ui.confirmOffline, () => {
-										files
-											.playlist({
-												key: "sawnic-album:" + menu.albumKey,
-												title: menu.album,
-												ids: page.ids,
-											})
-											.remove();
+										files.collection("album", page.ids, menu.albumKey).remove();
 										setMenu(null);
 									})}
 									{link(X, ui.cancel, back)}
@@ -1349,14 +1373,7 @@ function App() {
 										play(shuffled(page.ids));
 										setMenu(null);
 									})}
-									{link(Radio, ui.startRadio, () => {
-										const ids = [
-											menu.id,
-											...recommend(db, menu.id, { fav: likes }),
-										];
-										play(ids);
-										go("group", { title: ui.radio, ids });
-									})}
+									{link(Radio, ui.startRadio, () => openRadio(menu))}
 								</>
 							) : (
 								<>
@@ -1377,37 +1394,23 @@ function App() {
 											setMenu(null);
 										},
 									)}
-									{link(Radio, ui.startRadio, () => {
-										const ids = [
-											menu.id,
-											...recommend(db, menu.id, { fav: likes }),
-										];
-										play(ids);
-										go("group", { title: ui.radio, ids });
-									})}
-									{link(
-										Download,
-										jobs.has(menu.remote)
-											? ui.downloading
-											: saved.has(menu.remote)
-												? ui.removeDownload
-												: ui.download,
-										() => {
-											download(menu);
-											setMenu(null);
-										},
-									)}
+									{link(Radio, ui.startRadio, () => openRadio(menu))}
+									{downloadLink(menu)}
 								</>
 							)}
 						</section>
 					</div>
 				)}
 			</Transition>
-			{updates.visible && !expanded && !menu && key !== "settings" && (
-				<UpdateNotice state={updates}>
-					<Brand />
-				</UpdateNotice>
-			)}
+			{updates.visible &&
+				!expanded &&
+				!menu &&
+				!sorting &&
+				key !== "settings" && (
+					<UpdateNotice state={updates}>
+						<Brand />
+					</UpdateNotice>
+				)}
 			{(message || busy) && (
 				<div className="toast" role="status">
 					{busy ? ui.loadingMusic : message}

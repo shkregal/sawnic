@@ -81,7 +81,7 @@ export function useListening(saved, enabled, track, total, onCount, onFailure) {
 	};
 }
 
-export function useMediaKeys(track, playing, actions) {
+export function useMediaKeys(track, playing, previousMode, actions) {
 	const ref = useRef(actions);
 	ref.current = actions;
 	useEffect(() => {
@@ -95,8 +95,8 @@ export function useMediaKeys(track, playing, actions) {
 		};
 	}, []);
 	useEffect(() => {
-		window.sawnic.transportState(playing);
-	}, [playing]);
+		window.sawnic.transportState(playing, previousMode);
+	}, [playing, previousMode]);
 	useEffect(() => {
 		const media = navigator.mediaSession;
 		if (!media) return;

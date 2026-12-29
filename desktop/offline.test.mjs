@@ -43,6 +43,38 @@ test("Downloads survive a restart and honor ranges, isolation and removal", asyn
 	await assert.rejects(store.library(), /offline/);
 });
 
+test(
+	"A partial download reports its fraction before the track becomes available",
+	{ timeout: 5000 },
+	async (t) => {
+		const root = await mkdtemp(path.join(tmpdir(), "sawnic-progress-"));
+		t.after(() => rm(root, { recursive: true, force: true }));
+		let stream;
+		const body = new ReadableStream({
+			start(controller) {
+				stream = controller;
+				stream.enqueue(Buffer.from("12345"));
+			},
+		});
+		const store = new Downloads(root, {
+			account: { user: "demo", server: "https://example.test" },
+			load: async () => ({ tracks: [{ remote: "song" }] }),
+			media: async () =>
+				new Response(body, { headers: { "Content-Length": "10" } }),
+		});
+		await store.open();
+		await store.library();
+		const updates = [];
+		await store.change("song", true, (fraction) => {
+			updates.push({ fraction, available: store.available.has("song") });
+			stream.enqueue(Buffer.from("67890"));
+			stream.close();
+		});
+		assert.deepEqual(updates, [{ fraction: 0.5, available: false }]);
+		assert.equal(store.available.get("song").size, 10);
+	},
+);
+
 test("Clearing an in-flight catalog write preserves offline audio and the download index", async (t) => {
 	const root = await mkdtemp(path.join(tmpdir(), "sawnic-clear-"));
 	t.after(() => rm(root, { recursive: true, force: true }));

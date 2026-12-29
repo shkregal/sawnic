@@ -1,0 +1,351 @@
+import { useMemo, useState } from "react";
+import {
+	ArrowDown,
+	ArrowUp,
+	Check,
+	ChevronDown,
+	ListFilter,
+	Play,
+	Search,
+	Shuffle,
+	X,
+} from "lucide-react";
+import {
+	browseIndex,
+	browseResults,
+	descending,
+	orders,
+} from "../src/browse.js";
+import { albumIndex, albumOrders, albumResults } from "../src/albums.js";
+import { usePreference } from "../src/usePreference";
+import { DownloadButton } from "../src/DownloadButton";
+import { Transition } from "../src/Transition";
+import { shuffled } from "./albums.js";
+
+const ranges = [
+	[0, "allTime"],
+	[7, "week"],
+	[30, "month"],
+	[90, "quarter"],
+	[365, "lastYear"],
+];
+const trackOrders = (first) => [
+	first,
+	...orders.songs.slice(1).filter((key) => key !== first),
+];
+const choices = {
+	...orders,
+	albums: albumOrders,
+	top: trackOrders("top"),
+	recent: trackOrders("recent"),
+	group: orders.songs,
+};
+
+export function Collection({
+	page,
+	source,
+	grid,
+	db,
+	likedAlbums,
+	recent,
+	ui,
+	quantity,
+	play,
+	files,
+	notify,
+	limit,
+	setLimit,
+	scroll,
+	tiles,
+	rows,
+	sorting,
+	setSorting,
+}) {
+	const section = page.listKey ? "list" : page.key;
+	const albums = section === "albums";
+	const options = grid && section === "recent" ? null : choices[section];
+	const [sort, saveSort] = usePreference(
+		"mobileSort." + JSON.stringify([section, page.listKey || page.kind]),
+		{},
+	);
+	const order = options?.includes(sort?.order) ? sort.order : options?.[0];
+	const reverse = !!sort?.reverse;
+	const [search, setSearch] = useState("");
+	const [genre, setGenre] = useState("");
+	const [days, setDays] = useState(0);
+	const [seed, setSeed] = useState(0);
+	const index = useMemo(
+		() =>
+			albums
+				? albumIndex(db)
+				: options
+					? browseIndex(db, section, source)
+					: null,
+		[db, section, source, albums, options],
+	);
+	const random = useMemo(
+		() =>
+			order === "random"
+				? new Map(source.map((id) => [id, Math.random()]))
+				: null,
+		[source, order, seed],
+	);
+	const ids = useMemo(() => {
+		if (albums) {
+			const result = albumResults(
+				{ ...db, starredAlbums: likedAlbums },
+				index,
+				{ order, search, genre, ascending: reverse },
+				recent,
+				random,
+			);
+			return reverse && order !== "releaseYear" ? result.reverse() : result;
+		}
+		if (index)
+			return browseResults(index, { order, reverse, search, days, genre });
+		const query = search.trim().toLowerCase();
+		return query
+			? source.filter((id) => {
+					const t = db.library[id];
+					return [t.name, t.artist, t.album]
+						.join(" ")
+						.toLowerCase()
+						.includes(query);
+				})
+			: source;
+	}, [
+		source,
+		db,
+		albums,
+		index,
+		search,
+		genre,
+		days,
+		order,
+		reverse,
+		recent,
+		random,
+		likedAlbums,
+	]);
+
+	// The play queue follows search and sort. The offline snapshot always uses
+	// the original, complete collection, including duplicate playlist entries.
+	let batch;
+	if (!grid && source.length) {
+		if (page.listKey)
+			batch = files.playlist({
+				ids: source,
+				title: page.title,
+				key: page.listKey,
+			});
+		else if (page.kind)
+			batch = files.collection(page.kind, source, page.groupId);
+		else if (["fav", "top", "recent"].includes(section))
+			batch = files.collection(section, source);
+	}
+	function reset() {
+		setLimit(60);
+		scroll.current.scrollTop = 0;
+	}
+	function choose(value) {
+		saveSort({ order: value, reverse: false });
+		if (value === "random") setSeed((n) => n + 1);
+		setSorting(false);
+		reset();
+	}
+	const down =
+		(descending(order) || order === "recent" || order === "new") !== reverse;
+	const Direction = down ? ArrowDown : ArrowUp;
+	const sortLabel = albums ? ui.albumFilter : ui.sortBy;
+	const label = (value) =>
+		value === "byName" && !grid ? ui.albumTitleSort : ui[value];
+	const placeholder = grid
+		? section === "artists"
+			? ui.searchArtists
+			: ui.searchAlbums
+		: section === "search"
+			? ui.search
+			: ui.searchCollection;
+	const count = quantity("trackCount", source.length);
+	return (
+		<>
+			{!grid && !!source.length && section !== "search" && (
+				<div className="collectionInfo">
+					<small>{count}</small>
+					{batch && (
+						<DownloadButton
+							key={batch.key}
+							compact
+							className="collectionDownload"
+							batch={batch}
+							ui={ui}
+							notify={notify}
+						/>
+					)}
+					{batch?.working && (
+						<small role="status">
+							{files.paused ? ui.waitWifi : batch.label}
+						</small>
+					)}
+				</div>
+			)}
+			{(options || !grid) && (
+				<div className="collectionTools">
+					{options && (
+						<>
+							{order !== "random" && (
+								<button
+									className="icon sortDirection"
+									aria-label={down ? ui.sortAsc : ui.sortDesc}
+									onClick={() => {
+										saveSort({ order, reverse: !reverse });
+										reset();
+									}}
+								>
+									<Direction size={19} />
+								</button>
+							)}
+							<button
+								className="sortChoice"
+								aria-label={sortLabel + " · " + label(order)}
+								aria-expanded={sorting}
+								aria-haspopup="dialog"
+								onClick={() => setSorting(true)}
+							>
+								{order === "random" && <ListFilter size={18} />}
+								<span>
+									{order === "favoriteOrder" ? ui.favoritesShort : label(order)}
+								</span>
+								<ChevronDown size={16} />
+							</button>
+						</>
+					)}
+					{section === "search" && (
+						<small>{quantity("trackCount", ids.length)}</small>
+					)}
+					{!grid && (
+						<>
+							<button
+								className="icon collectionShuffle"
+								disabled={!ids.length}
+								aria-label={ui.shuffleMix}
+								onClick={() => play(shuffled(ids))}
+							>
+								<Shuffle size={22} />
+							</button>
+							<button
+								className="icon albumPlay"
+								aria-label={ui.play}
+								disabled={!ids.length}
+								onClick={() => play(ids)}
+							>
+								<Play />
+							</button>
+						</>
+					)}
+				</div>
+			)}
+			{(section === "new" || order === "byGenre") && (
+				<div className="collectionFilters">
+					{section === "new" && (
+						<select
+							aria-label={ui.dateRange}
+							value={days}
+							onChange={(e) => {
+								setDays(Number(e.target.value));
+								reset();
+							}}
+						>
+							{ranges.map(([day, name]) => (
+								<option key={day} value={day}>
+									{ui[name]}
+								</option>
+							))}
+						</select>
+					)}
+					<select
+						aria-label={ui.genres}
+						value={genre}
+						onChange={(e) => {
+							setGenre(e.target.value);
+							reset();
+						}}
+					>
+						<option value="">{ui.allGenres}</option>
+						{index.genres.map((name) => (
+							<option key={name}>{name}</option>
+						))}
+					</select>
+				</div>
+			)}
+			<label className="search collectionSearch">
+				<Search size={19} />
+				<input
+					type="search"
+					placeholder={placeholder}
+					aria-label={placeholder}
+					value={search}
+					onChange={(e) => {
+						setSearch(e.target.value);
+						reset();
+					}}
+				/>
+			</label>
+			{!ids.length ? (
+				<p>
+					{section === "recent" && !source.length
+						? ui.historyEmpty
+						: section === "fav" && !source.length
+							? ui.emptyFavorites
+							: ui.noResults}
+				</p>
+			) : grid ? (
+				<div className="grid">
+					{tiles(ids.slice(0, limit), section === "artists")}
+				</div>
+			) : (
+				rows(ids)
+			)}
+			{ids.length > limit && (
+				<button className="more" onClick={() => setLimit((n) => n + 80)}>
+					{ui.showMore}
+				</button>
+			)}
+			<Transition>
+				{sorting && options && (
+					<div className="shade" onClick={() => setSorting(false)}>
+						<section
+							className="sortSheet"
+							role="dialog"
+							aria-modal="true"
+							aria-label={sortLabel}
+							onClick={(event) => event.stopPropagation()}
+						>
+							<div className="row">
+								<h2>{sortLabel}</h2>
+								<button
+									className="icon"
+									aria-label={ui.close}
+									onClick={() => setSorting(false)}
+								>
+									<X />
+								</button>
+							</div>
+							{options.map((value) => (
+								<button
+									key={value}
+									className="sortOption"
+									aria-pressed={order === value}
+									onClick={() => choose(value)}
+								>
+									{label(value)}
+									{order === value && <Check size={20} />}
+								</button>
+							))}
+						</section>
+					</div>
+				)}
+			</Transition>
+		</>
+	);
+}

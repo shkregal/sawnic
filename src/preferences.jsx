@@ -145,8 +145,6 @@ export function Preferences({
 	format,
 	dense,
 	setDense,
-	showSpeed,
-	setShowSpeed,
 	reportStats,
 	setReportStats,
 	files,
@@ -298,12 +296,6 @@ export function Preferences({
 							checked={reportStats}
 							onChange={setReportStats}
 						/>
-						<Toggle
-							label={ui.showSpeed}
-							description={ui.speedHint}
-							checked={showSpeed}
-							onChange={setShowSpeed}
-						/>
 						{prefs && (
 							<>
 								<Toggle
@@ -447,6 +439,10 @@ export function Preferences({
 }
 
 function SoundSettings({
+	previousMode,
+	setPreviousMode,
+	showSpeed,
+	setShowSpeed,
 	autoplay,
 	setAutoplay,
 	normalize,
@@ -473,6 +469,38 @@ function SoundSettings({
 				description={ui.autoplayHint}
 				checked={autoplay}
 				onChange={setAutoplay}
+			/>
+			<div className="previousMode">
+				<div id="previousLabel">{ui.previousButton}</div>
+				<div className="eqPresets" role="group" aria-labelledby="previousLabel">
+					{[
+						["auto", ui.previousAuto],
+						["previous", ui.previousTrack],
+						["restart", ui.previousRestart],
+					].map(([mode, label]) => (
+						<button
+							type="button"
+							key={mode}
+							aria-pressed={previousMode === mode}
+							onClick={() => setPreviousMode(mode)}
+						>
+							{label}
+						</button>
+					))}
+				</div>
+				<small aria-live="polite">
+					{previousMode === "auto"
+						? ui.previousAutoHint
+						: previousMode === "previous"
+							? ui.previousTrackHint
+							: ui.previousRestartHint}
+				</small>
+			</div>
+			<Toggle
+				label={ui.showSpeed}
+				description={ui.speedHint}
+				checked={showSpeed}
+				onChange={setShowSpeed}
 			/>
 			<Toggle
 				label={ui.normalize}

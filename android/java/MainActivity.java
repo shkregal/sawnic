@@ -6,6 +6,9 @@ import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.media.AudioManager;
 import android.net.Uri;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.os.*;
 import android.util.LruCache;
 import android.view.*;
@@ -18,6 +21,15 @@ import org.json.*;
 public final class MainActivity extends Activity {
     private static final String ORIGIN="https://sawnic.invalid/";
     private WebView web;
+    private final ConnectivityManager.NetworkCallback networks=new ConnectivityManager.NetworkCallback(){
+        private void refresh(){
+            runOnUiThread(()->{
+                if(web!=null&&!isFinishing())web.evaluateJavascript("window.refreshDownloads?.()",null);
+            });
+        }
+        @Override public void onCapabilitiesChanged(Network n,NetworkCapabilities caps){refresh();}
+        @Override public void onLost(Network n){refresh();}
+    };
     private Future<Object> initialLibrary;
     private static final ExecutorService updateRequests=Executors.newSingleThreadExecutor();
     private AppUpdate.Release offered;
@@ -75,6 +87,7 @@ public final class MainActivity extends Activity {
             }
         });
         web.addJavascriptInterface(new Bridge(),"Device");
+        getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(networks);
         web.loadUrl(ORIGIN+"index.html");
     }
     private WebResourceResponse resource(Uri url){
@@ -100,7 +113,10 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onResume(){super.onResume();web.onResume();handler.post(tick);}
     @Override protected void onPause(){handler.removeCallbacks(tick);web.onPause();super.onPause();}
-    @Override protected void onDestroy(){web.destroy();web=null;super.onDestroy();}
+    @Override protected void onDestroy(){
+        getSystemService(ConnectivityManager.class).unregisterNetworkCallback(networks);
+        web.destroy();web=null;super.onDestroy();
+    }
     private void installUpdate(int seq,boolean request){
         if(isDestroyed()||isFinishing())return;
         try{
@@ -230,7 +246,7 @@ public final class MainActivity extends Activity {
                     reply(seq,"",result);
                 }catch(Exception e){
                     String error=String.valueOf(e.getMessage());
-                    reply(seq,Arrays.asList("login","empty","address","api").contains(error)?error:"offline",null);
+                    reply(seq,Arrays.asList("login","empty","address","api","downloadNetwork").contains(error)?error:"offline",null);
                 }
             });
         }
@@ -306,6 +322,7 @@ public final class MainActivity extends Activity {
             case "history":return lib.history();
             case "lyrics":return lib.lyrics(id);
             case "starAlbum":lib.api(args.getBoolean("save")?"star":"unstar","albumId",id);break;
+            case "downloadNetwork":return lib.downloadNetwork()!=null;
             case "download":lib.download(id,args.getBoolean("save"));break;
             case "star":lib.api(args.getBoolean("save")?"star":"unstar","id",id);break;
             case "playlist":

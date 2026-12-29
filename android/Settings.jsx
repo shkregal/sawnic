@@ -182,12 +182,15 @@ export function Settings({
 						label={ui.autoDownload}
 						hint={
 							files.jobs.size
-								? ui.downloading + " " + files.jobs.size
+								? (files.paused ? ui.waitWifi : ui.downloading) +
+									" · " +
+									files.jobs.size
 								: ui.autoDownloadHint
 						}
 						value={files.auto}
 						change={files.enable}
 					/>
+					{toggle("mobileDownloads", ui.mobileDownloadsHint)}
 					{toggle("reportStats", ui.statsHint)}
 					<UpdateSettings state={updates} Switch={Switch} />
 					{children}

@@ -92,7 +92,11 @@ final class Library {
     }
     private String endpoint(String route){return server+"/rest/"+route+".view";}
     private HttpURLConnection open(String url)throws Exception{
-        HttpURLConnection conn=(HttpURLConnection)new URL(url).openConnection();
+        return open(url,null);
+    }
+    private HttpURLConnection open(String url,Network network)throws Exception{
+        URL target=new URL(url);
+        HttpURLConnection conn=(HttpURLConnection)(network==null?target.openConnection():network.openConnection(target));
         conn.setConnectTimeout(6000);conn.setReadTimeout(20000);
         conn.setInstanceFollowRedirects(false);
         return conn;
@@ -327,6 +331,17 @@ final class Library {
         if(fallback&&rate==0)rate=320;
         return endpoint("stream")+"?"+(rate>0?params("id",id,"format","mp3","maxBitRate",""+rate):params("id",id,"format","raw"));
     }
+    // Pin offline transfers to the checked network, including during handover.
+    Network downloadNetwork(){
+        ConnectivityManager manager=context.getSystemService(ConnectivityManager.class);
+        Network network=manager.getActiveNetwork();
+        if(network==null)return null;
+        NetworkCapabilities caps=manager.getNetworkCapabilities(network);
+        if(caps==null)return null;
+        boolean wifi=!caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
+            (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)||caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET));
+        return wifi||options.optBoolean("mobileDownloads",false)?network:null;
+    }
     void download(String id,boolean save)throws Exception{
         JSONObject t=tracks.get(id);
         if(t==null)throw new IOException();
@@ -334,12 +349,23 @@ final class Library {
         if(!save){
             Files.deleteIfExists(audio.toPath());Files.deleteIfExists(meta.toPath());return;
         }
-        HttpURLConnection c=open(endpoint("stream")+"?"+params("id",id,"format","mp3","maxBitRate","320"));
+        Network network=downloadNetwork();
+        if(network==null)throw new IOException("downloadNetwork");
+        HttpURLConnection c=open(endpoint("stream")+"?"+params("id",id,"format","mp3","maxBitRate","320"),network);
         try{
             if(c.getResponseCode()!=200||c.getContentType()==null||!c.getContentType().matches("(?i)(audio/.*|application/(ogg|octet-stream).*|video/mp4.*)"))throw new IOException();
             try(InputStream in=c.getInputStream();FileOutputStream out=new FileOutputStream(part)){
                 byte[] b=new byte[65536];int n;
-                while((n=in.read(b))!=-1){if(active!=this)throw new IOException();out.write(b,0,n);}
+                long checkAt=0;
+                while((n=in.read(b))!=-1){
+                    if(active!=this)throw new IOException();
+                    long now=android.os.SystemClock.elapsedRealtime();
+                    if(now>=checkAt){
+                        if(!network.equals(downloadNetwork()))throw new IOException("downloadNetwork");
+                        checkAt=now+250;
+                    }
+                    out.write(b,0,n);
+                }
             }
             if(part.length()==0||(c.getContentLengthLong()>0&&part.length()!=c.getContentLengthLong()))throw new IOException();
             Files.write(meta.toPath(),t.toString().getBytes(UTF_8));
@@ -347,16 +373,20 @@ final class Library {
             String key=t.optString("cover");
             if(!key.isEmpty())try{
                 File art=new File(folder,digest("SHA-256",key)+".cover");
-                if(!art.exists())Files.write(art.toPath(),cover(key));
+                if(!art.exists()&&network.equals(downloadNetwork()))Files.write(art.toPath(),cover(key,network));
             }catch(Exception ignored){}
+        }catch(IOException e){
+            if(!network.equals(downloadNetwork()))throw new IOException("downloadNetwork",e);
+            throw e;
         }finally{c.disconnect();part.delete();}
     }
-    byte[] cover(String id)throws Exception{
+    byte[] cover(String id)throws Exception{return cover(id,null);}
+    private byte[] cover(String id,Network network)throws Exception{
         if(id.isEmpty())throw new IOException();
         File art=new File(folder,digest("SHA-256",id)+".cover");
         if(art.length()>0)return Files.readAllBytes(art.toPath());
         if(offline)throw new IOException();
-        HttpURLConnection c=open(endpoint("getCoverArt")+"?"+params("id",id,"size","440"));
+        HttpURLConnection c=open(endpoint("getCoverArt")+"?"+params("id",id,"size","440"),network);
         try{
             if(c.getResponseCode()!=200||c.getContentType()==null||!c.getContentType().startsWith("image/"))throw new IOException();
             return read(c.getInputStream(),4000000);

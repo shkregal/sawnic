@@ -10,7 +10,8 @@ contextBridge.exposeInMainWorld("sawnic", {
 	checkUpdates: () => ipcRenderer.invoke("check-updates"),
 	installUpdate: (tag) => ipcRenderer.invoke("install-update", tag),
 	openRelease: () => ipcRenderer.invoke("open-release"),
-	transportState: (value) => ipcRenderer.invoke("transport-state", value),
+	transportState: (value, previousMode) =>
+		ipcRenderer.invoke("transport-state", value, previousMode),
 	transportAction: (callback) => {
 		const listener = (_, action) => callback(action);
 		ipcRenderer.on("transport-action", listener);
@@ -32,7 +33,17 @@ contextBridge.exposeInMainWorld("sawnic", {
 	disconnect: () => ipcRenderer.invoke("disconnect"),
 	load: () => ipcRenderer.invoke("load"),
 	downloads: () => ipcRenderer.invoke("downloads"),
-	download: (id, save) => ipcRenderer.invoke("download", id, save),
+	download: async (id, save, progress) => {
+		const listener = (_, track, fraction) => {
+			if (track === id) progress(fraction);
+		};
+		if (save && progress) ipcRenderer.on("download-progress", listener);
+		try {
+			return await ipcRenderer.invoke("download", id, save);
+		} finally {
+			ipcRenderer.removeListener("download-progress", listener);
+		}
+	},
 	sync: () => ipcRenderer.invoke("sync"),
 	serverStatus: () => ipcRenderer.invoke("server-status"),
 	lyrics: (id, artist, title) =>

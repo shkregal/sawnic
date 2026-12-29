@@ -665,6 +665,9 @@ h2 {
 	flex: 1;
 	padding-right: 10px;
 }
+.quick > .accent {
+	margin-right: 10px;
+}
 .quick:hover {
 	background: #343436;
 }
@@ -827,10 +830,12 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 	opacity: 1;
 }
 .volume {
-	flex: 1;
 	min-width: 0;
-	max-width: 155px;
 	gap: 4px;
+}
+.volume input[type="range"] {
+	flex: 0 1 78px;
+	width: 78px;
 }
 .toast {
 	position: fixed;
@@ -878,6 +883,15 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 	flex-shrink: 0;
 	color: var(--muted);
 	font-size: 13px;
+}
+.trackArtist {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+}
+.trackArtist span {
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 .track .meta {
 	flex: 1;
@@ -932,6 +946,9 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 .drawer .row {
 	justify-content: center;
 	margin-top: 12px;
+}
+.drawer .section-title .row {
+	margin-top: 0;
 }
 .drawer .link {
 	font-size: 14px;
@@ -997,6 +1014,16 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 .pagehead h1 {
 	font-size: clamp(32px, 4cqw, 57px);
 	margin-bottom: 13px;
+}
+.albumHead h1 {
+	margin-bottom: 5px;
+}
+.albumHead p {
+	line-height: 1.4;
+	overflow-wrap: anywhere;
+}
+.albumHead .collectionActions {
+	margin-top: 16px;
 }
 .recentSwitch {
 	display: inline-flex;
@@ -1329,8 +1356,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 }
 @media (max-width: 520px) {
 	.prev,
-	.account > .icon,
-	.footLeft > .icon {
+	.account > .icon {
 		display: none;
 	}
 	.master {
@@ -2684,6 +2710,14 @@ button:is(.trackmain, .quick, .albumlink):active:not(:disabled) {
 	border-color: transparent;
 	background: color-mix(in srgb, var(--active) 14%, transparent);
 }
+.previousMode {
+	margin: 4px 4px 16px;
+	font-size: 16px;
+	font-weight: 500;
+}
+.previousMode .eqPresets {
+	margin: 10px 0 7px;
+}
 .bands {
 	display: grid;
 	grid-template-columns: repeat(6, 1fr);
@@ -2891,24 +2925,15 @@ button:is(.trackmain, .quick, .albumlink):active:not(:disabled) {
 	}
 }
 
-.savePlaylist {
-	display: inline-flex;
-	align-items: center;
-	gap: 7px;
-	padding: 8px 14px;
-	border: 1px solid var(--stroke);
-	border-radius: 24px;
-	margin-top: 12px;
-	background: var(--card);
-	font-weight: 550;
+.collectionActions {
+	flex-wrap: wrap;
 }
-.savePlaylist[aria-pressed="true"],
-.savePlaylist:disabled {
+.saveCollection[aria-pressed="true"],
+.saveCollection[aria-busy="true"],
+.trackDownload[aria-pressed="true"],
+.trackDownload[aria-busy="true"] {
 	color: var(--active);
 	opacity: 1;
-}
-.savePlaylist:hover:not(:disabled) {
-	border-color: var(--active);
 }
 
 @keyframes showSession {

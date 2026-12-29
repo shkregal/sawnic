@@ -3,6 +3,9 @@ import { usePreference } from "./usePreference";
 import { createMixer, trackGain, presets, validBands } from "./sound";
 
 export function useSound(audio, volume, tags) {
+	const [mode, setPreviousMode] = usePreference("previousMode", "auto");
+	const previousMode = mode === "restart" || mode === "previous" ? mode : "auto";
+	const [showSpeed, setShowSpeed] = usePreference("showSpeed", false);
 	const [autoplay, setAutoplay] = usePreference("autoplay", true);
 	const [normalize, setNormalize] = usePreference("normalize", false);
 	const [level, setLevel] = usePreference("gainLevel", "normal");
@@ -32,6 +35,10 @@ export function useSound(audio, volume, tags) {
 	return {
 		sleep: (value) => mixer.current?.sleep(value),
 		settings: {
+			previousMode,
+			setPreviousMode,
+			showSpeed,
+			setShowSpeed,
 			autoplay,
 			setAutoplay,
 			normalize,

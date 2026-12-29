@@ -70,3 +70,16 @@ test("Previous restarts only after three seconds and a second press goes back", 
 	assert.equal(shouldRestartTrack(true, 0), false);
 	assert.equal(shouldRestartTrack(false, 120), false);
 });
+
+test("Previous can always skip or always restart regardless of progress", () => {
+	for (const playing of [true, false]) {
+		for (const seconds of [0, 1, 3, 90]) {
+			assert.equal(shouldRestartTrack(playing, seconds, "previous"), false);
+			assert.equal(shouldRestartTrack(playing, seconds, "restart"), true);
+			assert.equal(
+				shouldRestartTrack(playing, seconds, "auto"),
+				shouldRestartTrack(playing, seconds),
+			);
+		}
+	}
+});

@@ -6,6 +6,7 @@ const labels = {
 	en: {
 		previoustrack: "Previous track",
 		restart: "Restart or previous track",
+		restartOnly: "Restart track",
 		play: "Play",
 		pause: "Pause",
 		nexttrack: "Next track",
@@ -13,19 +14,32 @@ const labels = {
 	ru: {
 		previoustrack: "Предыдущий трек",
 		restart: "С начала или предыдущий трек",
+		restartOnly: "Воспроизвести с начала",
 		play: "Воспроизвести",
 		pause: "Пауза",
 		nexttrack: "Следующий трек",
 	},
 };
 
-export function thumbnailButtons(state, language, icons, send) {
+export function thumbnailButtons(
+	state,
+	language,
+	icons,
+	send,
+	previousMode = "auto",
+) {
 	if (state === null) return [];
 	const text = labels[language] || labels.en;
+	const previous =
+		previousMode === "restart"
+			? text.restartOnly
+			: previousMode === "auto" && state
+				? text.restart
+				: text.previoustrack;
 	return ["previoustrack", state ? "pause" : "play", "nexttrack"].map(
 		(key) => ({
 			icon: icons[key],
-			tooltip: key === "previoustrack" && state ? text.restart : text[key],
+			tooltip: key === "previoustrack" ? previous : text[key],
 			click: () => send(key),
 		}),
 	);
@@ -91,6 +105,7 @@ export function desktopControls(
 	platform = process.platform,
 ) {
 	let state = null,
+		previousMode = "auto",
 		language = "en";
 	const send = (key) => {
 		if (state !== null && !win.isDestroyed())
@@ -112,7 +127,7 @@ export function desktopControls(
 			return;
 		clearTimeout(retry);
 		if (state === null && !registered) return;
-		const buttons = thumbnailButtons(state, language, icons, send);
+		const buttons = thumbnailButtons(state, language, icons, send, previousMode);
 		if (win.setThumbarButtons(buttons)) registered = buttons.length > 0;
 		else if (again) retry = setTimeout(() => toolbar(false), 500);
 	}
@@ -124,21 +139,24 @@ export function desktopControls(
 		win.on("show", () => toolbar());
 		win.on("restore", () => toolbar());
 	}
-	function update(value) {
-		if (state === value) return;
+	function update(value, mode = "auto") {
+		if (state === value && previousMode === mode) return;
+		previousMode = mode;
 		state = value;
 		socket?.update(value);
 		onMenuChange();
 		toolbar();
 	}
-	handle("transport-state", (value) => {
-		if (typeof value === "boolean" || value === null) update(value);
+	handle("transport-state", (value, mode) => {
+		if (value === null) update(null);
+		else if (typeof value === "boolean")
+			update(value, mode === "previous" || mode === "restart" ? mode : "auto");
 	});
 	win.webContents.on("did-start-loading", () => update(null));
 	win.webContents.on("render-process-gone", () => update(null));
 	return {
 		trayItems() {
-			const items = thumbnailButtons(state, language, icons, send);
+			const items = thumbnailButtons(state, language, icons, send, previousMode);
 			return items.length
 				? [
 						...items.map(({ tooltip, click }) => ({ label: tooltip, click })),

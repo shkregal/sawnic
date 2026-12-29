@@ -67,6 +67,18 @@ test("Windows thumbnail and tray route play, pause and track commands even while
 	controls.language("ru");
 	assert.equal(buttons[1].tooltip, "Пауза");
 	assert.equal(buttons[0].tooltip, "С начала или предыдущий трек");
+	state(true, "previous");
+	assert.equal(buttons[0].tooltip, "Предыдущий трек");
+	assert.equal(menu[0].label, "Предыдущий трек");
+	state(false, "restart");
+	assert.equal(buttons[0].tooltip, "Воспроизвести с начала");
+	assert.equal(menu[0].label, buttons[0].tooltip);
+	buttons[0].click();
+	assert.equal(actions.at(-1), "previoustrack");
+	state(true, "restart");
+	assert.equal(menu[0].label, "Воспроизвести с начала");
+	state(true, "auto");
+	assert.equal(menu[0].label, "С начала или предыдущий трек");
 	win.webContents.emit("did-start-loading");
 	assert.deepEqual(menu, []);
 	assert.deepEqual(buttons, []);

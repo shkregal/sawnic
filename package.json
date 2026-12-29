@@ -1,6 +1,6 @@
 {
 	"name": "sawnic",
-	"version": "0.5.6",
+	"version": "0.5.7",
 	"private": true,
 	"license": "GPL-3.0-only",
 	"type": "module",
@@ -25,6 +25,7 @@
 	"author": "shkregal <53587724+shkregal@users.noreply.github.com>",
 	"homepage": "https://github.com/shkregal/sawnic",
 	"build": {
+		"afterPack": "./linux-appimage.cjs",
 		"appId": "space.sawn.sawnic",
 		"directories": {
 			"output": "release"

@@ -10,7 +10,7 @@ final class SoundSettings {
     boolean unavailable;
     static JSONObject load(Library library)throws JSONException{
         JSONObject options=new JSONObject(library.prefs.getString("options","{}"));
-        for(String key:new String[]{"showSpeed","normalize","equalizer","compact","autoplay","reportStats"})
+        for(String key:new String[]{"showSpeed","normalize","equalizer","compact","mobileDownloads","autoplay","reportStats"})
             options.put(key,options.optBoolean(key,key.equals("autoplay")||key.equals("reportStats")));
         options.put("fade",options.optInt("fade",0)).put("level",options.optString("level","normal"))
             .put("start",options.optString("start","home")).put("theme",options.optString("theme","dark"))
