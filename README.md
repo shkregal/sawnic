@@ -52,7 +52,7 @@ When you stay signed in, Sawnic saves a separate catalog for each server and use
 
 **For offline listening**, open an album, playlist, artist, mix, radio station, Favorites, Most played or Recently played tracks and choose **Download** near **Play**. On desktop you can also download a genre. The button saves the full collection, including tracks beyond the first page. On desktop, a ring around the arrow shows download progress.
 
-To save one song, use the download arrow beside the heart in **Now playing** or the desktop player bar. A filled circle with a down arrow means the track is ready offline. To remove the copy, select the filled arrow in the player and confirm.
+To save one song on Android, open **Now playing → … → Download this track**. On desktop, use the arrow beside the heart in **Now playing** or the player bar. A filled circle with a down arrow marks tracks available offline. To remove a copy, choose **Remove download** in the track menu or select the filled arrow in the desktop player and confirm.
 
 To keep future favorites available offline, enable **Automatically download favorites** in Settings. It’s off by default to save storage and mobile data. Only downloaded tracks play offline, even if you can see your entire catalog.
 
@@ -71,7 +71,7 @@ Choose **Dark**, **Light**, **OLED black** or **Linen** in **Settings → Appear
 - **Now playing** opens when you tap the mini player. Use the microphone for lyrics and the list icon for the queue. Tap a timed lyric to seek or choose a song in the queue. Open **… → Sleep timer** to stop after a set duration or at the end of the track. The timer runs in the playback service, including when the screen is locked.
 - **Audio output** opens from the Cast icon at the top of Home or in the full player. It selects Android audio devices such as your phone or connected headphones. Chromecast streaming is not included.
 - **Background playback** works with the screen locked. Use the media notification or headset controls. The app pauses when it loses audio focus or headphones disconnect.
-- **Downloads** are available in **Now playing**, on collections and in the **…** menu of a track. Downloads can use mobile data.
+- **Downloads** are available on collections and in the **…** menu of a track or **Now playing**. Downloads can use mobile data.
 - **Streaming quality** is set separately for Wi-Fi and mobile data. The defaults are Original and 128 kbps. Bitrate limits require transcoding on the server.
 - **Updates** are manual. Install the new APK over the previous version to keep your data.
 

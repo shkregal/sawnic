@@ -796,9 +796,7 @@ main > h2 {
 	padding: 10px 16px;
 }
 .batch[aria-pressed="true"],
-.batch[aria-busy="true"],
-.trackDownload[aria-pressed="true"],
-.trackDownload[aria-busy="true"] {
+.batch[aria-busy="true"] {
 	color: var(--accent);
 	opacity: 1;
 }

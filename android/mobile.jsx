@@ -97,6 +97,7 @@ const words = {
 		refresh: "Refresh library",
 		clear: "Clear cache and restart",
 		more: "More",
+		downloadTrack: "Download this track",
 		album: "Album",
 		moreBy: "More by",
 		artist: "Go to artist",
@@ -121,6 +122,7 @@ const words = {
 		refresh: "Обновить библиотеку",
 		clear: "Очистить кэш и перезапустить",
 		more: "Ещё",
+		downloadTrack: "Скачать этот трек",
 		album: "Альбом",
 		moreBy: "Ещё от",
 		artist: "Перейти к исполнителю",
@@ -409,7 +411,7 @@ function App() {
 		change: (id, save) => call("download", { id, save }),
 		offline: account?.offline,
 	});
-	const { saved, jobs, toggle: download } = files;
+	const { saved, jobs } = files;
 	// Sync can fail before the download index is ready. Derive the offline
 	// lists from the current index, including any later removals.
 	const playlists = useMemo(() => {
@@ -898,13 +900,32 @@ function App() {
 			</>
 		);
 	}
-	function link(Icon, title, action) {
+	function link(Icon, title, action, disabled = false) {
 		return (
-			<button className="link" key={title} onClick={action}>
+			<button className="link" key={title} onClick={action} disabled={disabled}>
 				<Icon />
 				<strong>{title}</strong>
 				<ChevronRight />
 			</button>
+		);
+	}
+	function downloadLink(track) {
+		const { working, done, disabled } = files.track(track);
+		const label = working
+			? ui.downloading
+			: done
+				? ui.removeDownload
+				: expanded
+					? w.downloadTrack
+					: ui.download;
+		return link(
+			Download,
+			label,
+			() => {
+				files.toggle(track);
+				setMenu(null);
+			},
+			disabled,
 		);
 	}
 	async function openPlaylist(l) {
@@ -1292,18 +1313,7 @@ function App() {
 									<small>{current.artist}</small>
 								</button>
 							</div>
-							{!current.removed && (
-								<>
-									<DownloadButton
-										key={current.remote}
-										compact
-										batch={files.track(current)}
-										ui={ui}
-										notify={notify}
-									/>
-									{like(current)}
-								</>
-							)}
+							{!current.removed && like(current)}
 						</div>
 						<div>
 							{progress()}
@@ -1404,18 +1414,7 @@ function App() {
 										},
 									)}
 									{link(Radio, ui.startRadio, () => openRadio(menu))}
-									{link(
-										Download,
-										jobs.has(menu.remote)
-											? ui.downloading
-											: saved.has(menu.remote)
-												? ui.removeDownload
-												: ui.download,
-										() => {
-											download(menu);
-											setMenu(null);
-										},
-									)}
+									{downloadLink(menu)}
 								</>
 							)}
 						</section>
