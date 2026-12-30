@@ -87,6 +87,8 @@ export default {
 
 	language: "Язык",
 	home: "Главная",
+	favoriteTracks: "Любимые треки",
+	favoritePage: "Любимые треки, страница {page}",
 	fav: "Избранное",
 	albums: "Альбомы",
 	artists: "Исполнители",

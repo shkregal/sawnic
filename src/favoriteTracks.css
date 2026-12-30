@@ -1,0 +1,218 @@
+.equalizer {
+	height: 17px;
+	display: flex;
+	align-items: flex-end;
+	gap: 2px;
+	color: var(--active, var(--accent));
+}
+.equalizer i {
+	height: 100%;
+	width: 3px;
+	background: currentColor;
+	border-radius: 2px;
+	transform-origin: bottom;
+	animation: levels 1.32s ease-in-out infinite alternate;
+}
+.equalizer i:nth-child(2) {
+	animation-duration: 0.84s;
+	animation-delay: -0.2s;
+}
+.equalizer i:nth-child(3) {
+	animation-duration: 1.1s;
+	animation-delay: -0.7s;
+}
+.equalizer i:nth-child(4) {
+	animation-duration: 0.94s;
+	animation-delay: -0.52s;
+}
+@keyframes levels {
+	0% {
+		transform: scaleY(0.44);
+	}
+	40% {
+		transform: scaleY(0.7);
+	}
+	65% {
+		transform: scaleY(0.52);
+	}
+	100% {
+		transform: scaleY(0.78);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.equalizer i {
+		animation: none;
+	}
+	.equalizer i:nth-child(odd) {
+		height: 52%;
+	}
+}
+
+/* Home uses the same song rows on both platforms. */
+.favoriteGroups {
+	--favorite-accent: var(--active, var(--accent));
+	--row-height: 60px;
+	--cover-width: 44px;
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	column-gap: 4%;
+}
+:is(.compact, .dense) .favoriteGroups {
+	--row-height: 48px;
+	--cover-width: 36px;
+}
+.favoriteGroup {
+	position: relative;
+	min-width: 0;
+}
+.favoriteRow,
+.favoritePlay {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+.favoriteRow {
+	border-radius: 8px;
+}
+.favoritePlay {
+	flex: 1;
+	min-width: 0;
+	min-height: var(--row-height);
+	text-align: left;
+	border-radius: 6px;
+}
+.favoritePlay .art {
+	width: var(--cover-width);
+	border-radius: 6px;
+}
+.favoritePlay .meta {
+	flex: 1;
+	min-width: 0;
+}
+.favoritePlay small {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	font-weight: 430;
+}
+.favoritePlay small span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.favoritePlay small svg {
+	flex: none;
+	width: 14px;
+	height: 14px;
+	margin: 0;
+	color: var(--favorite-accent);
+}
+.favoriteTime {
+	font: 450 13px Zalando, sans-serif;
+	font-variant-numeric: tabular-nums;
+	color: var(--muted);
+}
+.favoriteAction {
+	display: grid;
+	flex: none;
+	width: 24px;
+	place-items: center;
+	color: var(--muted);
+}
+.favoriteAction > * {
+	grid-area: 1 / 1;
+}
+.favoriteAction .equalizer + svg {
+	visibility: hidden;
+}
+.favoriteRow > .icon {
+	color: var(--muted);
+}
+.favoritePlay:focus-visible .equalizer {
+	visibility: hidden;
+}
+.favoritePlay:focus-visible .favoriteAction svg {
+	visibility: visible;
+}
+@media (hover: hover) {
+	.favoriteRow:hover {
+		background: var(--wash, #ffffff0b);
+	}
+	.favoritePlay:hover .favoriteAction {
+		color: inherit;
+	}
+	.favoritePlay:hover .equalizer {
+		visibility: hidden;
+	}
+	.favoritePlay:hover .favoriteAction svg {
+		visibility: visible;
+	}
+}
+
+.homeFavorites .section-title {
+	margin-bottom: 7px;
+}
+.homeFavorites .favoriteGroup + .favoriteGroup::before {
+	content: "";
+	position: absolute;
+	left: -4.17%;
+	top: 7px;
+	bottom: 7px;
+	width: 1px;
+	background: var(--line);
+}
+@container (max-width: 660px) {
+	.homeFavorites .favoriteGroups {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.homeFavorites .favoriteGroup + .favoriteGroup::before {
+		display: none;
+	}
+}
+.homeView .favoriteGroups {
+	display: flex;
+	gap: 0;
+	overflow-x: auto;
+	scroll-snap-type: x mandatory;
+	overscroll-behavior-x: contain;
+	scrollbar-width: none;
+}
+.homeView .favoriteGroups::-webkit-scrollbar {
+	display: none;
+}
+.homeView .favoriteGroup {
+	flex: 0 0 100%;
+	scroll-snap-align: start;
+}
+.homeView .favoriteRow {
+	gap: 0;
+}
+.homeView .favoritePlay {
+	gap: 10px;
+}
+.homeView .favoritePlay small {
+	margin-top: 1px;
+}
+.homeView .favoriteAction {
+	width: 18px;
+}
+.favoritePages {
+	display: flex;
+	justify-content: center;
+	margin-bottom: -10px;
+}
+.favoritePages button {
+	width: 28px;
+	height: 28px;
+}
+.favoritePages button::after {
+	content: "";
+	width: 5px;
+	height: 5px;
+	border-radius: 5px;
+	background: currentColor;
+	opacity: 0.3;
+}
+.favoritePages button[aria-current="true"]::after {
+	width: 14px;
+	opacity: 0.85;
+}

@@ -1,6 +1,9 @@
 export const minSpeed = 0.5;
 export const maxSpeed = 2;
 
+export const trackTime = (n) =>
+	Math.floor(n / 60) + ":" + String(Math.floor(n % 60)).padStart(2, "0");
+
 export function shouldRestartTrack(playing, positionSeconds, mode = "auto") {
 	if (mode === "restart") return true;
 	if (mode === "previous") return false;

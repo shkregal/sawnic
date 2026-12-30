@@ -1,3 +1,4 @@
+import { FavoriteTracks, Levels } from "./FavoriteTracks";
 import { SidebarLayout } from "./SidebarLayout";
 import { Transition } from "./Transition";
 import { DownloadButton, DownloadedIcon } from "./DownloadButton";
@@ -28,6 +29,7 @@ import {
 	pruneQueue,
 } from "./queue.js";
 import {
+	trackTime as time,
 	shouldRestartTrack,
 	trackPlayback,
 	updateTrackPlayback,
@@ -113,21 +115,12 @@ function TrackLead({ art, number, running }) {
 			{number && <span className="num">{number}</span>}
 			<Cover n={art} />
 			<span className="trackAction">
-				{running && (
-					<span className="equalizer">
-						<i />
-						<i />
-						<i />
-						<i />
-					</span>
-				)}
+				{running && <Levels />}
 				<Glyph className="trackGlyph" fill="currentColor" size={17} />
 			</span>
 		</span>
 	);
 }
-const time = (n) =>
-	Math.floor(n / 60) + ":" + String(Math.floor(n % 60)).padStart(2, "0");
 function Icon({
 	icon: El,
 	label,
@@ -1338,35 +1331,22 @@ function App({ data: initialData, account, logout, setAccount }) {
 	}
 	function favorites() {
 		return (
-			<section>
-				<Title onOpen={() => go("fav")}>{ui.fav}</Title>
-				<div className="favorites">
-					{fav.slice(0, 8).map((id, i) => {
-						const t = all[id];
-						return (
-							<button
-								className={
-									"quick " + (current.id === id && playing ? "playing" : "")
-								}
-								key={id}
-								onContextMenu={(e) => options(e, id)}
-								aria-label={format(
-									current.id === id && playing ? "pauseItem" : "playItem",
-									{ name: t.name + " · " + t.artist },
-								)}
-								onClick={() => select(fav, i, current.id === id)}
-							>
-								<TrackLead art={t.art} running={current.id === id && playing} />
-								<span className="meta">
-									<strong>{t.name}</strong>
-									<small>{t.artist}</small>
-								</span>
-								{downloaded(t)}
-							</button>
-						);
-					})}
-				</div>
-				{!fav.length && <p>{ui.emptyFavorites}</p>}
+			<section className="homeFavorites">
+				<Title onOpen={() => go("fav")}>{ui.favoriteTracks}</Title>
+				{fav.length ? (
+					<FavoriteTracks
+						ids={fav}
+						tracks={all}
+						playingId={playing ? current.id : null}
+						cover={(t) => <Cover n={t.art} />}
+						badge={(t) => downloaded(t, 14)}
+						select={(id, i) => select(fav, i, current.id === id)}
+						menu={options}
+						format={format}
+					/>
+				) : (
+					<p>{ui.emptyFavorites}</p>
+				)}
 			</section>
 		);
 	}

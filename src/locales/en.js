@@ -83,6 +83,8 @@ export default {
 
 	language: "Language",
 	home: "Home",
+	favoriteTracks: "Favorite tracks",
+	favoritePage: "Favorite tracks, page {page}",
 	fav: "Favorites",
 	albums: "Albums",
 	artists: "Artists",

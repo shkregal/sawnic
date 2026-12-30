@@ -23,8 +23,9 @@ for (const name of [
 	copyFileSync("assets/" + name, "dist/" + name);
 writeFileSync(
 	"dist/app.css",
-	(read("src/app.css", "utf8") + "\n" + read("src/storage.css", "utf8"))
-
+	["src/app.css", "src/storage.css", "src/favoriteTracks.css"]
+		.map((file) => read(file, "utf8"))
+		.join("\n")
 		.replace("RUBIK", "rubik-cyrillic-variable.woff2")
 		.replace("ZALANDO", "zalando-sans-latin-variable.woff2"),
 );

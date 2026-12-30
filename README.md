@@ -17,11 +17,12 @@ Under **Assets**, choose **one file** for your device. Each package includes eve
 
 The Windows installer is unsigned. The Android package is signed. The `.yml` and `.blockmap` files are for automatic updates. To verify a download, compare its SHA-256 hash with the entry in `SHA256SUMS.txt`.
 
-## What’s new in 0.6.1
+## What’s new in 0.6.2
 
-- **Android playback** resumes from the same position after a temporary audio interruption. If another app takes full audio focus, return to Sawnic when that app has stopped playing. A manual pause, a call or unplugging headphones cancels automatic resume.
-- **Now playing on Android** has Shuffle on the left and Repeat on the right. Swipe down from the header or artwork to return to the mini player without stopping the music.
-- **Desktop** lets you open an artist directly from the bottom player. The artist’s name is underlined on hover or keyboard focus. The artwork and track title still open Now playing.
+- **Favorite tracks** on Home now shows up to six songs with artwork, artist, duration and a track menu. Select a row to play or pause. Animated bars mark the playing song.
+- **Desktop** shows two columns of three songs. Narrow windows switch to one column. Hover over the playing song to see Pause.
+- **Android** shows three songs at a time. Swipe sideways or tap the dots to switch pages. Returning to Home restores your place.
+- Select the heading to open **Favorites** for search, sorting and downloads.
 
 ## Screenshots
 
@@ -34,7 +35,7 @@ The Windows installer is unsigned. The Android package is signed. The `.yml` and
 
 ### Desktop
 
-![Home with My Wave, favorites, recently played albums and the desktop player](docs/screenshots/desktop-home.png)
+![Home with My Wave, Favorite tracks, recently played albums and the desktop player](docs/screenshots/desktop-home.png)
 
 <details>
 <summary>Browse albums on desktop</summary>
@@ -47,12 +48,12 @@ The Windows installer is unsigned. The Android package is signed. The `.yml` and
 
 - **Shuffle** reorders the queue without restarting the current song. Turn it off to restore the original order. **Repeat** cycles through queue, track and off. The small **1** means the current song will repeat. Repeat takes priority over autoplay, and the sleep timer still stops playback.
 <p align="center">
-  <img src="docs/screenshots/android-home.png" width="32%" alt="Android Home with My Wave, favorites and recently played albums">
+  <img src="docs/screenshots/android-home.png" width="32%" alt="Android Home with My Wave, Favorite tracks and recently played albums">
   <img src="docs/screenshots/android-album.png" width="32%" alt="Album view with download, shuffle and track controls">
   <img src="docs/screenshots/android-player.png" width="32%" alt="Now playing with album art, playback controls, audio output, lyrics and queue">
 </p>
 
-*The Home screenshots show 0.6.0, Favorites shows 0.5.8 and the remaining views show 0.5.1. All screenshots use demo libraries on Linux and Android 14.*
+*The Home screenshots show 0.6.2, Favorites shows 0.5.8 and the remaining views show 0.5.1. All screenshots use demo libraries on Linux and Android 14.*
 
 ## First listen
 
@@ -100,7 +101,7 @@ Choose **Dark**, **Light**, **OLED black** or **Linen** in **Settings → Appear
 ## Desktop listening
 
 - **Artist link** opens the artist page from the bottom player. Click the name or focus it with Tab and press Enter.
-- **Home** starts with Made for You on both desktop and Android. Favorites, Recently played albums, Recently added, Most played and Artists follow in that order. Each recently played album appears once. Open Albums from the sidebar to browse the full collection.
+- **Home** starts with Made for You on both desktop and Android. Favorite tracks, Recently played albums, Recently added, Most played and Artists follow in that order. Each recently played album appears once. Open Albums from the sidebar to browse the full collection.
 - **Library** supports album search and nine browsing modes. Press **Ctrl+K** to search. Select the heart on a track to update your favorites on the server.
 - **Sorting and filters** are available in Favorites, Artists, Tracks and Recently added. Choose a sort field, then use the arrow to reverse the order. Each view remembers its own sort. In Recently added you can combine a date range with a genre and search by album or artist.
 - **Autoplay** adds more recommendations near the end of the queue. It starts on and yields to repeat. Clear the queue to stop recommendations for this session or turn autoplay off in **Settings → Sound**.

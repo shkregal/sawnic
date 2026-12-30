@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+	trackTime,
 	shouldRestartTrack,
 	safeSpeed,
 	trackPlayback,
@@ -9,6 +10,13 @@ import {
 	pitchShift,
 	playbackTiming,
 } from "./playback.js";
+
+test("track times use the same minute and second format on Home and in the player", () => {
+	assert.equal(trackTime(0), "0:00");
+	assert.equal(trackTime(59.9), "0:59");
+	assert.equal(trackTime(185), "3:05");
+	assert.equal(trackTime(3721), "62:01");
+});
 
 test("playback follows speed unless pitch is preserved", () => {
 	assert.equal(pitchShift(0.85, false), -2.81);

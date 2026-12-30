@@ -1,3 +1,4 @@
+import { FavoriteTracks } from "../src/FavoriteTracks";
 import { usePlayerSwipe } from "./usePlayerSwipe";
 import { Storage } from "../src/Storage";
 import { useMobileUpdate, UpdateNotice, mobileRelease } from "./Updates";
@@ -399,6 +400,7 @@ function App() {
 		};
 	}, [account?.user, account?.server]);
 	const selectedMix = useRef(null);
+	const favoritePage = useRef(0);
 	const localMixes = useMemo(() => (db ? homeMixes(db) : []), [db]);
 	const tracks = db?.library;
 	const showRecentAlbums = !!account?.showRecentAlbums;
@@ -551,6 +553,7 @@ function App() {
 			if (data) {
 				const initial = offlineLibrary(data, data);
 				selectedMix.current = null;
+				favoritePage.current = 0;
 				setHistory(data.localHistory || []);
 				setLikedAlbums(new Set(data.starredAlbums));
 				initial.db = catalog(initial);
@@ -867,20 +870,23 @@ function App() {
 			notify(ui.favoriteFailed);
 		}
 	}
+	function downloadBadge(t) {
+		return jobs.has(t.remote) ? (
+			<LoaderCircle className="spin" />
+		) : saved.has(t.remote) ? (
+			<DownloadedIcon
+				className="saved"
+				role="img"
+				aria-label={ui.downloaded}
+			/>
+		) : null;
+	}
 	function rows(ids, count = limit, record = false) {
 		let occurrence = 0;
 		return ids.slice(0, count).map((id, i) => {
 			const t = tracks[id],
 				active = t.remote === now.id && occurrence++ === (now.occurrence ?? 0);
-			const badge = jobs.has(t.remote) ? (
-				<LoaderCircle className="spin" />
-			) : saved.has(t.remote) ? (
-				<DownloadedIcon
-					className="saved"
-					role="img"
-					aria-label={ui.downloaded}
-				/>
-			) : null;
+			const badge = downloadBadge(t);
 			const collection = key === "fav" || !!page.listKey;
 			return (
 				<div
@@ -901,7 +907,7 @@ function App() {
 			);
 		});
 	}
-	function heading(section) {
+	function heading(section, title = ui[section]) {
 		return (
 			<h2 className="heading shelfHeading">
 				<button
@@ -911,7 +917,7 @@ function App() {
 						go(section);
 					}}
 				>
-					{ui[section]}
+					{title}
 					<ChevronRight aria-hidden="true" />
 				</button>
 			</h2>
@@ -953,16 +959,24 @@ function App() {
 					}
 					offline={account.offline && w.offline}
 				/>
-				{heading("fav")}
+				{heading("fav", ui.favoriteTracks)}
 				{likes.length ? (
-					<div className="favorites">
-						{likes.slice(0, 6).map((id, i) => (
-							<button key={id} onClick={() => play(likes, i)}>
-								<Cover t={tracks[id]} />
-								<strong>{tracks[id].name}</strong>
-							</button>
-						))}
-					</div>
+					<FavoriteTracks
+						ids={likes}
+						tracks={tracks}
+						playingId={now.playing ? current?.id : null}
+						cover={(t) => <Cover t={t} />}
+						badge={downloadBadge}
+						select={(id, index) =>
+							id === current?.id ? toggle() : play(likes, index)
+						}
+						menu={(event, id) => {
+							event.preventDefault();
+							setMenu(tracks[id]);
+						}}
+						format={format}
+						pageRef={favoritePage}
+					/>
 				) : (
 					<p>{ui.emptyFavorites}</p>
 				)}
