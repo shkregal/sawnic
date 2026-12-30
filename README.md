@@ -17,12 +17,11 @@ Under **Assets**, choose **one file** for your device. Each package includes eve
 
 The Windows installer is unsigned. The Android package is signed. The `.yml` and `.blockmap` files are for automatic updates. To verify a download, compare its SHA-256 hash with the entry in `SHA256SUMS.txt`.
 
-## What’s new in 0.6.0
+## What’s new in 0.6.1
 
-- **My Wave** takes the first spot on Home. It aims for six tracks you haven’t played followed by one favorite. With autoplay on, the queue keeps growing, even with the screen locked on Android.
-- **Home mixes** keep their own colors when you change the app accent or refresh the music. My Wave is violet, Your Mix is orange, On Repeat is rose and Fresh Finds is teal.
-- **Offline listening** has a **Downloaded only** filter and a storage summary. Open **Settings → General → Downloaded music** to check the space used or remove all offline copies from this device.
-- **Discord Rich Presence** uses the built-in Sawnic application ID. Just turn it on in **Settings → Integrations** on desktop.
+- **Android playback** resumes from the same position after a temporary audio interruption. If another app takes full audio focus, return to Sawnic when that app has stopped playing. A manual pause, a call or unplugging headphones cancels automatic resume.
+- **Now playing on Android** has Shuffle on the left and Repeat on the right. Swipe down from the header or artwork to return to the mini player without stopping the music.
+- **Desktop** lets you open an artist directly from the bottom player. The artist’s name is underlined on hover or keyboard focus. The artwork and track title still open Now playing.
 
 ## Screenshots
 
@@ -46,6 +45,7 @@ The Windows installer is unsigned. The Android package is signed. The `.yml` and
 
 ### Android
 
+- **Shuffle** reorders the queue without restarting the current song. Turn it off to restore the original order. **Repeat** cycles through queue, track and off. The small **1** means the current song will repeat. Repeat takes priority over autoplay, and the sleep timer still stops playback.
 <p align="center">
   <img src="docs/screenshots/android-home.png" width="32%" alt="Android Home with My Wave, favorites and recently played albums">
   <img src="docs/screenshots/android-album.png" width="32%" alt="Album view with download, shuffle and track controls">
@@ -99,6 +99,7 @@ Choose **Dark**, **Light**, **OLED black** or **Linen** in **Settings → Appear
 
 ## Desktop listening
 
+- **Artist link** opens the artist page from the bottom player. Click the name or focus it with Tab and press Enter.
 - **Home** starts with Made for You on both desktop and Android. Favorites, Recently played albums, Recently added, Most played and Artists follow in that order. Each recently played album appears once. Open Albums from the sidebar to browse the full collection.
 - **Library** supports album search and nine browsing modes. Press **Ctrl+K** to search. Select the heart on a track to update your favorites on the server.
 - **Sorting and filters** are available in Favorites, Artists, Tracks and Recently added. Choose a sort field, then use the arrow to reverse the order. Each view remembers its own sort. In Recently added you can combine a date range with a genre and search by album or artist.

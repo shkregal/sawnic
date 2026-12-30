@@ -20,7 +20,6 @@ import { albumIndex, albumOrders, albumResults } from "../src/albums.js";
 import { usePreference } from "../src/usePreference";
 import { DownloadButton } from "../src/DownloadButton";
 import { Transition } from "../src/Transition";
-import { shuffled } from "./albums.js";
 
 const ranges = [
 	[0, "allTime"],
@@ -239,7 +238,7 @@ export function Collection({
 								className="icon collectionShuffle"
 								disabled={!ids.length}
 								aria-label={ui.shuffleMix}
-								onClick={() => play(shuffled(ids))}
+								onClick={() => play(ids, null)}
 							>
 								<Shuffle size={22} />
 							</button>

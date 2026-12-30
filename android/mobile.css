@@ -534,8 +534,41 @@ nav button.active {
 	font-size: 16px;
 }
 .controls {
-	justify-content: center;
-	gap: 9vw;
+	width: min(100%, 440px);
+	margin-inline: auto;
+	justify-content: space-between;
+	gap: 0;
+}
+.controls .mode {
+	position: relative;
+	color: var(--muted);
+}
+.controls .mode svg {
+	width: 23px;
+	height: 23px;
+}
+.controls .mode[aria-pressed="true"] {
+	color: var(--accent);
+}
+.controls .mode[aria-pressed="true"]::after {
+	content: "";
+	position: absolute;
+	bottom: 2px;
+	width: 4px;
+	height: 4px;
+	background: currentColor;
+	border-radius: 50%;
+}
+.full {
+	overscroll-behavior-y: contain;
+}
+.full[data-dragging] {
+	transition: none;
+}
+.full[data-dismiss][data-leaving] {
+	animation: none;
+	transform: translateY(100%);
+	transition: transform 125ms ease-in;
 }
 .controls svg {
 	height: 30px;

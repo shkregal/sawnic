@@ -906,6 +906,14 @@ footer {
 	min-width: 0;
 	gap: 15px;
 }
+.currentCover {
+	flex: none;
+	border-radius: 6px;
+}
+.current .meta button {
+	width: fit-content;
+	max-width: 100%;
+}
 .current .art {
 	width: 56px;
 }
@@ -1082,8 +1090,11 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 	color: var(--muted);
 	overflow-wrap: anywhere;
 }
-.nowArtist:hover {
+.nowArtist:is(:hover, :focus-visible),
+.current .nowArtist:is(:hover, :focus-visible) small {
+	color: inherit;
 	text-decoration: underline;
+	text-underline-offset: 2px;
 }
 .drawer p,
 .drawer .section-title:not(:first-child) {

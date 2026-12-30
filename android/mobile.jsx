@@ -1,3 +1,4 @@
+import { usePlayerSwipe } from "./usePlayerSwipe";
 import { Storage } from "../src/Storage";
 import { useMobileUpdate, UpdateNotice, mobileRelease } from "./Updates";
 import { shouldRestartTrack } from "../src/playback.js";
@@ -14,6 +15,8 @@ import {
 	Cast,
 	MicVocal,
 	Shuffle,
+	Repeat,
+	Repeat1,
 	EllipsisVertical,
 	ArrowLeft,
 	House,
@@ -44,13 +47,7 @@ import {
 	ListMusic,
 	X,
 } from "lucide-react";
-import {
-	moreAlbums,
-	shuffled,
-	duration,
-	playingTrack,
-	refreshPages,
-} from "./albums.js";
+import { moreAlbums, duration, playingTrack, refreshPages } from "./albums.js";
 import { RecentSwitch } from "../src/RecentSwitch";
 import {
 	catalog,
@@ -311,6 +308,11 @@ function App() {
 		[expanded, expand] = useState(false),
 		[panel, setPanel] = useState(null),
 		[menu, setMenu] = useState(null);
+	function minimize() {
+		setPanel(null);
+		expand(false);
+	}
+	const full = usePlayerSwipe(expanded, minimize);
 	const [likes, setLikes] = useState([]);
 	const [history, setHistory] = useState([]);
 	const [likedAlbums, setLikedAlbums] = useState(new Set());
@@ -521,6 +523,8 @@ function App() {
 		setNow((old) =>
 			old.id === state.id &&
 			!!old.retained === !!state.retained &&
+			old.shuffle === state.shuffle &&
+			old.repeat === state.repeat &&
 			old.queueIndex === state.queueIndex &&
 			old.occurrence === state.occurrence &&
 			old.mixKind === state.mixKind &&
@@ -683,7 +687,8 @@ function App() {
 			return notify(ui.noOfflineTracks);
 		send("queue", {
 			ids: order,
-			index,
+			shuffle: index === null,
+			index: index ?? 0,
 			mixKind,
 			...(mixKind === 1
 				? { favorites: likes.slice(0, 200).map((i) => tracks[i].remote) }
@@ -1082,7 +1087,7 @@ function App() {
 					{icon(
 						Shuffle,
 						ui.shuffleMix,
-						() => play(shuffled(page.ids)),
+						() => play(page.ids, null),
 						"albumShuffle",
 					)}
 					{icon(
@@ -1280,12 +1285,9 @@ function App() {
 			</nav>
 			<Transition>
 				{expanded && current && (
-					<div className="full">
-						<div className="row">
-							{icon(ChevronDown, ui.close, () => {
-								setPanel(null);
-								expand(false);
-							})}
+					<div className="full" ref={full}>
+						<div className="row playerHeading">
+							{icon(ChevronDown, ui.close, minimize)}
 							<b>{panel ? ui[panel] : ui.now}</b>
 							<div className="nowMenu">
 								{timerLabel && (
@@ -1370,7 +1372,27 @@ function App() {
 								<small>{stamp(now.duration)}</small>
 							</div>
 						</div>
-						<div className="controls">{transport()}</div>
+						<div className="controls">
+							<button
+								className="icon mode"
+								aria-label={ui.shuffleOrder}
+								aria-pressed={!!now.shuffle}
+								onClick={() => send("shuffle")}
+							>
+								<Shuffle />
+							</button>
+							{transport()}
+							<button
+								className="icon mode"
+								aria-label={
+									[ui.repeatOff, ui.repeatAll, ui.repeatOne][now.repeat || 0]
+								}
+								aria-pressed={!!now.repeat}
+								onClick={() => send("repeat")}
+							>
+								{now.repeat === 2 ? <Repeat1 /> : <Repeat />}
+							</button>
+						</div>
 						{playerActions()}
 					</div>
 				)}
@@ -1437,7 +1459,7 @@ function App() {
 								<>
 									{link(Users, w.artist, () => openArtist(menu))}
 									{link(Shuffle, ui.shuffleMix, () => {
-										play(shuffled(page.ids));
+										play(page.ids, null);
 										setMenu(null);
 									})}
 									{link(Radio, ui.startRadio, () => openRadio(menu))}

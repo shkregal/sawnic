@@ -2179,17 +2179,29 @@ function App({ data: initialData, account, logout, setAccount }) {
 				<Transition>{panel && sidePanel()}</Transition>
 				<footer>
 					<div className="footLeft row">
-						<button
+						<div
 							className="row current"
 							onContextMenu={(e) => options(e, current.id)}
-							onClick={() => togglePanel("now")}
 						>
-							<Cover n={current.art} />
-							<span className="meta">
-								<strong>{current.name}</strong>
-								<small>{current.artist}</small>
-							</span>
-						</button>
+							<button
+								className="currentCover"
+								aria-label={ui.now}
+								onClick={() => togglePanel("now")}
+							>
+								<Cover n={current.art} />
+							</button>
+							<div className="meta">
+								<button onClick={() => togglePanel("now")}>
+									<strong>{current.name}</strong>
+								</button>
+								<button
+									className="nowArtist"
+									onClick={() => go("artist/" + current.id)}
+								>
+									<small>{current.artist}</small>
+								</button>
+							</div>
+						</div>
 						{sleep.active && (
 							<button
 								type="button"

@@ -112,8 +112,18 @@ public final class MainActivity extends Activity {
             return new WebResourceResponse("text/plain","UTF-8",404,"Not found",Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
         }
     }
-    @Override protected void onResume(){super.onResume();web.onResume();handler.post(tick);}
-    @Override protected void onPause(){handler.removeCallbacks(tick);web.onPause();super.onPause();}
+    private final Runnable resumeAudio=()->{
+        Playback p=Playback.instance;
+        if(p!=null&&hasWindowFocus())p.returnedToPlayer();
+    };
+    @Override protected void onResume(){
+        super.onResume();web.onResume();handler.post(tick);
+        handler.postDelayed(resumeAudio,500);
+    }
+    @Override protected void onPause(){
+        handler.removeCallbacks(resumeAudio);handler.removeCallbacks(tick);
+        web.onPause();super.onPause();
+    }
     @Override protected void onDestroy(){
         getSystemService(ConnectivityManager.class).unregisterNetworkCallback(networks);
         web.destroy();web=null;super.onDestroy();
@@ -363,6 +373,7 @@ public final class MainActivity extends Activity {
                 }
                 if(mapped<0)throw new IOException();
                 final int index=mapped, mixKind=args.optInt("mixKind",-1);
+                boolean shuffle=args.optBoolean("shuffle",false);
                 ArrayList<String> favorites=new ArrayList<>();
                 JSONArray likedIds=args.optJSONArray("favorites");
                 if(mixKind==1 && likedIds!=null)
@@ -373,10 +384,10 @@ public final class MainActivity extends Activity {
                 runOnUiThread(()->{
                     if(lib!=Library.active)return;
                     Playback.upcoming=order;
-                    startForegroundService(new Intent(this,Playback.class).setAction("queue").putExtra("index",index).putExtra("mixKind",mixKind).putStringArrayListExtra("favorites",favorites));
+                    startForegroundService(new Intent(this,Playback.class).setAction("queue").putExtra("index",index).putExtra("shuffle",shuffle).putExtra("mixKind",mixKind).putStringArrayListExtra("favorites",favorites));
                 });
                 break;
-            case "play":case "pause":case "prev":case "next":case "seek":
+            case "play":case "pause":case "prev":case "next":case "seek":case "shuffle":case "repeat":
                 runOnUiThread(()->{
                     Playback p=Playback.instance;
                     if(p==null||lib!=Library.active)return;
@@ -386,6 +397,8 @@ public final class MainActivity extends Activity {
                         case "prev":p.skip(-1);break;
                         case "next":p.skip(1);break;
                         case "seek":p.seek(args.optLong("ms"));break;
+                        case "shuffle":p.toggleShuffle();break;
+                        case "repeat":p.cycleRepeat();break;
                     }
                 });
                 break;

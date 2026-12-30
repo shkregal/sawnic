@@ -14,7 +14,7 @@ public final class Playback extends Service {
     private static final String CHANNEL="listening";
     static Playback instance;
     static List<String> upcoming;
-    private List<String> queue=Collections.emptyList();
+    private PlaybackQueue queue=new PlaybackQueue(Collections.emptyList());
     private int index, occurrence, mixKind=-1;
     private boolean localOnly;
     private Library library;
@@ -82,7 +82,7 @@ public final class Playback extends Service {
     }
     private void prepareDiscovery(){
         if(pendingDiscovery!=null)pendingDiscovery.cancel(true);
-        if(discovery==null||localOnly||queue.size()-index>4||!library.connected()
+        if(discovery==null||queue.repeat!=PlaybackQueue.OFF||localOnly||queue.size()-index>4||!library.connected()
             ||!library.options.optBoolean("autoplay")||library!=Library.active)return;
         Library source=library;
         Discovery session=discovery;
@@ -96,7 +96,7 @@ public final class Playback extends Service {
             }
             if(Thread.currentThread().isInterrupted())return;
             handler.post(()->{
-                if(instance!=this||session!=discovery||version!=queueVersion||localOnly||
+                if(instance!=this||session!=discovery||version!=queueVersion||localOnly||queue.repeat!=PlaybackQueue.OFF||
                     source!=Library.active||!source.options.optBoolean("autoplay"))return;
                 List<String> next=session.select(source,queue,index,results);
                 if(next.isEmpty())return;
@@ -112,7 +112,7 @@ public final class Playback extends Service {
         });
     }
     private void extend(){
-        if(localOnly || !library.connected() || !library.options.optBoolean("autoplay") || index+1<queue.size() || library.tracks.size()<2)return;
+        if(queue.repeat!=PlaybackQueue.OFF || localOnly || !library.connected() || !library.options.optBoolean("autoplay") || index+1<queue.size() || library.tracks.size()<2)return;
         Set<String> seen=new HashSet<>(queue);
         String pick=null;
         int best=-1;
@@ -143,11 +143,12 @@ public final class Playback extends Service {
             long left=(long)((total-at)/actualRate);
             long fade=Math.min(library.options.optInt("fade")*1000L,(long)(total/actualRate/3));
             if(outgoing!=null)volume();
-            if(!stopAtEnd && fade>0 && left>100 && left<=fade && outgoing==null && index+1<queue.size()){
+            int next=queue.afterCompletion(index);
+            if(!stopAtEnd && fade>0 && left>100 && left<=fade && outgoing==null && next>=0 && next!=index){
                 outgoing=player;outgoingGain=gain;outgoingRate=actualRate;player=null;ready=false;
                 fadingSound=sound;sound=new SoundSettings();
                 fadeTime=left;
-                index++;
+                index=next;
                 start(false);
                 return;
             }
@@ -233,6 +234,37 @@ public final class Playback extends Service {
         @Override public void onReceive(Context c,Intent intent){pause();if(library!=null)library.output.disconnected(player);}
     };
     private Runnable removeModeListener;
+    private boolean waitingForFocus, resumeOnReturn;
+
+    private void focusChanged(int change){
+        if(instance!=this||library!=Library.active)return;
+        if(change==AudioManager.AUDIOFOCUS_GAIN){
+            if(waitingForFocus){
+                waitingForFocus=false;
+                if(manager.getMode()==AudioManager.MODE_NORMAL && !failed)resume();
+                else pause();
+            }
+        }else if(change==AudioManager.AUDIOFOCUS_LOSS_TRANSIENT||
+                 change==AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK){
+            if(playing){
+                // Keep our request and foreground service alive until Android returns focus.
+                waitingForFocus=true;
+                pausePlayer();
+            }
+        }else if(change==AudioManager.AUDIOFOCUS_LOSS){
+            boolean interrupted=playing||waitingForFocus;
+            pause();
+            // A full loss does not deliver GAIN. Only consider resuming when
+            // the listener explicitly returns to Sawnic and other media stopped.
+            resumeOnReturn=interrupted && manager.getMode()==AudioManager.MODE_NORMAL;
+        }
+    }
+    void returnedToPlayer(){
+        if(!resumeOnReturn)return;
+        resumeOnReturn=false;
+        if(library==Library.active && !failed && manager.getMode()==AudioManager.MODE_NORMAL
+                && !manager.isMusicActive())resume();
+    }
 
     @Override public void onCreate(){
         super.onCreate();
@@ -242,7 +274,7 @@ public final class Playback extends Service {
         manager=getSystemService(AudioManager.class);
         focus=new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
             .setAudioAttributes(attributes).setWillPauseWhenDucked(true)
-            .setOnAudioFocusChangeListener(change->{if(change<0)pause();},handler).build();
+            .setOnAudioFocusChangeListener(this::focusChanged,handler).build();
         IntentFilter filter=new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY);
         if(Build.VERSION.SDK_INT>=33)registerReceiver(unplug,filter,Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(unplug,filter);
@@ -271,7 +303,8 @@ public final class Playback extends Service {
         String action=intent.getAction();
         if("queue".equals(action)&&upcoming!=null){
             library=Library.active;
-            queue=upcoming;upcoming=null;queueVersion++;
+            queue=new PlaybackQueue(upcoming);upcoming=null;queueVersion++;
+            if(intent.getBooleanExtra("shuffle",false))queue.shuffleAll();
             index=intent.getIntExtra("index",0);
             mixKind=intent.getIntExtra("mixKind",-1);
             discovery=mixKind==1?new Discovery(intent.getStringArrayListExtra("favorites")):null;
@@ -321,7 +354,7 @@ public final class Playback extends Service {
             .addAction(button(android.R.drawable.ic_media_next,"next"))
             .setStyle(new Notification.MediaStyle().setMediaSession(session.getSessionToken()).setShowActionsInCompactView(0,1,2))
             .build();
-        if(playing){
+        if(playing||waitingForFocus){
             if(!foreground){startForeground(41,note);foreground=true;}
             else getSystemService(NotificationManager.class).notify(41,note);
         }else{
@@ -354,30 +387,23 @@ public final class Playback extends Service {
     }
     private boolean requestFocus(){
         if(manager.getMode()==AudioManager.MODE_IN_CALL||manager.getMode()==AudioManager.MODE_RINGTONE||
+            manager.getMode()==AudioManager.MODE_IN_COMMUNICATION||
             manager.requestAudioFocus(focus)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED){pause();return false;}
         return true;
     }
     // Keep repeated entries in order and remap the requested position once.
     // Called on network loss or after the server rejects both stream formats.
     private boolean useDownloads(int direction){
-        List<String> local=new ArrayList<>();
-        int before=0;
-        for(int i=0;i<queue.size();i++){
-            String id=queue.get(i);
-            if(!library.downloads.has(id))continue;
-            if(i<index)before++;
-            local.add(id);
-        }
-        if(local.isEmpty())return false;
-        if(direction<0&&!library.downloads.has(queue.get(index)))before--;
-        index=(before+local.size())%local.size();
-        queue=local;
+        int mapped=queue.retain(index,library.downloads::has,false,direction);
+        if(mapped<0)return false;
+        index=mapped;
         queueVersion++;
         localOnly=true;
         return true;
     }
     private void start(boolean fallback){start(fallback,1);}
     private void start(boolean fallback,int direction){
+        waitingForFocus=resumeOnReturn=false;
         if(player!=null)endFade();
         if(library!=Library.active||index<0||index>=queue.size()){stopSelf();return;}
         clearPlayer();
@@ -390,8 +416,7 @@ public final class Playback extends Service {
             }
         }
         String id=queue.get(index);
-        occurrence=0;
-        for(int i=0;i<index;i++)if(id.equals(queue.get(i)))occurrence++;
+        occurrence=queue.occurrence(index);
         if(track!=null&&!library.tracks.containsKey(track.optString("remote")))reconcile(library);
         track=library.tracks.get(id);
         if(track==null){stopSelf();return;}
@@ -427,15 +452,19 @@ public final class Playback extends Service {
                 publish();
             });
             player.setOnCompletionListener(p->{
-                if(p!=player)return;
+                if(p!=player||!playing)return;
                 if(stopAtEnd || (deadline>0 && SystemClock.elapsedRealtime()>=deadline)){
                     pause();seek(0);sleep(0);return;
                 }
                 extend();
-                if(index+1<queue.size())skip(1,false);
-                else {pause();seek(0);}
+                int next=queue.afterCompletion(index);
+                if(next<0){pause();seek(0);}
+                else if(next==index && library.tracks.containsKey(queue.get(index))){
+                    // Reuse the prepared source, including downloaded and transcoded tracks.
+                    announced=reported=false;heard=lastPosition=0;
+                    seek(0);p.start();library.played(track);watch();publish();
+                }else skip(1,false);
             });
-            player.setOnSeekCompleteListener(p->{if(p==player)publish();});
             player.setOnErrorListener((p,what,extra)->{
                 if(p==player)error(fallback);
                 return true;
@@ -458,18 +487,22 @@ public final class Playback extends Service {
     void reconcile(Library source){
         if(source!=library||queue.isEmpty())return;
         Map<String,JSONObject> entries=library.tracks;
-        int selected=index,write=0;
-        for(int i=0;i<queue.size();i++){
-            String id=queue.get(i);
-            if(i!=selected&&!entries.containsKey(id))continue;
-            if(i==selected)index=write;
-            if(write!=i)queue.set(write,id);
-            write++;
-        }
-        if(write<queue.size()){
-            queue.subList(write,queue.size()).clear();
+        int size=queue.size();
+        index=queue.retain(index,entries::containsKey,true,1);
+        if(size!=queue.size()){
+            occurrence=queue.occurrence(index);
             queueVersion++;
         }
+    }
+    void toggleShuffle(){
+        if(queue.isEmpty())return;
+        index=queue.toggle(index);
+        queueVersion++;
+        prepareDiscovery();
+    }
+    void cycleRepeat(){
+        queue.repeat=(queue.repeat+1)%3;
+        prepareDiscovery();
     }
     JSONArray queueIds(){return new JSONArray(queue);}
     void playAt(int version,int at){
@@ -495,15 +528,22 @@ public final class Playback extends Service {
         index=(index+delta+queue.size())%queue.size();
         start(false,delta);
     }
-    void pause(){
-        endFade();handler.removeCallbacks(monitor);
+    private void pausePlayer(){
+        handler.removeCallbacks(checkStream);
+        handler.removeCallbacks(monitor);
+        endFade();
         if(ready&&player.isPlaying())player.pause();
         playing=false;
-        manager.abandonAudioFocusRequest(focus);
         publish();
     }
+    void pause(){
+        waitingForFocus=resumeOnReturn=false;
+        pausePlayer();
+        manager.abandonAudioFocusRequest(focus);
+    }
     void resume(){
-        if(track==null||playing)return;
+        if(track==null||playing||library!=Library.active)return;
+        waitingForFocus=resumeOnReturn=false;
         if(player==null){start(false);return;}
         playing=true;publish();
         if(!requestFocus())return;
@@ -525,6 +565,7 @@ public final class Playback extends Service {
             .put("position",position()).put("duration",duration()).put("ready",ready);
         if(!library.tracks.containsKey(track.optString("remote")))state.put("retained",track);
         state.put("endTimer",stopAtEnd).put("timer",secondsLeft());
+        state.put("shuffle",queue.shuffled).put("repeat",queue.repeat);
         state.put("mixKind",mixKind).put("occurrence",occurrence);
         state.put("eqFailed",sound.unavailable).put("queueIndex",index).put("queueVersion",queueVersion);
         library.output.describe(state,ready&&playing?player:null);
