@@ -1,3 +1,4 @@
+import { useChart, PlayCount } from "./Charts";
 import { Credits, SongTarget } from "./Credits";
 import { ArtistImages, ArtistPortrait, ArtistProfile } from "./Artist";
 import { FavoriteTracks, Levels } from "./FavoriteTracks";
@@ -12,6 +13,7 @@ import { discoverBatch, withDiscover, appendDiscover } from "./discover";
 import { recommend, extendQueue, stopAutoplay } from "./radio";
 import { playlistItems } from "./browse.js";
 import { useBrowse } from "./useBrowse";
+import { qualityLabel } from "./quality";
 import { useSound } from "./useSound";
 import { transitionLength, remaining } from "./sound";
 import {
@@ -202,14 +204,14 @@ function Shelf({ title, ids, people, onSelect, onPlay }) {
 						<Icon
 							cls="round"
 							icon={ChevronLeft}
-							size={17}
+							size={18}
 							label={ui.scrollBack}
 							onClick={() => slide(-1)}
 						/>
 						<Icon
 							cls="round"
 							icon={ChevronRight}
-							size={17}
+							size={18}
 							label={ui.scrollForward}
 							onClick={() => slide(1)}
 						/>
@@ -292,6 +294,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 
 	const { ui, quantity, format, number } = useLocale();
 	const { library, albums, artists, favs, recent, initialLists } = data;
+	const chart = useChart(window.sawnic.charts, data);
 	const [localMixes, setMixList] = useState(() => homeMixes(data));
 	const [selectedMix, selectMix] = useState(null);
 	const initial = account.user[0].toUpperCase();
@@ -425,6 +428,19 @@ function App({ data: initialData, account, logout, setAccount }) {
 		mix = mixList.find((m) => m.kind === selectedMix) ?? mixList[0];
 	const sound = useSound(audio, volume, current.replayGain);
 	const { autoplay, previousMode, showSpeed } = sound.settings;
+	const [streamInfo, setStreamInfo] = useState(null);
+	useEffect(
+		() => window.sawnic.streamInfo((source) => {
+			if (source.url === audio.current?.src) setStreamInfo(source);
+		}),
+		[],
+	);
+	const source = streamInfo?.id === current.remote ? streamInfo : null;
+	const quality = sound.settings.showQuality && qualityLabel(
+		current,
+		source ?? (mp3Fallback ? { limit: 320 } : null),
+		ui.kbps,
+	);
 	const rateKey = JSON.stringify([
 		account.server,
 		account.user,
@@ -571,6 +587,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 			new: data.newest,
 
 			top: data.top,
+			charts: chart?.ids ?? [],
 
 			search: q
 				? ids.filter((i) =>
@@ -581,7 +598,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 					)
 				: [],
 		};
-	}, [data, all, query, fav, recentShelf, recentSongs, showRecentAlbums]);
+	}, [data, all, query, fav, recentShelf, recentSongs, showRecentAlbums, chart]);
 	const albumFilter = useAlbumFilter(
 		data,
 		history,
@@ -944,6 +961,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 		const a = audio.current;
 		if (fallback || a.error || !a.hasAttribute("src")) {
 			setMp3Fallback(fallback);
+			setStreamInfo(null);
 			const url = new URL(current.url);
 			if (fallback) url.searchParams.set("format", "mp3");
 			// Chromium can reuse a failed media response for the same URL.
@@ -1140,6 +1158,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 		a.pause();
 		a.removeAttribute("src");
 		setMp3Fallback(false);
+		setStreamInfo(null);
 		setDuration(0);
 		a.load();
 	}, [current.id]);
@@ -1224,7 +1243,6 @@ function App({ data: initialData, account, logout, setAccount }) {
 				icon={Heart}
 				solid={fav.includes(id)}
 				onClick={() => toggleFav(id)}
-				size={19}
 			/>
 		);
 	}
@@ -1239,7 +1257,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 			/>
 		);
 	}
-	function trackRows(q, limit = q.length, mode = "normal") {
+	function trackRows(q, limit = q.length, mode = "normal", counts) {
 		return (
 			<div className={"tracks " + mode}>
 				{q.slice(0, limit).map((id, i) => {
@@ -1310,6 +1328,9 @@ function App({ data: initialData, account, logout, setAccount }) {
 								>
 									{t.album}
 								</button>
+								{counts?.has(id) && (
+									<PlayCount count={counts.get(id)} number={number} quantity={quantity} />
+								)}
 								{page === "top" && mode === "normal" && (
 									<small>{quantity("playCount", t.plays)}</small>
 								)}
@@ -1321,7 +1342,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 									<Icon
 										label={ui.removeQueue}
 										icon={X}
-										size={17}
+										size={18}
 										onClick={() =>
 											setPlayback({
 												...playback,
@@ -1443,6 +1464,12 @@ function App({ data: initialData, account, logout, setAccount }) {
 						<p>{ui.historyEmpty}</p>
 					</section>
 				)}
+				{!!chart?.ids.length && (
+					<section>
+						<Title onOpen={() => go("charts")}>{ui.charts}</Title>
+						{trackRows(chart.ids, 5, "normal", chart.counts)}
+					</section>
+				)}
 				{shelf("new")}
 				{mostPlayed()}
 				{shelf("artists")}
@@ -1508,7 +1535,10 @@ function App({ data: initialData, account, logout, setAccount }) {
 					<ArtistProfile
 						track={album}
 						ids={content}
-						tracks={library}
+						db={data}
+						server={account.server}
+						loadChart={chart && window.sawnic.charts}
+						renderPopular={(c) => trackRows(c.ids, 5, "normal", c.counts)}
 						{...{ ui, quantity, actions }}
 						renderAlbums={(ids) =>
 							ids.map((id) => (
@@ -1644,7 +1674,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 						</button>
 					</div>
 				) : content.length ? (
-					trackRows(content, limit)
+					trackRows(content, limit, "normal", page === "charts" && chart ? chart.counts : undefined)
 				) : (
 					<p>
 						{page === "search"
@@ -1830,6 +1860,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 							<Credits track={current} open={openArtist} />
 						</p>
 						<p>{current.album}</p>
+						{quality && <small className="audioQuality">{quality}</small>}
 						<button className="link" onClick={() => togglePanel("lyrics")}>
 							<MicVocal />
 							{ui.lyrics}
@@ -2105,7 +2136,6 @@ function App({ data: initialData, account, logout, setAccount }) {
 								<Icon
 									label={ui.createPlaylist}
 									icon={Plus}
-									size={19}
 									onClick={() => {
 										setPicked(null);
 										togglePanel("create");
@@ -2178,7 +2208,6 @@ function App({ data: initialData, account, logout, setAccount }) {
 						<Icon
 							icon={Settings}
 							label={ui.settings}
-							size={21}
 							onClick={() => togglePanel("settings")}
 						/>
 						<button
@@ -2227,6 +2256,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 								<small>
 									<Credits track={current} open={openArtist} />
 								</small>
+								{quality && <small className="audioQuality" title={quality}>{quality}</small>}
 							</div>
 						</div>
 						{sleep.active && (
@@ -2275,7 +2305,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 								aria-expanded={panel === "speed"}
 								onClick={() => togglePanel("speed")}
 							>
-								<Gauge size={19} />
+								<Gauge size={20} />
 								{speed !== 1 && (
 									<span>{number(Number(speed.toFixed(2)))}×</span>
 								)}
@@ -2304,7 +2334,6 @@ function App({ data: initialData, account, logout, setAccount }) {
 						>
 							<Icon
 								icon={volume ? Volume2 : VolumeX}
-								size={19}
 								label={volume ? ui.mute : ui.unmute}
 								onClick={() => setMuted(!muted)}
 							/>
@@ -2318,7 +2347,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 						</div>
 						<Icon
 							icon={Maximize2}
-							size={17}
+							size={18}
 							label={ui.now}
 							cls="expand"
 							onClick={() => togglePanel("now")}

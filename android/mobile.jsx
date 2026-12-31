@@ -1,3 +1,5 @@
+import { qualityLabel } from "../src/quality";
+import { useChart, PlayCount } from "../src/Charts";
 import { Credits, SongTarget } from "../src/Credits";
 import { ArtistImages, ArtistPortrait } from "../src/Artist";
 import { FavoriteTracks } from "../src/FavoriteTracks";
@@ -76,6 +78,7 @@ function call(action, args = {}) {
 		window.Device.send(seq, action, JSON.stringify(args));
 	});
 }
+const loadChart = (ids) => call("charts", { ids });
 const loadArtistImages = () => call("artistImages");
 const stamp = (ms) =>
 	Math.floor(ms / 60000) +
@@ -300,7 +303,7 @@ function App() {
 	const [lang, setLang] = useState(
 		localStorage.getItem("language") === "ru" ? "ru" : "en",
 	);
-	const { ui, quantity, format } = useMemo(() => createLocale(lang), [lang]);
+	const { ui, quantity, number, format } = useMemo(() => createLocale(lang), [lang]);
 	const w = words[lang];
 	const [busy, setBusy] = useState(true),
 		[error, setError] = useState(""),
@@ -324,6 +327,7 @@ function App() {
 		toast = useRef(),
 		scroll = useRef();
 	const db = account?.db;
+	const chart = useChart(account?.offline ? null : loadChart, db);
 	const updates = useMobileUpdate(checkLatest, call, ui, format);
 	const revision = useRef(0),
 		session = useRef(0),
@@ -542,6 +546,10 @@ function App() {
 			old.timer === state.timer &&
 			old.endTimer === state.endTimer &&
 			old.ready === state.ready &&
+			old.audio?.bitRate === state.audio?.bitRate &&
+			old.audio?.mime === state.audio?.mime &&
+			old.audio?.limit === state.audio?.limit &&
+			old.audio?.bytes === state.audio?.bytes &&
 			old.output === state.output &&
 			old.deviceName === state.deviceName &&
 			old.error === state.error
@@ -884,7 +892,7 @@ function App() {
 			<DownloadedIcon className="saved" role="img" aria-label={ui.downloaded} />
 		) : null;
 	}
-	function rows(ids, count = limit, record = false) {
+	function rows(ids, count = limit, record = false, counts) {
 		let occurrence = 0;
 		return ids.slice(0, count).map((id, i) => {
 			const t = tracks[id],
@@ -903,10 +911,14 @@ function App() {
 						className="main"
 						select={() => (active ? toggle() : play(ids, i))}
 					>
+						{counts && <span className="chartRank">{i + 1}</span>}
 						{!record && <Cover t={t} />}
-						{text(t, collection && badge, true)}
+						{text(t, (collection || counts) && badge, true)}
 					</SongTarget>
-					{!collection && badge}
+					{counts?.has(id) && (
+						<PlayCount count={counts.get(id)} number={number} quantity={quantity} />
+					)}
+					{!collection && !counts && badge}
 					{(record || collection) && like(t)}
 					{icon(record ? EllipsisVertical : Ellipsis, w.more, () => setMenu(t))}
 				</div>
@@ -1001,6 +1013,12 @@ function App() {
 					<div className="shelf">{tiles(recent.slice(0, 14))}</div>
 				) : (
 					<p>{ui.historyEmpty}</p>
+				)}
+				{!!chart?.ids.length && (
+					<>
+						{heading("charts")}
+						{rows(chart.ids, 5, false, chart.counts)}
+					</>
 				)}
 				{heading("new")}
 				<div className="shelf">{tiles(db.newest.slice(0, 14))}</div>
@@ -1205,6 +1223,7 @@ function App() {
 			{
 				fav: likes,
 				top: db.top,
+				charts: chart?.ids ?? [],
 				albums: db.albums,
 				new: db.newest,
 				artists: db.artists,
@@ -1236,6 +1255,9 @@ function App() {
 						grid,
 					])}
 					page={page}
+					server={account.server}
+					loadChart={chart && loadChart}
+					counts={key === "charts" ? chart?.counts : undefined}
 					artistBack={artistPage && icon(ArrowLeft, ui.back, back, "roundBack")}
 					source={source}
 					grid={grid}
@@ -1393,6 +1415,11 @@ function App() {
 							{progress()}
 							<div className="row">
 								<small>{stamp(now.position)}</small>
+								{options.showQuality && now.ready && (
+									<small className="audioQuality">
+										{qualityLabel(current, now.audio, ui.kbps)}
+									</small>
+								)}
 								<small>{stamp(now.duration)}</small>
 							</div>
 						</div>

@@ -1,6 +1,11 @@
 const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("sawnic", {
 	autoInstall: (value) => ipcRenderer.invoke("auto-install", value),
+	streamInfo: (callback) => {
+		const listener = (_, source) => callback(source);
+		ipcRenderer.on("stream-info", listener);
+		return () => ipcRenderer.removeListener("stream-info", listener);
+	},
 	installState: (callback) => {
 		const listener = (_, state) => callback(state);
 		ipcRenderer.on("install-state", listener);
@@ -55,6 +60,7 @@ contextBridge.exposeInMainWorld("sawnic", {
 	reportPlay: (id, submission) =>
 		ipcRenderer.invoke("report-play", id, submission),
 	star: (id, value) => ipcRenderer.invoke("star", id, value),
+	charts: (ids) => ipcRenderer.invoke("charts", ids),
 	artistImages: () => ipcRenderer.invoke("artist-images"),
 	discover: (id) => ipcRenderer.invoke("discover", id),
 	similar: (artist) => ipcRenderer.invoke("similar", artist),

@@ -7,6 +7,8 @@ import {
 	useState,
 } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { serverName } from "./charts.js";
+import { useChart } from "./Charts";
 import { artistAlbums, monogram } from "./artists.js";
 
 const Images = createContext(null);
@@ -87,13 +89,19 @@ export function ArtistPortrait({ track, large = false }) {
 export function ArtistProfile({
 	track,
 	ids,
-	tracks,
+	db,
+	loadChart,
+	server,
+	renderPopular,
 	ui,
 	quantity,
 	back,
 	actions,
 	renderAlbums,
 }) {
+	const tracks = db.library;
+	const host = serverName(server);
+	const chart = useChart(loadChart, db, ids);
 	const albums = useMemo(() => artistAlbums(ids, tracks), [ids, tracks]);
 	const rail = useRef(null);
 	const [overflow, setOverflow] = useState(false);
@@ -122,6 +130,7 @@ export function ArtistProfile({
 						{[
 							albums.length ? quantity("albumCount", albums.length) : "",
 							quantity("trackCount", ids.length),
+							chart ? quantity("playCount", chart.total) : "",
 						]
 							.filter(Boolean)
 							.join(" · ")}
@@ -129,6 +138,12 @@ export function ArtistProfile({
 					{actions}
 				</div>
 			</div>
+			{!!chart?.ids.length && (
+				<div className="artistPopular">
+					<h2>{host ? ui.popularOn.replace("{server}", host) : ui.popular}</h2>
+					{renderPopular(chart)}
+				</div>
+			)}
 			{!!albums.length && (
 				<div className="artistAlbums">
 					<div className="artistSection">
@@ -140,14 +155,14 @@ export function ArtistProfile({
 									aria-label={ui.scrollBack}
 									onClick={() => slide(-1)}
 								>
-									<ChevronLeft size={17} />
+									<ChevronLeft size={18} />
 								</button>
 								<button
 									className="icon round"
 									aria-label={ui.scrollForward}
 									onClick={() => slide(1)}
 								>
-									<ChevronRight size={17} />
+									<ChevronRight size={18} />
 								</button>
 							</div>
 						)}

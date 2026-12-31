@@ -224,6 +224,9 @@ export default {
 		one: "album",
 		other: "albums",
 	},
+	charts: "Top Charts",
+	popular: "Popular",
+	popularOn: "Popular on {server}",
 	playCount: {
 		one: "play",
 		other: "plays",
@@ -299,6 +302,9 @@ export default {
 	install_ready: "Ready to install when you quit Sawnic.",
 	install_failed:
 		"Couldn’t update Sawnic. Try again or install from GitHub.",
+	showQuality: "Show audio quality in the player",
+	qualityHint: "Display the audio format and bitrate when available.",
+	kbps: "kbps",
 	showSpeed: "Show speed controls in the player",
 	speedHint: "Remember speed and pitch settings for each track on this device.",
 	playbackSpeed: "Playback speed",

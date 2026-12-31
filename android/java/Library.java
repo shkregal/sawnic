@@ -119,7 +119,7 @@ final class Library {
     }
     JSONObject api(String route,String... args)throws Exception{
         HttpURLConnection c=open(endpoint(route));
-        if("ping".equals(route)||"getSonicSimilarTracks".equals(route)||"getSimilarSongs2".equals(route)){c.setConnectTimeout(3500);c.setReadTimeout(3500);}
+        if("ping".equals(route)||"getSawnicCharts".equals(route)||"getSonicSimilarTracks".equals(route)||"getSimilarSongs2".equals(route)){c.setConnectTimeout(3500);c.setReadTimeout(3500);}
         try{
             byte[] body=params(args).getBytes(UTF_8);
             c.setRequestMethod("POST");c.setDoOutput(true);
@@ -138,6 +138,17 @@ final class Library {
             }
             return r;
         }finally{c.disconnect();}
+    }
+    JSONArray charts(JSONArray ids)throws Exception{
+        if(ids.length()>250)throw new IOException();
+        String[] params=new String[ids.length()*2];
+        for(int i=0;i<ids.length();i++){
+            String id=ids.getString(i);
+            if(id.isEmpty()||id.length()>512)throw new IOException();
+            params[2*i]="id";
+            params[2*i+1]=id;
+        }
+        return api("getSawnicCharts",params).getJSONObject("charts").getJSONArray("songs");
     }
     JSONArray artistImages()throws Exception{
         JSONArray pairs=new JSONArray();
@@ -223,6 +234,7 @@ final class Library {
             .put("albumId",t.isNull("albumId")?null:t.optString("albumId"))
             .put("album",t.optString("album","—")).put("albumKey",t.isNull("albumId")?null:t.optString("albumId"))
             .put("cover",t.optString("coverArt",t.optString("albumId",""))).put("genre",t.optString("genre",""))
+            .put("format",t.optString("suffix","")).put("bitRate",t.optInt("bitRate"))
             .put("seconds",t.optInt("duration")).put("number",t.optInt("track")).put("disc",t.optInt("discNumber"))
             .put("replayGain",t.optJSONObject("replayGain")).put("year",t.optInt("year")).put("played",t.optString("played","")).put("plays",t.optInt("playCount"))
             .put("added",t.optString("created","")).put("liked",t.isNull("starred")?"":t.optString("starred"));
@@ -266,7 +278,7 @@ final class Library {
             }
         }catch(IOException e){if(!"api".equals(e.getMessage()))throw e;}
         // Enrich older caches on the first background refresh.
-        return signature.put("artist-credits-v1").toString();
+        return signature.put("track-quality-v1").toString();
     }
 
     private Map<String,JSONObject> songs()throws Exception{
@@ -391,14 +403,18 @@ final class Library {
     boolean connected(){
         return !offline && context.getSystemService(ConnectivityManager.class).getActiveNetwork()!=null;
     }
-    String stream(String id,boolean fallback)throws Exception{
+    String stream(String id,boolean fallback,JSONObject info)throws Exception{
         File local=file(id);
-        if(!fallback&&local.length()>0)return local.getAbsolutePath();
+        if(!fallback&&local.length()>0){
+            info.put("downloadedMp3",true).put("bytes",local.length());
+            return local.getAbsolutePath();
+        }
         ConnectivityManager manager=context.getSystemService(ConnectivityManager.class);
         NetworkCapabilities caps=manager.getNetworkCapabilities(manager.getActiveNetwork());
         boolean wifi=caps!=null && (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)||caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET));
         int rate=prefs.getInt(wifi?"wifi":"cell",wifi?0:128);
         if(fallback&&rate==0)rate=320;
+        info.put("limit",rate);
         return endpoint("stream")+"?"+(rate>0?params("id",id,"format","mp3","maxBitRate",""+rate):params("id",id,"format","raw"));
     }
     // Pin offline transfers to the checked network, including during handover.

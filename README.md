@@ -17,12 +17,11 @@ Under **Assets**, choose **one file** for your device. Each package includes eve
 
 The Windows installer is unsigned. The Android package is signed. The `.yml` and `.blockmap` files are for automatic updates. To verify a download, compare its SHA-256 hash with the entry in `SHA256SUMS.txt`.
 
-## What’s new in 0.6.3
+## What’s new in 0.6.4
 
-- **Artist profiles** on desktop and Android show a portrait from Navidrome, albums by year and tracks including collaborations. Artists without a photo get their initials.
-- **Artist links** let you open individual performers on a collaboration. On desktop, select a name under an album to open the artist or select the cover to open the album.
-- **Desktop updates** retry once after a temporary network failure. If installation fails, you can retry from Settings.
-- Sawnic has a new app icon and a subtler divider between favorite tracks on desktop.
+- **Audio quality** shows the current format and bitrate in the desktop player and on Android. Enable **Show audio quality in the player** under **Settings → Sound**.
+- **Top Charts** and artist play totals are available on servers with the [optional charts companion](server/README.md). Your personal **Most played** list is unchanged.
+- Playback and download icons are centered in track lists and collection controls. The desktop Play and Pause buttons keep their size on hover and stay visible in light mode.
 
 ## Screenshots
 
@@ -83,6 +82,18 @@ Open **Recently played** in the desktop sidebar or in **Library** on Android. Sw
 
 Choose **Dark**, **Light**, **OLED black** or **Linen** in **Settings → Appearance** on desktop and Android. Ten accent colors are available. Each device remembers its own selection.
 
+## Audio quality
+
+Turn on **Settings → Sound → Show audio quality in the player** on each device where you want the label. It appears under the artist in the desktop player and below the seek bar in Android’s full player. This setting is off by default and only controls the label.
+
+Sawnic uses stream information and the original track metadata when available. For example, **FLAC · 990 kbps** shows a reported bitrate. **MP3 · ≈312 kbps** estimates an average from file size and duration. **MP3 · ≤128 kbps** shows the requested limit when the actual bitrate is unknown. Missing values are omitted.
+
+## Shared charts
+
+With the [optional charts companion](server/README.md) enabled by your server administrator, **Home → Top Charts** lists up to 50 tracks ranked by total plays across accounts. Artist profiles show the top tracks and total plays for that artist. Only tracks in libraries your account can access are included. Everyone with access to a shared library can see its aggregate counts.
+
+If the endpoint is unavailable or there are no plays, the shared charts stay hidden. **Most played** always reflects your personal listening history.
+
 ## Android
 
 - **Settings → General** includes language, start page, automatic favorite downloads and listening history. **Appearance** controls the theme, accent and compact layout.
@@ -101,7 +112,7 @@ Choose **Dark**, **Light**, **OLED black** or **Linen** in **Settings → Appear
 ## Desktop listening
 
 - **Artist links** open profiles from album cards, track lists, the mix preview, radio, queue, lyrics and player. Click a name or focus it with Tab and press Enter. Selecting a name leaves playback alone.
-- **Home** starts with Made for You on both desktop and Android. Favorite tracks, Recently played albums, Recently added, Most played and Artists follow in that order. Each recently played album appears once. Open Albums from the sidebar to browse the full collection.
+- **Home** starts with Made for You on both desktop and Android. Favorite tracks, Recently played albums, Top Charts (when available), Recently added, Most played and Artists follow in that order. Each recently played album appears once. Open Albums from the sidebar to browse the full collection.
 - **Library** supports album search and nine browsing modes. Press **Ctrl+K** to search. Select the heart on a track to update your favorites on the server.
 - **Sorting and filters** are available in Favorites, Artists, Tracks and Recently added. Choose a sort field, then use the arrow to reverse the order. Each view remembers its own sort. In Recently added you can combine a date range with a genre and search by album or artist.
 - **Autoplay** adds more recommendations near the end of the queue. It starts on and yields to repeat. Clear the queue to stop recommendations for this session or turn autoplay off in **Settings → Sound**.
@@ -127,7 +138,7 @@ Open **Profile** to check your server connection. You can change the saved login
 | Section | Options |
 | --- | --- |
 | General | Language, startup, minimize to tray, saved login, listening history and updates |
-| Sound | Autoplay, Previous button, track speed controls, volume normalization, equalizer, presets, crossfade and sleep timer |
+| Sound | Autoplay, Previous button, track speed controls, audio quality label, volume normalization, equalizer, presets, crossfade and sleep timer |
 | Appearance | Dark, Light, OLED black or Linen, ten accent colors and compact layout |
 | Sidebar | Choose which library sections to show. The Sawnic logo always takes you home. |
 | Integrations | Share your current track through Discord Rich Presence |

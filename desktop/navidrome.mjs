@@ -89,6 +89,12 @@ export class Navidrome {
 	clearPortraits() {
 		this.portraits = new Map();
 	}
+	async charts(ids) {
+		if (!Array.isArray(ids) || ids.length > 250 ||
+			ids.some(id => typeof id !== "string" || !id || id.length > 512)) return null;
+		const reply = await this.call("getSawnicCharts", { id: ids }, 5000);
+		return reply.charts?.songs ?? null;
+	}
 	async artistImages() {
 		const { artists } = await this.call("getArtists");
 		const pairs = [];
@@ -174,7 +180,7 @@ export class Navidrome {
 		return JSON.stringify([
 			info?.count,
 			info?.lastScan,
-			"artist-credits-v1", // Refresh old snapshots once, after rendering cached tracks.
+			"track-quality-v1", // Refresh old snapshots once, after rendering cached tracks.
 			(newest.albumList2?.album || []).map((a) => [
 				a.id,
 				a.created,
@@ -247,6 +253,7 @@ export class Navidrome {
 			number: t.track,
 			disc: t.discNumber,
 			format: t.suffix,
+			bitRate: t.bitRate,
 		}));
 	}
 	async userData(previous) {

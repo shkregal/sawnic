@@ -517,7 +517,7 @@ p {
 	color: #190d05;
 	padding: 0 23px;
 	justify-content: center;
-	height: 45px;
+	height: 44px;
 	gap: 9px;
 	white-space: nowrap;
 	font-weight: 590;
@@ -527,6 +527,8 @@ p {
 .pop:hover:not(:disabled) {
 	background: color-mix(in srgb, var(--accent), white 16%);
 	color: #101010;
+}
+.primary:hover:not(:disabled):not(:has(.lucide-play, .lucide-pause)) {
 	transform: scale(1.035);
 }
 .glass,
@@ -904,6 +906,14 @@ footer {
 	min-width: 0;
 	gap: 15px;
 }
+.audioQuality {
+	color: var(--muted);
+	font-size: 11px;
+	font-weight: 500;
+}
+.current .meta:has(.audioQuality) {
+	gap: 1px;
+}
 .currentCover {
 	flex: none;
 	border-radius: 6px;
@@ -929,14 +939,18 @@ footer {
 .master {
 	background: #fcfbfa;
 	color: #101011;
-	width: 39px;
-	height: 39px;
+	width: 40px;
+	height: 40px;
 	margin: 0 4px;
 }
 .master:hover:not(:disabled) {
-	background: white;
-	color: black;
-	transform: scale(1.065);
+	background: #e5e5e8;
+	color: #101011;
+}
+button.icon:active:not(:disabled),
+button:has(> .lucide-play, > .lucide-pause):active:not(:disabled) {
+	transform: none;
+	opacity: 0.88;
 }
 .controls .icon:not(.master) {
 	color: #e2dfe3;
@@ -1374,8 +1388,8 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 		font-size: 14px;
 	}
 	.glass {
-		width: 37px;
-		height: 37px;
+		width: 38px;
+		height: 38px;
 	}
 	.navmix {
 		bottom: 10px;
@@ -1488,8 +1502,8 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 	}
 	.master {
 		margin: 0;
-		width: 35px;
-		height: 35px;
+		width: 36px;
+		height: 36px;
 	}
 	footer {
 		padding: 0 10px;
@@ -2149,9 +2163,12 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 [data-theme="light"] :is(kbd, .round) {
 	border-color: var(--stroke);
 }
-[data-theme="light"] .master,
-[data-theme="light"] .master:hover:not(:disabled) {
+[data-theme="light"] .master {
 	background: var(--ink);
+	color: white;
+}
+[data-theme="light"] button.master:hover:not(:disabled) {
+	background: color-mix(in srgb, var(--ink), white 12%);
 	color: white;
 }
 [data-theme="light"] .hero {
@@ -2222,9 +2239,6 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 [data-theme="light"] .search input {
 	color: var(--ink);
 }
-[data-theme="light"] .controls .master {
-	color: #fff;
-}
 [data-theme="light"] .track .albumlink {
 	color: var(--muted);
 }
@@ -2265,12 +2279,11 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 
 /* Playback controls share the existing track button and keyboard focus. */
 .trackLead {
-	--number-width: 31px;
+	--number-width: 43px;
 	display: flex;
 	align-items: center;
 	position: relative;
 	flex: none;
-	gap: 12px;
 }
 .trackAction {
 	position: absolute;
@@ -2278,7 +2291,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 	display: grid;
 	place-items: center;
 	pointer-events: none;
-	border-radius: 5px;
+	color: white;
 }
 .trackGlyph,
 .trackAction .equalizer {
@@ -2286,10 +2299,6 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 }
 .trackGlyph {
 	opacity: 0;
-}
-/* Center the triangle's visual weight without moving the pause or level bars. */
-.trackGlyph.lucide-play path {
-	transform: translateX(1px);
 }
 .track:is(:hover, :has(.trackmain .songHit:focus-visible)) .trackGlyph {
 	opacity: 1;
@@ -2299,20 +2308,20 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 .track:has(.equalizer) .num {
 	visibility: hidden;
 }
-.trackLead .trackAction {
-	color: white;
-}
-.trackLead:has(.equalizer) .trackAction,
-.track:is(:hover, :has(.trackmain .songHit:focus-visible)) .trackAction {
-	background: #0009;
+/* Only dim the artwork when it doubles as the playback control. */
+.trackLead:has(.equalizer) .art,
+.track:where(:hover, :has(.trackmain .songHit:focus-visible)) .trackLead .art {
+	filter: brightness(0.42);
 }
 .trackLead .equalizer {
 	color: var(--accent);
 }
 @container (width > 550px) {
+	.tracks:not(.mini, .queue) .numbered .art {
+		filter: none;
+	}
 	.tracks:not(.mini, .queue) .numbered .trackAction {
 		width: var(--number-width);
-		background: none;
 		color: var(--ink);
 	}
 	.tracks:not(.mini, .queue) .numbered .equalizer {
@@ -2408,7 +2417,8 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 		grid-template-columns: minmax(0, 1fr) 35% minmax(0, 1fr);
 	}
 	.footRight:has(.speedButton) .icon {
-		width: 29px;
+		width: 30px;
+		height: 30px;
 	}
 }
 .speedPanel {
@@ -2997,6 +3007,12 @@ button:is(.trackmain, .favoritePlay, .albumlink):active:not(:disabled) {
 
 .collectionActions {
 	flex-wrap: wrap;
+}
+/* A 20px glyph leaves an 8px inset that scales to whole pixels at 125% and 150%. */
+.collectionActions .icon,
+.row:has(> .trackDownload) > .icon {
+	width: 36px;
+	height: 36px;
 }
 .saveCollection[aria-pressed="true"],
 .saveCollection[aria-busy="true"],

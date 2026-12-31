@@ -110,6 +110,8 @@
 }
 .artistCounts {
 	margin-top: 10px;
+	text-wrap: balance;
+	line-height: 1.4;
 	color: #fffe;
 	font-weight: 470;
 	text-shadow: 0 1px 5px #0008;
@@ -309,4 +311,42 @@
 }
 .screen .songTarget:has(.multiple) {
 	padding-block: 4px;
+}
+.artistPopular h2 {
+	text-wrap: balance;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	margin: clamp(22px, 2.2cqw, 34px) 0 12px;
+}
+.track .serverPlays {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	flex: none;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+.screen .artistPopular h2 {
+	font-size: clamp(17px, 4.9vw, 21px);
+}
+.screen .track .serverPlays {
+	font-size: 12px;
+}
+.screen .track .serverPlays svg {
+	width: 14px;
+	height: 14px;
+}
+.main:has(> .chartRank) {
+	gap: 0;
+}
+.chartRank + .art {
+	margin-inline-end: 10px;
+}
+.chartRank {
+	width: calc(1.4em + 10px);
+	text-align: center;
+	flex: none;
+	font-size: 12px;
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
 }

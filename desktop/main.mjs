@@ -267,6 +267,7 @@ async function start() {
 		downloads = undefined;
 		return info();
 	});
+	handle("charts", (ids) => client.charts(ids));
 	handle("artist-images", () => client.artistImages());
 	handle("discover", (id) => client.discover(id));
 	handle("similar", async (artist) => {
@@ -297,7 +298,26 @@ async function start() {
 	);
 	protocol.handle("sawnic", async (req) => {
 		try {
-			if (client) return await (downloads ?? client).media(req);
+			if (client) {
+				const response = await (downloads ?? client).media(req);
+				const url = new URL(req.url);
+				if (response.ok && url.hostname === "stream" && !win.isDestroyed()) {
+					const range = response.headers.get("content-range");
+					const bytes = range
+						? Number(range.split("/")[1])
+						: response.status === 200 && Number(response.headers.get("content-length"));
+					const id = url.searchParams.get("id");
+					win.webContents.send("stream-info", {
+						id,
+						url: req.url,
+						mime: response.headers.get("content-type"),
+						bytes,
+						downloadedMp3: !!downloads?.available.get(id)?.mp3,
+						limit: url.searchParams.get("format") === "mp3" ? 320 : 0,
+					});
+				}
+				return response;
+			}
 		} catch {}
 		return new Response(null, { status: 404 });
 	});

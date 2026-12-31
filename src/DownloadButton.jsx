@@ -17,12 +17,12 @@ export function DownloadedIcon({ size = 24, ...props }) {
 	);
 }
 
-function ProgressRing({ progress }) {
+function ProgressRing({ progress, size }) {
 	return (
 		<svg
 			aria-hidden="true"
-			width="23"
-			height="23"
+			width={size}
+			height={size}
 			viewBox="0 0 24 24"
 			fill="none"
 			stroke="currentColor"
@@ -44,7 +44,14 @@ function ProgressRing({ progress }) {
 	);
 }
 
-export function DownloadButton({ className, batch, ui, compact, notify }) {
+export function DownloadButton({
+	className,
+	batch,
+	ui,
+	compact,
+	notify,
+	size = compact ? 20 : 17,
+}) {
 	const [confirm, setConfirm] = useState(false);
 	useEffect(() => {
 		if (!confirm) return;
@@ -94,11 +101,11 @@ export function DownloadButton({ className, batch, ui, compact, notify }) {
 			}}
 		>
 			{showProgress ? (
-				<ProgressRing progress={batch.progress} />
+				<ProgressRing progress={batch.progress} size={size} />
 			) : (
 				<Icon
 					aria-hidden="true"
-					size={compact ? 21 : 17}
+					size={size}
 					className={batch.working ? "spin" : undefined}
 				/>
 			)}

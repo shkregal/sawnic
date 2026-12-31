@@ -261,3 +261,22 @@ test("Portrait cache separates resolutions and accounts and ignores invalid resp
 	assert.equal(await (await load(320)).text(), "portrait-5");
 	assert.deepEqual(sizes, ["320", "320", "1024", "320", "320"]);
 });
+
+test("Chart requests use authenticated form posts with repeated IDs and no URL credentials", async () => {
+	const client = new Navidrome(account, (url, opts) => {
+		assert.equal(url, "https://music.example.org/base/rest/getSawnicCharts.view");
+		assert.equal(opts.method, "POST");
+		assert.equal(opts.redirect, "error");
+		assert.deepEqual(opts.body.getAll("id"), ["one", "two"]);
+		assert.equal(opts.body.get("u"), account.user);
+		assert.ok(opts.body.get("t"));
+		return Response.json({
+			"subsonic-response": { status: "ok", charts: { songs: [["one", 4]] } },
+		});
+	});
+	assert.deepEqual(await client.charts(["one", "two"]), [["one", 4]]);
+	assert.equal(await client.charts(Array(251).fill("a")), null);
+	const [track] = client.normalizeTracks([{ id: "one", suffix: "flac", bitRate: 928 }]);
+	assert.equal(track.format, "flac");
+	assert.equal(track.bitRate, 928);
+});

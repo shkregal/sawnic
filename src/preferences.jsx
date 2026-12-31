@@ -404,6 +404,8 @@ function SoundSettings({
 	setPreviousMode,
 	showSpeed,
 	setShowSpeed,
+	showQuality,
+	setShowQuality,
 	autoplay,
 	setAutoplay,
 	normalize,
@@ -462,6 +464,12 @@ function SoundSettings({
 				description={ui.speedHint}
 				checked={showSpeed}
 				onChange={setShowSpeed}
+			/>
+			<Toggle
+				label={ui.showQuality}
+				description={ui.qualityHint}
+				checked={showQuality}
+				onChange={setShowQuality}
 			/>
 			<Toggle
 				label={ui.normalize}

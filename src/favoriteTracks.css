@@ -69,9 +69,9 @@
 .favoritePlay {
 	display: flex;
 	align-items: center;
-	gap: 12px;
 }
 .favoriteRow {
+	gap: 12px;
 	border-radius: 8px;
 }
 .favoritePlay {
@@ -86,6 +86,7 @@
 	border-radius: 6px;
 }
 .favoritePlay .meta {
+	margin-inline: 12px;
 	flex: 1;
 	min-width: 0;
 }
@@ -114,12 +115,17 @@
 .favoriteAction {
 	display: grid;
 	flex: none;
-	width: 24px;
+	width: 36px;
 	place-items: center;
 	color: var(--muted);
 }
 .favoriteAction > * {
 	grid-area: 1 / 1;
+}
+/* Lucide's triangle spans x=5…21 in a 24-unit viewBox. */
+.favoriteAction .lucide-play path,
+.trackGlyph.lucide-play path {
+	transform: translateX(-1px);
 }
 .favoriteAction .equalizer + svg {
 	visibility: hidden;
@@ -187,14 +193,14 @@
 .homeView .favoriteRow {
 	gap: 0;
 }
-.homeView .favoritePlay {
-	gap: 10px;
+.homeView .favoritePlay .meta {
+	margin-inline: 10px;
 }
 .homeView .favoritePlay small {
 	margin-top: 1px;
 }
 .homeView .favoriteAction {
-	width: 18px;
+	width: 28px;
 }
 .favoritePages {
 	display: flex;

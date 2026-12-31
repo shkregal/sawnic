@@ -6,6 +6,7 @@ export function useSound(audio, volume, tags) {
 	const [mode, setPreviousMode] = usePreference("previousMode", "auto");
 	const previousMode = mode === "restart" || mode === "previous" ? mode : "auto";
 	const [showSpeed, setShowSpeed] = usePreference("showSpeed", false);
+	const [showQuality, setShowQuality] = usePreference("showQuality", false);
 	const [autoplay, setAutoplay] = usePreference("autoplay", true);
 	const [normalize, setNormalize] = usePreference("normalize", false);
 	const [level, setLevel] = usePreference("gainLevel", "normal");
@@ -39,6 +40,8 @@ export function useSound(audio, volume, tags) {
 			setPreviousMode,
 			showSpeed,
 			setShowSpeed,
+			showQuality,
+			setShowQuality,
 			autoplay,
 			setAutoplay,
 			normalize,

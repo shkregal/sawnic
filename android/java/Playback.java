@@ -22,6 +22,7 @@ public final class Playback extends Service {
     private AudioFocusRequest focus;
     private MediaSession session;
     private MediaPlayer player;
+    private JSONObject streamInfo;
     private int queueVersion;
     boolean prefer(AudioDeviceInfo device){
         return player==null||library.output.prefer(player,device);
@@ -383,6 +384,7 @@ public final class Playback extends Service {
         handler.removeCallbacks(monitor);
         sound.close();
         ready=false;actualRate=1f;pendingSeek=-1;
+        streamInfo=null;
         if(player!=null){player.release();player=null;}
     }
     private boolean requestFocus(){
@@ -435,6 +437,7 @@ public final class Playback extends Service {
                 handler.removeCallbacks(checkStream);
                 ready=true;
                 prepareDiscovery();
+                readAudioInfo(p);
                 gain=sound.apply(p,track,library.options);
                 if(outgoing!=null){
                     fadeTime=Math.min(fadeTime,(long)((outgoing.getDuration()-outgoing.getCurrentPosition())/outgoingRate));
@@ -469,7 +472,8 @@ public final class Playback extends Service {
                 if(p==player)error(fallback);
                 return true;
             });
-            player.setDataSource(library.stream(id,fallback));
+            streamInfo=new JSONObject();
+            player.setDataSource(library.stream(id,fallback,streamInfo));
             player.prepareAsync();
             if(!library.downloads.has(id))handler.postDelayed(checkStream,1800);
         }catch(Exception e){error(fallback);}
@@ -558,11 +562,27 @@ public final class Playback extends Service {
             player.seekTo(lastPosition,MediaPlayer.SEEK_CLOSEST);
         }
     }
+    // Some devices provide only the MIME type. Keep request limits separate
+    // from measured bitrates and never reopen the URL to inspect a track.
+    private void readAudioInfo(MediaPlayer p){
+        try{
+            for(MediaPlayer.TrackInfo item:p.getTrackInfo()){
+                if(item.getTrackType()!=MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO)continue;
+                MediaFormat format=item.getFormat();
+                if(format==null)continue;
+                streamInfo.put("mime",format.getString(MediaFormat.KEY_MIME));
+                if(format.containsKey(MediaFormat.KEY_BIT_RATE))
+                    streamInfo.put("bitRate",Math.round(format.getInteger(MediaFormat.KEY_BIT_RATE)/1000f));
+                break;
+            }
+        }catch(RuntimeException|JSONException ignored){}
+    }
     JSONObject state()throws Exception{
         if(track==null)return new JSONObject();
         JSONObject state=new JSONObject().put("id",track.getString("remote")).put("playing",playing).put("error",failed)
             .put("speed",playing&&ready?actualRate:speed()).put("preserve",preserve())
             .put("position",position()).put("duration",duration()).put("ready",ready);
+        if(ready)state.put("audio",streamInfo);
         if(!library.tracks.containsKey(track.optString("remote")))state.put("retained",track);
         state.put("endTimer",stopAtEnd).put("timer",secondsLeft());
         state.put("shuffle",queue.shuffled).put("repeat",queue.repeat);

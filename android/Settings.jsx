@@ -199,6 +199,7 @@ export function Settings({
 			{tab === "sound" && (
 				<>
 					{toggle("showSpeed", ui.speedHint)}
+					{toggle("showQuality", ui.qualityHint)}
 					{toggle("autoplay", ui.autoplayHint)}
 					{toggle("normalize", ui.normalizeHint)}
 					{options.normalize && (

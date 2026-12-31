@@ -246,7 +246,7 @@ public final class MainActivity extends Activity {
                 });
                 return;
             }
-            ("discover".equals(action)?mixes:("sync".equals(action)||"artistImages".equals(action))?syncRequests:"download".equals(action)?transfers:"lyrics".equals(action)?lyricRequests:requests).execute(()->{
+            ("discover".equals(action)?mixes:("sync".equals(action)||"artistImages".equals(action)||"charts".equals(action))?syncRequests:"download".equals(action)?transfers:"lyrics".equals(action)?lyricRequests:requests).execute(()->{
                 try{
                     JSONObject value=new JSONObject(body);
                     Object result;
@@ -343,6 +343,7 @@ public final class MainActivity extends Activity {
                 if(!Arrays.asList(0,96,128,192,256,320).contains(rate))throw new IOException();
                 lib.prefs.edit().putInt(args.getBoolean("wifi")?"wifi":"cell",rate).apply();
                 break;
+            case "charts":return lib.charts(args.getJSONArray("ids"));
             case "artistImages":return lib.artistImages();
             case "discover":return new JSONArray(lib.discover(id));
             case "history":return lib.history();

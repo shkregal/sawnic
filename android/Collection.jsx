@@ -44,6 +44,9 @@ const choices = {
 export function Collection({
 	page,
 	artistBack,
+	loadChart,
+	server,
+	counts,
 	source,
 	grid,
 	db,
@@ -188,6 +191,7 @@ export function Collection({
 				<DownloadButton
 					key={batch.key}
 					compact
+					size={22}
 					className="collectionDownload"
 					batch={batch}
 					ui={ui}
@@ -225,7 +229,10 @@ export function Collection({
 				<ArtistProfile
 					track={db.artistByKey.get(page.groupId)}
 					ids={source}
-					tracks={db.library}
+					db={db}
+					loadChart={loadChart}
+					server={server}
+					renderPopular={(c) => rows(c.ids, 5, false, c.counts)}
 					ui={ui}
 					quantity={quantity}
 					back={artistBack}
@@ -260,7 +267,7 @@ export function Collection({
 										reset();
 									}}
 								>
-									<Direction size={19} />
+									<Direction size={20} />
 								</button>
 							)}
 							<button
@@ -342,7 +349,7 @@ export function Collection({
 							toggleDownloaded();
 						}}
 					>
-						<ListFilter size={21} />
+						<ListFilter size={20} />
 					</button>
 				)}
 			</div>
@@ -359,7 +366,7 @@ export function Collection({
 					{tiles(ids.slice(0, limit), section === "artists")}
 				</div>
 			) : (
-				rows(ids)
+				rows(ids, limit, false, counts)
 			)}
 			{ids.length > limit && (
 				<button className="more" onClick={() => setLimit((n) => n + 80)}>
