@@ -6,6 +6,7 @@ import { usePreference } from "./usePreference";
 import { useReleaseCheck } from "./useReleaseCheck";
 
 const Updates = createContext(null);
+const busy = (state) => state === "downloading" || state === "installing";
 
 export function UpdatesProvider({ children }) {
 	const { ui, format } = useLocale();
@@ -97,13 +98,15 @@ export function UpdatesProvider({ children }) {
 						<strong>{available}</strong>
 						<div className="updateActions">
 							<UpdateAction />
-							{installer.supported && installer.state !== "downloading" && (
+							{installer.supported && !busy(installer.state) && (
 								<button className="releaseLink" onClick={() => dismiss(tag)}>
 									{ui.updateLater}
 								</button>
 							)}
 						</div>
-						{error && <small>{ui[error]}</small>}
+						{error && installer.state !== "failed" && (
+							<small>{ui[error]}</small>
+						)}
 					</div>
 					<button
 						className="icon"
@@ -129,7 +132,7 @@ function UpdateAction() {
 					<small>
 						{state === "idle" ? ui.installDesktop : ui["install_" + state]}
 					</small>
-					{state !== "downloading" && (
+					{!busy(state) && (
 						<button
 							className="updateNow"
 							onClick={updateNow}
@@ -172,7 +175,7 @@ export function UpdateSettings({ Toggle }) {
 	} = useContext(Updates);
 	const message = checking
 		? ui.checkingUpdates
-		: error
+		: error && installer.state !== "failed"
 			? ui[error]
 			: available ||
 				(status === "current"
@@ -187,7 +190,7 @@ export function UpdateSettings({ Toggle }) {
 				<button
 					className="releaseLink"
 					onClick={() => check(true)}
-					disabled={checking || installer.state === "downloading"}
+					disabled={checking || busy(installer.state)}
 				>
 					<RefreshCw size={14} className={checking ? "spin" : ""} />
 					{ui.checkUpdates}

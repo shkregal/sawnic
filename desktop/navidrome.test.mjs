@@ -198,3 +198,66 @@ test("Legacy Instant Mix uses the same song ID and never retries a rejected logi
 	assert.deepEqual(await offline.discover("seed-track"), []);
 	assert.equal(calls, 1);
 });
+
+test("Artist image index reads cover IDs without exporting third-party image URLs", async () => {
+	const client = new Navidrome(account);
+	client.call = async (name) => {
+		assert.equal(name, "getArtists");
+		return {
+			artists: {
+				index: [
+					{
+						artist: [
+							{
+								id: "artist-1",
+								coverArt: "ar-1",
+								artistImageUrl: "https://cdn.invalid/a",
+							},
+							{ id: "artist-2", coverArt: "" },
+							{ id: "artist-3" },
+							{ coverArt: "ar-4" },
+						],
+					},
+					{},
+					{ artist: [{ id: "artist-5", coverArt: "ar-5" }] },
+				],
+			},
+		};
+	};
+	assert.deepEqual(await client.artistImages(), [
+		["artist-1", "ar-1"],
+		["artist-5", "ar-5"],
+	]);
+	client.call = async () => ({});
+	assert.deepEqual(await client.artistImages(), []);
+});
+
+test("Portrait cache separates resolutions and accounts and ignores invalid responses", async () => {
+	const sizes = [];
+	const request = async (url) => {
+		const u = new URL(url);
+		assert.equal(u.pathname, "/base/rest/getCoverArt.view");
+		assert.equal(u.searchParams.get("id"), "ar-1&a");
+		sizes.push(u.searchParams.get("size"));
+		if (sizes.length === 1) return new Response("broken", { status: 404 });
+		return new Response("portrait-" + sizes.length, {
+			headers: { "Content-Type": "image/jpeg" },
+		});
+	};
+	const client = new Navidrome(account, request);
+	const load = async (size, c = client) =>
+		c.media(new Request("sawnic://cover/?id=ar-1%26a&size=" + size));
+	assert.equal((await load(320)).status, 404);
+	assert.equal(await (await load(320)).text(), "portrait-2");
+	assert.equal(await (await load(1024)).text(), "portrait-3");
+	assert.equal(await (await load(320)).text(), "portrait-2");
+	assert.equal(
+		await (
+			await load(320, new Navidrome({ ...account, user: "other" }, request))
+		).text(),
+		"portrait-4",
+	);
+	client.clearPortraits();
+	assert.equal(await (await load(320)).text(), "portrait-5");
+	assert.deepEqual(sizes, ["320", "320", "1024", "320", "320"]);
+});

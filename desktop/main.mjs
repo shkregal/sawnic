@@ -132,12 +132,40 @@ async function start() {
 			/* Manual release links still work without installer support. */
 		}
 	}
-	const installer = installationManager(updater, (state) => {
-		if (!win.isDestroyed()) win.webContents.send("install-state", state);
-	});
+	// Keep just the last failure. Raw error messages can include signed URLs.
+	function updateFailure(stage, error) {
+		const code = String(
+			error?.cause?.code || error?.code || error?.message || "",
+		);
+		const safeCode =
+			/^(?:[A-Z_]{3,48}|net::ERR_[A-Z_]{3,48}|metadata|offline|api)$/.test(code)
+				? code
+				: "unknown";
+		const entry = {
+			date: new Date().toISOString(),
+			version: app.getVersion(),
+			stage,
+			code: safeCode,
+		};
+		writeFile(
+			path.join(app.getPath("userData"), "last-update-error.json"),
+			JSON.stringify(entry),
+			{ mode: 0o600 },
+		).catch(() => {});
+	}
+	const installer = installationManager(
+		updater,
+		(state) => {
+			if (!win.isDestroyed()) win.webContents.send("install-state", state);
+		},
+		updateFailure,
+	);
 	handle("auto-install", (value) => installer.enable(value));
 	handle("check-updates", async () => {
-		const result = await updates.check();
+		const result = await updates.check().catch((error) => {
+			updateFailure("check", error);
+			throw error;
+		});
 		installer.offer(result.tag);
 		return result;
 	});
@@ -146,6 +174,7 @@ async function start() {
 	handle("app-version", () => app.getVersion());
 	const integration = desktopIntegration(win, handle, icon, async () => {
 		await session.defaultSession.clearCache();
+		client?.clearPortraits();
 		await downloads?.clearCache();
 		// Keep an in-memory login alive if the user did not save it to disk.
 		if (!remembered && client) {
@@ -238,6 +267,7 @@ async function start() {
 		downloads = undefined;
 		return info();
 	});
+	handle("artist-images", () => client.artistImages());
 	handle("discover", (id) => client.discover(id));
 	handle("similar", async (artist) => {
 		if (typeof artist !== "string" || !artist || artist.length > 512) return [];

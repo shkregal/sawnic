@@ -1,0 +1,312 @@
+.art.artistPortrait,
+.artistPhoto > span {
+	background: linear-gradient(145deg, #56463e, #231f21 92%);
+	color: #ffdbc4;
+	display: grid;
+	place-items: center;
+}
+.art.artistPortrait {
+	container-type: inline-size;
+}
+.artistPortrait > span,
+.artistPhoto > span {
+	font-weight: 650;
+	letter-spacing: -0.05em;
+	line-height: 1;
+}
+.artistPortrait > span {
+	font-size: 32cqi;
+}
+.artistPortrait img,
+.artistPhoto img {
+	opacity: 0;
+	transition: opacity 240ms ease-out;
+}
+.artistPortrait img {
+	object-fit: cover;
+	object-position: 50% 35%;
+}
+.artistPortrait img.loaded,
+.artistPhoto img.loaded {
+	opacity: 1;
+}
+.artistHero {
+	--photo-height: clamp(166px, 18cqw, 228px);
+	position: relative;
+	isolation: isolate;
+	display: flex;
+	align-items: center;
+	gap: clamp(20px, 3cqw, 46px);
+	padding: clamp(20px, 2.4cqw, 36px) clamp(22px, 3cqw, 46px);
+	background: #1b191e;
+	color: white;
+	border-radius: 18px;
+	overflow: hidden;
+}
+/* Only the ambient backdrop is cropped. Text and controls never cover the photo. */
+.artistPhoto::before,
+.artistHero::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+.artistPhoto::before {
+	z-index: -2;
+	inset: -42px;
+	background: var(--artist-photo, none) center / cover no-repeat;
+	filter: blur(40px) saturate(1.35);
+	opacity: var(--photo-opacity, 0);
+	transition: opacity 240ms ease-out;
+}
+.artistHero::after {
+	z-index: -1;
+	background: linear-gradient(105deg, #151418ec, #151418ae 48%, #15141865);
+}
+.artistPhoto {
+	order: 1;
+	flex: 0 0 37%;
+	height: var(--photo-height);
+	min-width: 0;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+}
+.artistPhoto img,
+.artistPhoto > span {
+	max-width: 100%;
+	max-height: 100%;
+	border-radius: 14px;
+	box-shadow: 0 8px 26px #0004, 0 0 0 1px #ffffff12;
+}
+.artistPhoto img {
+	width: auto;
+	height: auto;
+	object-fit: contain;
+}
+.artistPhoto > span {
+	width: min(100%, var(--photo-height));
+	aspect-ratio: 1;
+	border-radius: 50%;
+	font-size: calc(var(--photo-height) * 0.32);
+}
+.artistPhoto img:not(.loaded) {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+}
+.artistIntro {
+	flex: 1;
+	min-width: 0;
+}
+.artistIntro h1 {
+	font-size: clamp(36px, 6cqw, 84px);
+	font-weight: 770;
+	line-height: 1.06;
+	letter-spacing: -0.046em;
+	overflow-wrap: anywhere;
+	text-wrap: balance;
+	text-shadow: 0 2px 18px #0003;
+}
+.artistCounts {
+	margin-top: 10px;
+	color: #fffe;
+	font-weight: 470;
+	text-shadow: 0 1px 5px #0008;
+}
+.artistHero .collectionActions {
+	margin-top: 23px;
+	gap: 12px;
+}
+.artistHero .icon:not(.albumPlay, [aria-pressed="true"], [aria-busy="true"]) {
+	color: white;
+}
+.artistHero .icon:not(.albumPlay) {
+	background: #ffffff14;
+	border: 1px solid #ffffff1a;
+}
+.artistHero .icon:hover:not(.albumPlay, :disabled) {
+	background: #ffffff2a;
+}
+.artistSection,
+.artistSongs {
+	margin: clamp(22px, 2.2cqw, 34px) 0 15px;
+}
+.artistSection {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+.artistSection .row {
+	gap: 7px;
+}
+.screen .artistHero {
+	--photo-height: clamp(116px, 37vw, 170px);
+	flex-direction: column;
+	gap: 14px;
+	margin: 0 calc(-1 * var(--pad));
+	padding: 18px var(--pad) 14px;
+	border-radius: 0;
+}
+.screen .artistPhoto {
+	order: 0;
+	flex: none;
+	width: calc(100% - 104px);
+	max-width: 296px;
+}
+.screen .artistHero::after {
+	background: linear-gradient(180deg, #12111660, #121116a8 50%, #121116ee);
+}
+.screen .artistIntro {
+	flex: none;
+	width: 100%;
+	text-align: center;
+}
+.screen .artistIntro h1 {
+	font-size: clamp(28px, 8.5vw, 42px);
+	color: #fff;
+	white-space: normal;
+}
+.screen .artistCounts {
+	margin-top: 6px;
+	font-size: 14px;
+}
+.screen .artistHero .roundBack {
+	left: var(--pad);
+	background: #10101288;
+}
+.artistActions {
+	justify-content: center;
+	flex-wrap: wrap;
+	gap: 8px 20px;
+	margin-top: 14px;
+}
+.artistActions .collectionShuffle {
+	order: 1;
+	margin: 0;
+}
+.artistActions small {
+	order: 2;
+	flex-basis: 100%;
+	white-space: normal;
+	color: white;
+}
+.screen .artistAlbums .shelf .tile {
+	width: clamp(110px, 31vw, 160px);
+}
+.screen .artistSection {
+	margin: 22px 0 12px;
+}
+.screen .artistSongs {
+	margin: 20px 0 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+	.artistPortrait img,
+	.artistPhoto img,
+	.artistPhoto::before {
+		transition: none;
+	}
+}
+
+.songTarget {
+	position: relative;
+	isolation: isolate;
+}
+.songTarget > .songHit {
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	width: 100%;
+	height: 100%;
+	border-radius: 6px;
+}
+.creditLinks {
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+.creditLinks .creditName {
+	display: inline;
+	position: relative;
+	z-index: 2;
+	font: inherit;
+	color: inherit;
+}
+.creditLinks .creditName:is(:hover, :focus-visible) {
+	color: var(--active, var(--accent));
+	box-shadow: inset 0 -1px currentColor;
+	outline-offset: -1px;
+}
+.songTarget .creditLinks,
+.current .creditLinks,
+.tile .creditLinks {
+	display: block;
+}
+.screen .songTarget .creditLinks {
+	display: inline;
+}
+.screen .songTarget {
+	font-weight: 600;
+}
+.screen .albumBy {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	font-weight: 620;
+}
+.screen .albumBy .creditLinks,
+.albumHead .creditLinks {
+	white-space: normal;
+}
+.screen .songTarget .creditName {
+	padding: 2px 0;
+}
+.screen .tile > small {
+	font-weight: 560;
+	text-align: left;
+}
+.screen .tileMain {
+	width: 100%;
+	display: block;
+	text-align: inherit;
+}
+.screen .info .creditName {
+	min-height: 36px;
+}
+.tile small .creditLinks {
+	display: inline;
+}
+.screen .songTarget .creditLinks.multiple,
+.screen .info .creditLinks.multiple,
+.screen .albumBy .creditLinks.multiple,
+.trackArtist .creditLinks.multiple,
+.favoritePlay .creditLinks.multiple {
+	display: flex;
+	flex-wrap: wrap;
+	column-gap: 0.26em;
+	white-space: normal;
+}
+.creditLinks.multiple .creditUnit {
+	display: inline-flex;
+	align-items: baseline;
+	min-width: 0;
+	white-space: nowrap;
+	max-width: 100%;
+}
+.multiple .creditName {
+	display: inline-block;
+	min-width: 0;
+	max-width: 100%;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	vertical-align: bottom;
+}
+.screen .songTarget .meta small:has(.multiple) {
+	display: flex;
+	align-items: center;
+}
+.screen .songTarget:has(.multiple) {
+	padding-block: 4px;
+}

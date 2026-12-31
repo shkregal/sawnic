@@ -40,6 +40,10 @@ export function playingTrack(db, remote, retained) {
 export function refreshPages(pages, db) {
 	const active = new Set(db.ids);
 	return pages.map((page) => {
+		if (page.kind === "artist") {
+			const ids = db.artistTracks(page.groupId);
+			return ids.length ? { ...page, ids } : { key: "artists" };
+		}
 		if (page.key === "album") {
 			const ids = db.group(page.record);
 			return ids.length ? { ...page, ids, record: ids[0] } : { key: "albums" };

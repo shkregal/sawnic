@@ -139,6 +139,21 @@ final class Library {
             return r;
         }finally{c.disconnect();}
     }
+    JSONArray artistImages()throws Exception{
+        JSONArray pairs=new JSONArray();
+        JSONObject artists=api("getArtists").optJSONObject("artists");
+        JSONArray groups=artists==null?null:artists.optJSONArray("index");
+        for(int i=0;groups!=null&&i<groups.length();i++){
+            JSONArray entries=groups.getJSONObject(i).optJSONArray("artist");
+            for(int j=0;entries!=null&&j<entries.length();j++){
+                JSONObject a=entries.getJSONObject(j);
+                if(a.isNull("id")||a.isNull("coverArt"))continue;
+                String id=a.optString("id"),art=a.optString("coverArt");
+                if(!id.isEmpty()&&!art.isEmpty())pairs.put(new JSONArray().put(id).put(art));
+            }
+        }
+        return pairs;
+    }
     // Use the song ID for AudioMuse, including the older Instant Mix route.
     List<String> discover(String id) throws Exception {
         Map<String,JSONObject> catalog=tracks;
@@ -188,10 +203,22 @@ final class Library {
         }
         return new JSONArray();
     }
+    private static JSONArray credits(JSONArray artists)throws JSONException{
+        if(artists==null)return null;
+        JSONArray result=new JSONArray();
+        for(int i=0;i<artists.length();i++){
+            JSONObject a=artists.optJSONObject(i);
+            if(a==null||a.isNull("name")||a.optString("name").trim().isEmpty())continue;
+            result.put(new JSONObject().put("name",a.getString("name").trim()).put("id",a.isNull("id")?null:a.optString("id")));
+        }
+        return result.length()>0?result:null;
+    }
     private JSONObject track(JSONObject t)throws Exception{
         String id=t.getString("id");
         return new JSONObject().put("remote",id).put("name",t.optString("title",id))
             .put("artist",t.optString("artist","—")).put("artistKey",t.optString("artistId",null))
+            .put("artists",credits(t.optJSONArray("artists"))).put("albumArtists",credits(t.optJSONArray("albumArtists")))
+            .put("albumArtistId",t.isNull("albumArtistId")?null:t.optString("albumArtistId"))
             .put("albumArtist",t.isNull("albumArtist")?null:t.optString("albumArtist"))
             .put("albumId",t.isNull("albumId")?null:t.optString("albumId"))
             .put("album",t.optString("album","—")).put("albumKey",t.isNull("albumId")?null:t.optString("albumId"))
@@ -238,7 +265,8 @@ final class Library {
                 signature.put(a.optString("id")).put(a.optString("created")).put(a.optInt("songCount"));
             }
         }catch(IOException e){if(!"api".equals(e.getMessage()))throw e;}
-        return signature.toString();
+        // Enrich older caches on the first background refresh.
+        return signature.put("artist-credits-v1").toString();
     }
 
     private Map<String,JSONObject> songs()throws Exception{
@@ -423,20 +451,20 @@ final class Library {
             String key=t.optString("cover");
             if(!key.isEmpty())try{
                 File art=new File(folder,digest("SHA-256",key)+".cover");
-                if(!art.exists()&&network.equals(downloadNetwork()))Files.write(art.toPath(),cover(key,network));
+                if(!art.exists()&&network.equals(downloadNetwork()))Files.write(art.toPath(),cover(key,440,network));
             }catch(Exception ignored){}
         }catch(IOException e){
             if(!network.equals(downloadNetwork()))throw new IOException("downloadNetwork",e);
             throw e;
         }finally{c.disconnect();part.delete();}
     }
-    byte[] cover(String id)throws Exception{return cover(id,null);}
-    private byte[] cover(String id,Network network)throws Exception{
+    byte[] cover(String id)throws Exception{return cover(id,440,null);}
+    byte[] cover(String id,int size,Network network)throws Exception{
         if(id.isEmpty())throw new IOException();
         File art=new File(folder,digest("SHA-256",id)+".cover");
-        if(art.length()>0)return Files.readAllBytes(art.toPath());
+        if(size==440&&art.length()>0)return Files.readAllBytes(art.toPath());
         if(offline)throw new IOException();
-        HttpURLConnection c=open(endpoint("getCoverArt")+"?"+params("id",id,"size","440"),network);
+        HttpURLConnection c=open(endpoint("getCoverArt")+"?"+params("id",id,"size",String.valueOf(size)),network);
         try{
             if(c.getResponseCode()!=200||c.getContentType()==null||!c.getContentType().startsWith("image/"))throw new IOException();
             return read(c.getInputStream(),4000000);

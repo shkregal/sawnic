@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, useState, useEffect } from "react";
-import { Languages } from "lucide-react";
+import { Languages, ChevronDown } from "lucide-react";
 import { createLocale, languages, supportedLanguage } from "./i18n.js";
 
 const Context = createContext(null);
@@ -32,17 +32,20 @@ export function LanguageSelect() {
 		<label className="language">
 			<Languages size={18} />
 			{ui.language}
-			<select
-				aria-label={ui.language}
-				value={language}
-				onChange={(event) => setLanguage(event.target.value)}
-			>
-				{Object.entries(languages).map(([code, name]) => (
-					<option key={code} value={code} lang={code}>
-						{name}
-					</option>
-				))}
-			</select>
+			<span className="languagePicker">
+				<select
+					aria-label={ui.language}
+					value={language}
+					onChange={(event) => setLanguage(event.target.value)}
+				>
+					{Object.entries(languages).map(([code, name]) => (
+						<option key={code} value={code} lang={code}>
+							{name}
+						</option>
+					))}
+				</select>
+				<ChevronDown size={16} aria-hidden="true" />
+			</span>
 		</label>
 	);
 }

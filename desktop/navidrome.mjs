@@ -24,10 +24,22 @@ export function normalize({ server, user, password }) {
 	return { server: url.href.replace(/\/+$/, ""), user: user.trim(), password };
 }
 
+function credits(artists) {
+	if (!Array.isArray(artists)) return;
+	const items = artists
+		.filter((a) => typeof a?.name === "string" && a.name.trim())
+		.map(({ name, id }) => ({
+			name: name.trim(),
+			id: typeof id === "string" ? id : undefined,
+		}));
+	return items.length ? items : undefined;
+}
+
 export class Navidrome {
 	constructor(account, request = fetch) {
 		this.account = normalize(account);
 		this.request = request;
+		this.clearPortraits();
 	}
 	params(args) {
 		const { user, password } = this.account;
@@ -73,6 +85,19 @@ export class Navidrome {
 				[40, 41, 44].includes(data?.error?.code) ? "login" : "api",
 			);
 		return data;
+	}
+	clearPortraits() {
+		this.portraits = new Map();
+	}
+	async artistImages() {
+		const { artists } = await this.call("getArtists");
+		const pairs = [];
+		for (const group of artists?.index ?? []) {
+			for (const { id, coverArt } of group.artist ?? []) {
+				if (id && coverArt) pairs.push([id, coverArt]);
+			}
+		}
+		return pairs;
 	}
 	// Navidrome's AudioMuse plugin can serve the OpenSubsonic extension
 	// or Instant Mix on older versions. Both requests use a SONG id.
@@ -149,6 +174,7 @@ export class Navidrome {
 		return JSON.stringify([
 			info?.count,
 			info?.lastScan,
+			"artist-credits-v1", // Refresh old snapshots once, after rendering cached tracks.
 			(newest.albumList2?.album || []).map((a) => [
 				a.id,
 				a.created,
@@ -203,6 +229,9 @@ export class Navidrome {
 			artist: t.artist,
 			albumKey: t.albumId,
 			artistKey: t.artistId,
+			artists: credits(t.artists),
+			albumArtists: credits(t.albumArtists),
+			albumArtistId: t.albumArtistId,
 			artistId: t.artistId,
 			replayGain: t.replayGain,
 			cover: t.coverArt || t.albumId,
@@ -261,9 +290,21 @@ export class Navidrome {
 		const headers = {};
 		if (stream && req.headers.has("range"))
 			headers.Range = req.headers.get("range");
+		const size = Number(url.searchParams.get("size"));
+		const portrait = !stream && (size === 320 || size === 1024);
+		const key = size + ":" + id;
+		const cache = this.portraits;
+		if (portrait && cache.has(key)) {
+			const image = cache.get(key);
+			cache.delete(key);
+			if (image.expires > Date.now()) {
+				cache.set(key, image);
+				return new Response(image.bytes, { headers: image.headers });
+			}
+		}
 		const args = stream
 			? { id }
-			: { id, size: url.searchParams.get("size") === "96" ? 96 : 440 };
+			: { id, size: size === 96 || portrait ? size : 440 };
 		if (stream && url.searchParams.get("format") === "mp3") {
 			args.format = "mp3";
 			args.maxBitRate = "320";
@@ -304,6 +345,37 @@ export class Navidrome {
 				!(name === "Content-Length" && r.headers.has("content-encoding"))
 			)
 				out.set(name, r.headers.get(name));
+		}
+		// Electron's custom protocol bypasses the normal HTTP image cache.
+		// Keep at most 16 MiB per client, with separate thumbnails and banners.
+		if (portrait && r.status === 200 && r.body) {
+			const chunks = [];
+			let length = 0;
+			const body = r.body.pipeThrough(
+				new TransformStream({
+					transform(chunk, controller) {
+						length += chunk.byteLength;
+						if (length <= 4 * 1024 * 1024) chunks.push(chunk);
+						controller.enqueue(chunk);
+					},
+					flush() {
+						if (!length || length > 4 * 1024 * 1024) return;
+						cache.set(key, {
+							bytes: Buffer.concat(chunks),
+							headers: out,
+							expires: Date.now() + 15 * 60 * 1000,
+						});
+						let total = 0;
+						for (const image of cache.values()) total += image.bytes.length;
+						while (total > 16 * 1024 * 1024 || cache.size > 256) {
+							const oldest = cache.keys().next().value;
+							total -= cache.get(oldest).bytes.length;
+							cache.delete(oldest);
+						}
+					},
+				}),
+			);
+			return new Response(body, { headers: out });
 		}
 		return new Response(r.body, { status: r.status, headers: out });
 	}

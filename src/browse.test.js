@@ -57,9 +57,12 @@ test("Track and favorite sort orders leave queue sources untouched and put unkno
 test("Artist order uses combined play counts and track counts", () => {
 	const idx = browseIndex(data, "artists", data.artists);
 	for (const order of ["top", "trackTotal", "addedDate"])
-		assert.equal(data.library[browseResults(idx, { order })[0]].artist, "Eve");
+		assert.equal(
+			data.artistByKey.get(browseResults(idx, { order })[0]).artist,
+			"Eve",
+		);
 	assert.equal(
-		data.library[browseResults(idx, { order: "byArtist" })[0]].artist,
+		data.artistByKey.get(browseResults(idx, { order: "byArtist" })[0]).artist,
 		"Alex",
 	);
 });

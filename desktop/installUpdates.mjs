@@ -1,5 +1,6 @@
+import { retryNetwork } from "./updates.mjs";
 // Download only after the user opts in and our release check finds a newer stable tag.
-export function installationManager(updater, notify) {
+export function installationManager(updater, notify, report = () => {}) {
 	let enabled = false;
 	let manual, readyTag;
 	let offer,
@@ -9,20 +10,28 @@ export function installationManager(updater, notify) {
 		state = next;
 		notify(state);
 	}
+	function failed(stage, error) {
+		updater.autoInstallOnAppQuit = false;
+		readyTag = undefined;
+		report(stage, error);
+		if (enabled || manual || state === "installing") status("failed");
+	}
 	if (updater) {
 		updater.autoDownload = false;
 		updater.autoInstallOnAppQuit = false;
 		updater.allowPrerelease = false;
 		updater.allowDowngrade = false;
-		updater.on("error", () => {
-			updater.autoInstallOnAppQuit = false;
-			if (enabled || manual) status("failed");
+		updater.on("error", (error) => {
+			// Checks and downloads also reject their promise. Let schedule handle
+			// those once, after any retry. quitAndInstall reports errors by event.
+			if (state === "installing" || state === "ready") failed("install", error);
 		});
 	}
 	async function prepare(tag) {
 		status("downloading");
-		const result = await updater.checkForUpdates();
-		if ((!enabled && !manual) || offer !== tag) return;
+		const active = () => (enabled || !!manual) && offer === tag;
+		const result = await retryNetwork(() => updater.checkForUpdates(), active);
+		if (!active()) return;
 		const info = result?.updateInfo;
 		if (
 			!result?.isUpdateAvailable ||
@@ -37,11 +46,14 @@ export function installationManager(updater, notify) {
 			throw new Error("metadata");
 		// The updater attaches its quit handler before downloadUpdate resolves.
 		updater.autoInstallOnAppQuit = enabled;
-		await updater.downloadUpdate(result.cancellationToken);
+		await retryNetwork(
+			() => updater.downloadUpdate(result.cancellationToken),
+			active,
+		);
 		if (offer === tag && (enabled || manual)) {
 			readyTag = tag;
 			updater.autoInstallOnAppQuit = enabled;
-			status("ready");
+			if (!manual) status("ready");
 		}
 	}
 	function schedule() {
@@ -53,10 +65,10 @@ export function installationManager(updater, notify) {
 			readyTag === offer
 		)
 			return pending;
-		pending = prepare(offer)
-			.catch(() => {
-				updater.autoInstallOnAppQuit = false;
-				if (enabled || manual) status("failed");
+		const tag = offer;
+		pending = prepare(tag)
+			.catch((error) => {
+				if (tag === offer) failed("prepare", error);
 			})
 			.finally(() => {
 				pending = undefined;
@@ -77,12 +89,18 @@ export function installationManager(updater, notify) {
 		},
 		async install(tag) {
 			if (!updater || !tag || tag !== offer) throw Error("metadata");
-			if (manual) return manual;
+			if (manual || state === "installing") return manual;
 			manual = Promise.resolve()
 				.then(async () => {
 					await schedule();
 					if (tag !== offer || tag !== readyTag) throw Error("metadata");
-					updater.quitAndInstall(false, true);
+					status("installing");
+					try {
+						updater.quitAndInstall(false, true);
+					} catch (error) {
+						failed("install", error);
+					}
+					if (state === "failed") throw Error("install");
 				})
 				.finally(() => {
 					manual = undefined;

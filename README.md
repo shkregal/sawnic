@@ -17,12 +17,12 @@ Under **Assets**, choose **one file** for your device. Each package includes eve
 
 The Windows installer is unsigned. The Android package is signed. The `.yml` and `.blockmap` files are for automatic updates. To verify a download, compare its SHA-256 hash with the entry in `SHA256SUMS.txt`.
 
-## What’s new in 0.6.2
+## What’s new in 0.6.3
 
-- **Favorite tracks** on Home now shows up to six songs with artwork, artist, duration and a track menu. Select a row to play or pause. Animated bars mark the playing song.
-- **Desktop** shows two columns of three songs. Narrow windows switch to one column. Hover over the playing song to see Pause.
-- **Android** shows three songs at a time. Swipe sideways or tap the dots to switch pages. Returning to Home restores your place.
-- Select the heading to open **Favorites** for search, sorting and downloads.
+- **Artist profiles** on desktop and Android show a portrait from Navidrome, albums by year and tracks including collaborations. Artists without a photo get their initials.
+- **Artist links** let you open individual performers on a collaboration. On desktop, select a name under an album to open the artist or select the cover to open the album.
+- **Desktop updates** retry once after a temporary network failure. If installation fails, you can retry from Settings.
+- Sawnic has a new app icon and a subtler divider between favorite tracks on desktop.
 
 ## Screenshots
 
@@ -53,7 +53,7 @@ The Windows installer is unsigned. The Android package is signed. The `.yml` and
   <img src="docs/screenshots/android-player.png" width="32%" alt="Now playing with album art, playback controls, audio output, lyrics and queue">
 </p>
 
-*The Home screenshots show 0.6.2, Favorites shows 0.5.8 and the remaining views show 0.5.1. All screenshots use demo libraries on Linux and Android 14.*
+*Desktop and Android Home show 0.6.3. On Android, Favorites shows 0.5.8 and the album and player views show 0.5.1. All screenshots use demo libraries on Linux and Android 14.*
 
 ## First listen
 
@@ -100,7 +100,7 @@ Choose **Dark**, **Light**, **OLED black** or **Linen** in **Settings → Appear
 
 ## Desktop listening
 
-- **Artist link** opens the artist page from the bottom player. Click the name or focus it with Tab and press Enter.
+- **Artist links** open profiles from album cards, track lists, the mix preview, radio, queue, lyrics and player. Click a name or focus it with Tab and press Enter. Selecting a name leaves playback alone.
 - **Home** starts with Made for You on both desktop and Android. Favorite tracks, Recently played albums, Recently added, Most played and Artists follow in that order. Each recently played album appears once. Open Albums from the sidebar to browse the full collection.
 - **Library** supports album search and nine browsing modes. Press **Ctrl+K** to search. Select the heart on a track to update your favorites on the server.
 - **Sorting and filters** are available in Favorites, Artists, Tracks and Recently added. Choose a sort field, then use the arrow to reverse the order. Each view remembers its own sort. In Recently added you can combine a date range with a genre and search by album or artist.

@@ -1,3 +1,22 @@
+// Only these transient failures merit a single retry. Never retry a bad
+// signature, checksum, release version, permissions error or installation.
+export async function retryNetwork(task, active = () => true) {
+	try {
+		return await task();
+	} catch (error) {
+		const code = error?.cause?.code || error?.code || error?.message;
+		if (
+			!/^(?:EAI_AGAIN|ECONNRESET|ETIMEDOUT|UND_ERR_CONNECT_TIMEOUT|(?:net::)?ERR_(?:NETWORK_CHANGED|TIMED_OUT|CONNECTION_RESET|CONNECTION_CLOSED))$/.test(
+				code,
+			)
+		)
+			throw error;
+		await new Promise((resolve) => setTimeout(resolve, 700));
+		if (!active()) throw error;
+		return task();
+	}
+}
+
 const repo = "shkregal/sawnic";
 const releases = "https://api.github.com/repos/" + repo + "/releases";
 const stable = /^v?(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})$/;
@@ -48,7 +67,7 @@ export function releaseChecker(installed, openExternal, request = fetch) {
 	}
 	return {
 		check() {
-			pending ??= check().finally(() => {
+			pending ??= retryNetwork(check).finally(() => {
 				pending = undefined;
 			});
 			return pending;

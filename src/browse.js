@@ -1,3 +1,4 @@
+import { allCredits } from "./artists.js";
 const tracks = [
 	"trackTitle",
 	"byArtist",
@@ -49,25 +50,28 @@ export function browseIndex(data, page, ids) {
 		genres = new Set();
 	if (grouped)
 		for (const i of data.ids) {
-			const t = data.library[i],
-				key = t[groupKey];
-			let g = groups.get(key);
-			if (!g) {
-				g = { plays: 0, count: 0, added: 0, genres: new Set() };
-				groups.set(key, g);
+			const t = data.library[i];
+			const people = page === "artists" ? allCredits(t) : [t];
+			for (const item of people) {
+				const key = item[groupKey];
+				let g = groups.get(key);
+				if (!g) {
+					g = { plays: 0, count: 0, added: 0, genres: new Set() };
+					groups.set(key, g);
+				}
+				g.plays += t.plays;
+				g.count++;
+				g.added = Math.max(g.added, date(t.added));
+				if (page === "new")
+					for (const name of t.genres?.length ? t.genres : [t.genre])
+						if (name) {
+							g.genres.add(name);
+							genres.add(name);
+						}
 			}
-			g.plays += t.plays;
-			g.count++;
-			g.added = Math.max(g.added, date(t.added));
-			if (page === "new")
-				for (const name of t.genres?.length ? t.genres : [t.genre])
-					if (name) {
-						g.genres.add(name);
-						genres.add(name);
-					}
 		}
 	const rows = ids.map((id, position) => {
-		const t = data.library[id],
+		const t = page === "artists" ? data.artistByKey.get(id) : data.library[id],
 			g = groups.get(t[groupKey]);
 		const artist = page === "new" ? t.albumArtist || t.artist : t.artist;
 		const search =

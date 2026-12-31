@@ -1,3 +1,4 @@
+import { Credits, SongTarget } from "./Credits";
 import { trackTime } from "./playback.js";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Ellipsis, Pause, Play } from "lucide-react";
@@ -19,6 +20,7 @@ export function FavoriteTracks({
 	ids,
 	tracks,
 	playingId,
+	openArtist,
 	cover,
 	badge,
 	select,
@@ -42,7 +44,8 @@ export function FavoriteTracks({
 
 	function onScroll({ currentTarget }) {
 		if (!currentTarget.clientWidth) return;
-		const index = currentTarget.scrollLeft >= currentTarget.clientWidth / 2 ? 1 : 0;
+		const index =
+			currentTarget.scrollLeft >= currentTarget.clientWidth / 2 ? 1 : 0;
 		pageRef.current = index;
 		setPage(index);
 	}
@@ -67,14 +70,10 @@ export function FavoriteTracks({
 									key={id}
 									onContextMenu={(e) => menu(e, id)}
 								>
-									<button
-										type="button"
+									<SongTarget
 										className={running ? "favoritePlay active" : "favoritePlay"}
-										aria-label={format(
-											running ? "pauseItem" : "playItem",
-											{ name },
-										)}
-										onClick={() => select(id, column * perGroup + i)}
+										label={format(running ? "pauseItem" : "playItem", { name })}
+										select={() => select(id, column * perGroup + i)}
 									>
 										<span className="favoriteAction" aria-hidden="true">
 											{running && <Levels />}
@@ -85,13 +84,13 @@ export function FavoriteTracks({
 											<strong>{t.name}</strong>
 											<small>
 												{badge(t)}
-												<span>{t.artist}</span>
+												<Credits track={t} open={openArtist} />
 											</small>
 										</span>
 										<span className="favoriteTime">
 											{t.seconds > 0 ? trackTime(t.seconds) : "—"}
 										</span>
-									</button>
+									</SongTarget>
 									<button
 										type="button"
 										className="icon"
@@ -117,7 +116,8 @@ export function FavoriteTracks({
 							onClick={() =>
 								rail.current.scrollTo({
 									left: rail.current.clientWidth * i,
-									behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+									behavior: matchMedia("(prefers-reduced-motion: reduce)")
+										.matches
 										? "instant"
 										: "smooth",
 								})

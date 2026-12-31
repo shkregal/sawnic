@@ -99,9 +99,11 @@ public final class MainActivity extends Activity {
                 Library lib=Library.active;
                 String id=url.getQueryParameter("id");
                 if(lib==null||id==null)throw new IOException();
-                String key=lib.folder.getName()+":"+id;
+                String requested=url.getQueryParameter("size");
+                int size="1024".equals(requested)?1024:"320".equals(requested)?320:440;
+                String key=lib.folder.getName()+":"+size+":"+id;
                 byte[] bytes=cache.get(key);
-                if(bytes==null){bytes=lib.cover(id);cache.put(key,bytes);}
+                if(bytes==null){bytes=lib.cover(id,size,null);cache.put(key,bytes);}
                 return new WebResourceResponse("image/jpeg",null,new ByteArrayInputStream(bytes));
             }
             if(!file.matches("index[.]html|mobile[.](js|css)|disc[.]svg|[a-z-]+[.]woff2"))throw new IOException();
@@ -244,7 +246,7 @@ public final class MainActivity extends Activity {
                 });
                 return;
             }
-            ("discover".equals(action)?mixes:"sync".equals(action)?syncRequests:"download".equals(action)?transfers:"lyrics".equals(action)?lyricRequests:requests).execute(()->{
+            ("discover".equals(action)?mixes:("sync".equals(action)||"artistImages".equals(action))?syncRequests:"download".equals(action)?transfers:"lyrics".equals(action)?lyricRequests:requests).execute(()->{
                 try{
                     JSONObject value=new JSONObject(body);
                     Object result;
@@ -341,6 +343,7 @@ public final class MainActivity extends Activity {
                 if(!Arrays.asList(0,96,128,192,256,320).contains(rate))throw new IOException();
                 lib.prefs.edit().putInt(args.getBoolean("wifi")?"wifi":"cell",rate).apply();
                 break;
+            case "artistImages":return lib.artistImages();
             case "discover":return new JSONArray(lib.discover(id));
             case "history":return lib.history();
             case "lyrics":return lib.lyrics(id);

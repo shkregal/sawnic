@@ -127,10 +127,10 @@
 .favoriteRow > .icon {
 	color: var(--muted);
 }
-.favoritePlay:focus-visible .equalizer {
+.favoritePlay:has(.songHit:focus-visible) .equalizer {
 	visibility: hidden;
 }
-.favoritePlay:focus-visible .favoriteAction svg {
+.favoritePlay:has(.songHit:focus-visible) .favoriteAction svg {
 	visibility: visible;
 }
 @media (hover: hover) {
@@ -158,7 +158,8 @@
 	top: 7px;
 	bottom: 7px;
 	width: 1px;
-	background: var(--line);
+	background: linear-gradient(transparent, #808080 20% 80%, transparent);
+	opacity: 0.12;
 }
 @container (max-width: 660px) {
 	.homeFavorites .favoriteGroups {

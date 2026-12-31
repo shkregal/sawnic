@@ -295,9 +295,10 @@ export default {
 		"Download in the background and install when you quit Sawnic. Linux may ask for permission.",
 	installUnavailable: "Available in installed builds and AppImage.",
 	install_downloading: "Downloading update…",
+	install_installing: "Installing the update and restarting Sawnic…",
 	install_ready: "Ready to install when you quit Sawnic.",
 	install_failed:
-		"Automatic update failed. Open the release to update manually.",
+		"Couldn’t update Sawnic. Try again or install from GitHub.",
 	showSpeed: "Show speed controls in the player",
 	speedHint: "Remember speed and pitch settings for each track on this device.",
 	playbackSpeed: "Playback speed",

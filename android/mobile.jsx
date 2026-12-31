@@ -1,3 +1,5 @@
+import { Credits, SongTarget } from "../src/Credits";
+import { ArtistImages, ArtistPortrait } from "../src/Artist";
 import { FavoriteTracks } from "../src/FavoriteTracks";
 import { usePlayerSwipe } from "./usePlayerSwipe";
 import { Storage } from "../src/Storage";
@@ -74,6 +76,7 @@ function call(action, args = {}) {
 		window.Device.send(seq, action, JSON.stringify(args));
 	});
 }
+const loadArtistImages = () => call("artistImages");
 const stamp = (ms) =>
 	Math.floor(ms / 60000) +
 	":" +
@@ -800,13 +803,13 @@ function App() {
 			</>
 		);
 	}
-	function text(t, badge) {
+	function text(t, badge, clickable = false) {
 		return (
 			<span className="meta">
 				<strong>{t.name}</strong>
 				<small>
 					{badge}
-					{t.artist}
+					{clickable ? <Credits track={t} open={openArtist} /> : t.artist}
 				</small>
 			</span>
 		);
@@ -844,9 +847,13 @@ function App() {
 		go("group", { title: ui.radio, ids, kind: "radio", groupId: seed.remote });
 	}
 	function openArtist(t) {
+		if (page.kind === "artist" && page.groupId === t.artistKey) {
+			reset();
+			return;
+		}
 		go("group", {
 			title: t.artist,
-			ids: db.group(t.id, true),
+			ids: db.artistTracks(t.artistKey),
 			kind: "artist",
 			groupId: t.artistKey,
 		});
@@ -874,11 +881,7 @@ function App() {
 		return jobs.has(t.remote) ? (
 			<LoaderCircle className="spin" />
 		) : saved.has(t.remote) ? (
-			<DownloadedIcon
-				className="saved"
-				role="img"
-				aria-label={ui.downloaded}
-			/>
+			<DownloadedIcon className="saved" role="img" aria-label={ui.downloaded} />
 		) : null;
 	}
 	function rows(ids, count = limit, record = false) {
@@ -893,13 +896,16 @@ function App() {
 					key={i + "-" + id}
 					className={"row track" + (active ? " active" : "")}
 				>
-					<button
+					<SongTarget
+						label={format(active && now.playing ? "pauseItem" : "playItem", {
+							name: t.name + " · " + t.artist,
+						})}
 						className="main"
-						onClick={() => (active ? toggle() : play(ids, i))}
+						select={() => (active ? toggle() : play(ids, i))}
 					>
 						{!record && <Cover t={t} />}
-						{text(t, collection && badge)}
-					</button>
+						{text(t, collection && badge, true)}
+					</SongTarget>
 					{!collection && badge}
 					{(record || collection) && like(t)}
 					{icon(record ? EllipsisVertical : Ellipsis, w.more, () => setMenu(t))}
@@ -923,19 +929,28 @@ function App() {
 			</h2>
 		);
 	}
-	function tiles(ids, people = false) {
+	function tiles(ids, people = false, yearOnly = false) {
 		return ids.map((id) => {
-			const t = tracks[id];
+			const t = people ? db.artistByKey.get(id) : tracks[id];
 			return (
-				<button
-					className={"tile" + (people ? " person" : "")}
-					key={id}
-					onClick={() => (people ? openArtist(t) : openAlbum(t))}
-				>
-					<Cover t={t} />
-					<strong>{people ? t.artist : t.album}</strong>
-					{!people && <small>{t.artist}</small>}
-				</button>
+				<div className={"tile" + (people ? " person" : "")} key={id}>
+					<button
+						className="tileMain"
+						onClick={() => (people ? openArtist(t) : openAlbum(t))}
+					>
+						{people ? <ArtistPortrait track={t} /> : <Cover t={t} />}
+						<strong>{people ? t.artist : t.album}</strong>
+					</button>
+					{!people && (
+						<small>
+							{yearOnly ? (
+								t.year
+							) : (
+								<Credits track={t} open={openArtist} album />
+							)}
+						</small>
+					)}
+				</div>
 			);
 		});
 	}
@@ -964,6 +979,7 @@ function App() {
 					<FavoriteTracks
 						ids={likes}
 						tracks={tracks}
+						openArtist={openArtist}
 						playingId={now.playing ? current?.id : null}
 						cover={(t) => <Cover t={t} />}
 						badge={downloadBadge}
@@ -1043,6 +1059,7 @@ function App() {
 	function albumView() {
 		const t = tracks[page.record];
 		const artist = t.albumArtist || t.artist;
+		const artistTrack = (t.albumCredits || t.credits)[0];
 		const more = moreAlbums(db, t);
 		const title = w.moreBy + " " + artist;
 		const albumLiked = likedAlbums.has(t.albumKey);
@@ -1060,16 +1077,10 @@ function App() {
 					<Cover t={t} />
 				</div>
 				<h1>{t.album}</h1>
-				<button className="albumBy" onClick={() => openArtist(t)}>
-					<Cover
-						t={
-							tracks[
-								db.artists.find((id) => tracks[id].artistKey === t.artistKey)
-							] || t
-						}
-					/>
-					<strong>{artist}</strong>
-				</button>
+				<div className="albumBy">
+					<ArtistPortrait track={artistTrack} />
+					<Credits track={t} album open={openArtist} />
+				</div>
 				<small>{[w.album, t.year].filter(Boolean).join(" • ")}</small>
 				<div className="albumActions">
 					{t.albumId &&
@@ -1225,6 +1236,7 @@ function App() {
 						grid,
 					])}
 					page={page}
+					artistBack={artistPage && icon(ArrowLeft, ui.back, back, "roundBack")}
 					source={source}
 					grid={grid}
 					db={db}
@@ -1246,6 +1258,7 @@ function App() {
 			</>
 		);
 	}
+	const artistPage = page.kind === "artist" && page.ids?.length > 0;
 	const tabs = [
 		[House, "home"],
 		[Search, "search"],
@@ -1253,7 +1266,7 @@ function App() {
 	];
 	return (
 		<div className="screen">
-			{key !== "home" && key !== "album" && (
+			{key !== "home" && key !== "album" && !artistPage && (
 				<header className="row">
 					<div className="title">
 						{trail.length > 1 && icon(ChevronLeft, ui.back, back)}
@@ -1264,15 +1277,17 @@ function App() {
 						icon(Settings, ui.settings, () => go("settings"))}
 				</header>
 			)}
-			<main
-				key={key}
-				className={
-					key === "album" ? "albumView" : key === "home" ? "homeView" : ""
-				}
-				ref={scroll}
-			>
-				{content()}
-			</main>
+			<ArtistImages mobile load={loadArtistImages} offline={account.offline}>
+				<main
+					key={key}
+					className={
+						key === "album" ? "albumView" : key === "home" ? "homeView" : ""
+					}
+					ref={scroll}
+				>
+					{content()}
+				</main>
+			</ArtistImages>
 			{current && (
 				<div className="mini row">
 					<button className="main" onClick={() => expand(true)}>
@@ -1368,14 +1383,9 @@ function App() {
 						<div className="row info">
 							<div className="meta">
 								<strong>{current.name}</strong>
-								<button
-									className="artistLink"
-									disabled={current.removed}
-									aria-label={w.artist + " · " + current.artist}
-									onClick={() => openArtist(current)}
-								>
-									<small>{current.artist}</small>
-								</button>
+								<small>
+									<Credits track={current} open={openArtist} />
+								</small>
 							</div>
 							{!current.removed && like(current)}
 						</div>

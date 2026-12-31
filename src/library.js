@@ -1,3 +1,4 @@
+import { indexArtists, allCredits } from "./artists.js";
 import { chooseDiscover } from "./discover.js";
 
 function unique(ids, key) {
@@ -83,25 +84,28 @@ export function catalog(
 		]),
 	];
 	const albums = unique(priority, (i) => library[i].albumKey);
-	const artists = unique(priority, (i) => library[i].artistKey);
+	const artistByKey = indexArtists(library, priority);
+	const artists = [...artistByKey.keys()];
 	const initialLists = playlists.map((l) => ({
 		...l,
 		ids: l.items ? toIds(l.items) : [],
 		loaded: !!l.items,
 	}));
+	const artistTracks = (key) =>
+		ids
+			.filter((i) =>
+				allCredits(library[i]).some((person) => person.artistKey === key),
+			)
+			.sort((a, b) => library[b].plays - library[a].plays || trackOrder(a, b));
+	const trackOrder = (a, b) =>
+		(library[a].disc || 1) - (library[b].disc || 1) ||
+		(library[a].number || 0) - (library[b].number || 0);
 	const group = (id, people = false) => {
-		const key = people ? "artistKey" : "albumKey";
+		if (people) return artistTracks(library[id].artistKey);
+		const key = "albumKey";
 		return ids
 			.filter((i) => library[i][key] === library[id][key])
-			.sort((a, b) => {
-				const x = library[a],
-					y = library[b];
-				return (
-					(people ? y.plays - x.plays : 0) ||
-					(x.disc || 1) - (y.disc || 1) ||
-					(x.number || 0) - (y.number || 0)
-				);
-			});
+			.sort(trackOrder);
 	};
 	const genres = unique(ids, (i) => library[i].genre).map((i) => library[i]);
 	return {
@@ -114,6 +118,8 @@ export function catalog(
 		top,
 		albums,
 		artists,
+		artistByKey,
+		artistTracks,
 		newest,
 		initialLists,
 		offline,

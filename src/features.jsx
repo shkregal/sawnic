@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useLocale } from "./locale";
 import { albumIndex, albumResults, albumOrders } from "./albums";
+import { Credits } from "./Credits";
 import { activeLine } from "./lyrics";
 
 function preference(key, values, fallback) {
@@ -208,7 +209,7 @@ export function useAlbumFilter(data, history, reset, enabled) {
 	);
 	return { ids, controls };
 }
-export function Lyrics({ track, elapsed, jump }) {
+export function Lyrics({ track, elapsed, jump, openArtist }) {
 	const { ui } = useLocale();
 	const [state, setState] = useState({ loading: true });
 	const [retry, setRetry] = useState(0);
@@ -250,7 +251,9 @@ export function Lyrics({ track, elapsed, jump }) {
 				<MicVocal size={20} />
 				<div className="meta">
 					<strong>{track.name}</strong>
-					<small>{track.artist}</small>
+					<small>
+						<Credits track={track} open={openArtist} />
+					</small>
 				</div>
 			</div>
 			{state.loading ? (

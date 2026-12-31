@@ -8,6 +8,7 @@ import {
 	RefreshCw,
 	Shuffle,
 } from "lucide-react";
+import { Credits } from "./Credits";
 import { prepareMix } from "./mixRefresh";
 import { useLocale } from "./locale";
 
@@ -98,6 +99,7 @@ export function MixBanner({
 	library,
 	Cover,
 	open,
+	openArtist,
 	refresh,
 	commit,
 	playing,
@@ -161,6 +163,12 @@ export function MixBanner({
 			onPointerMove={move}
 			onPointerUp={end}
 			onPointerCancel={end}
+			onPointerLeave={(e) => {
+				if (!e.currentTarget.querySelector(":focus-visible")) setPreview(null);
+			}}
+			onBlur={(e) => {
+				if (!e.currentTarget.contains(e.relatedTarget)) setPreview(null);
+			}}
 			onLostPointerCapture={end}
 			onDragStart={(e) => e.preventDefault()}
 			onClick={(e) => {
@@ -186,7 +194,7 @@ export function MixBanner({
 					<span className={track ? "hiddenCopy" : ""}>{ui[mix.descKey]}</span>
 					{track && (
 						<span className="previewTrack">
-							<b>{track.name}</b> · {track.artist}
+							<b>{track.name}</b> · <Credits track={track} open={openArtist} />
 						</span>
 					)}
 				</p>
@@ -246,11 +254,9 @@ export function MixBanner({
 									onPointerEnter={(e) => {
 										if (e.pointerType === "mouse" && !drag.current) focus();
 									}}
-									onPointerLeave={() => setPreview(null)}
 									onFocus={(e) => {
 										if (e.currentTarget.matches(":focus-visible")) focus();
 									}}
-									onBlur={() => setPreview(null)}
 									onClick={() => play(slot)}
 								>
 									<Cover n={t.art} loading="eager" />

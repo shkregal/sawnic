@@ -459,6 +459,9 @@ main {
 	visibility: hidden;
 }
 .previewTrack {
+	display: flex;
+	align-items: baseline;
+	gap: 0.3em;
 	position: absolute;
 	inset: 0;
 	color: #fff;
@@ -466,6 +469,14 @@ main {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	animation: appear 0.18s ease-out;
+}
+.previewTrack b {
+	max-width: 55%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.hero .previewTrack .creditName:is(:hover, :focus-visible) {
+	color: white;
 }
 .kicker {
 	gap: 8px;
@@ -839,6 +850,22 @@ h2 {
 .tile small {
 	margin-top: 3px;
 }
+.tile.artist .tileMain:is(:hover, :focus-visible) strong {
+	color: var(--active);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+.tile small:has(.multiple) {
+	display: flex;
+	gap: 0.18em;
+	font-size: 12px;
+}
+.tile small .creditLinks.multiple,
+.current .creditLinks.multiple,
+.previewTrack .creditLinks.multiple {
+	display: flex;
+	gap: 0.25em;
+}
 .pop {
 	position: absolute;
 	right: 10px;
@@ -1056,16 +1083,6 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 }
 .drawer .meta {
 	flex: 1;
-}
-.nowArtist {
-	color: var(--muted);
-	overflow-wrap: anywhere;
-}
-.nowArtist:is(:hover, :focus-visible),
-.current .nowArtist:is(:hover, :focus-visible) small {
-	color: inherit;
-	text-decoration: underline;
-	text-underline-offset: 2px;
 }
 .drawer p,
 .drawer .section-title:not(:first-child) {
@@ -1554,7 +1571,8 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 		font-size: 13px;
 	}
 	.meta small,
-	.tile small {
+	.tile small,
+	.tile small:has(.multiple) {
 		font-size: 11px;
 	}
 	.section-title {
@@ -1737,9 +1755,21 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 	font-size: 14px;
 	padding: 6px 12px;
 }
-.language select {
+.languagePicker {
 	margin-left: auto;
-	padding: 7px 10px;
+	position: relative;
+}
+.languagePicker > svg {
+	position: absolute;
+	right: 12px;
+	top: 50%;
+	transform: translateY(-50%);
+	color: var(--muted);
+	pointer-events: none;
+}
+.language select {
+	appearance: none;
+	padding: 7px 36px 7px 12px;
 	font: inherit;
 	color: inherit;
 	background: #262628;
@@ -2261,11 +2291,11 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 .trackGlyph.lucide-play path {
 	transform: translateX(1px);
 }
-.track:is(:hover, :has(.trackmain:focus-visible)) .trackGlyph {
+.track:is(:hover, :has(.trackmain .songHit:focus-visible)) .trackGlyph {
 	opacity: 1;
 }
-.track:is(:hover, :has(.trackmain:focus-visible)) .equalizer,
-.track:is(:hover, :has(.trackmain:focus-visible)) .num,
+.track:is(:hover, :has(.trackmain .songHit:focus-visible)) .equalizer,
+.track:is(:hover, :has(.trackmain .songHit:focus-visible)) .num,
 .track:has(.equalizer) .num {
 	visibility: hidden;
 }
@@ -2273,7 +2303,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 	color: white;
 }
 .trackLead:has(.equalizer) .trackAction,
-.track:is(:hover, :has(.trackmain:focus-visible)) .trackAction {
+.track:is(:hover, :has(.trackmain .songHit:focus-visible)) .trackAction {
 	background: #0009;
 }
 .trackLead .equalizer {
@@ -2291,6 +2321,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 }
 /* Preferences */
 .drawer.settingsDrawer {
+	scrollbar-gutter: stable;
 	width: min(498px, 100%);
 	padding: 24px;
 }

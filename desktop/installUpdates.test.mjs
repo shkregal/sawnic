@@ -77,3 +77,71 @@ test("An invalid or changed offer can never restart the app", async () => {
 	await assert.rejects(installer.install("v0.5.4"));
 	await assert.rejects(installationManager(null, () => {}).install("v0.5.4"));
 });
+
+function mockUpdate() {
+	const updater = new EventEmitter();
+	updater.checkForUpdates = async () => ({
+		isUpdateAvailable: true,
+		updateInfo: {
+			version: "0.6.2",
+			files: [
+				{ url: "Sawnic.AppImage", sha512: Buffer.alloc(64).toString("base64") },
+			],
+		},
+	});
+	updater.downloadUpdate = async () => {};
+	updater.quitAndInstall = () => {};
+	return updater;
+}
+
+test("A transient interrupted download recovers without flashing an installation failure", async () => {
+	const updater = mockUpdate(),
+		states = [];
+	let attempts = 0,
+		restarts = 0;
+	updater.downloadUpdate = async () => {
+		if (++attempts > 1) return;
+		const err = Object.assign(new Error("network"), { code: "ECONNRESET" });
+		updater.emit("error", err);
+		throw err;
+	};
+	updater.quitAndInstall = () => restarts++;
+	const installer = installationManager(updater, (s) => states.push(s));
+	await installer.offer("v0.6.2");
+	await installer.install("v0.6.2");
+	assert.equal(attempts, 2);
+	assert.equal(restarts, 1);
+	assert.deepEqual(states, ["downloading", "installing"]);
+});
+test("A failed installer cannot leave a stale prepared file for the next try", async () => {
+	const updater = mockUpdate();
+	let downloads = 0,
+		starts = 0;
+	const states = [];
+	updater.downloadUpdate = async () => {
+		downloads++;
+	};
+	updater.quitAndInstall = () => {
+		if (++starts === 1) updater.emit("error", new Error("could not launch"));
+	};
+	const installer = installationManager(updater, (s) => states.push(s));
+	await installer.offer("v0.6.2");
+	await assert.rejects(installer.install("v0.6.2"));
+	assert.equal(states.at(-1), "failed");
+	await installer.install("v0.6.2");
+	assert.equal(downloads, 2);
+	assert.equal(starts, 2);
+});
+test("No retry or restart on checksum failures", async () => {
+	const updater = mockUpdate();
+	let attempts = 0;
+	updater.downloadUpdate = async () => {
+		attempts++;
+		throw new Error("checksum");
+	};
+	updater.quitAndInstall = () => assert.fail("unexpected restart");
+	const installer = installationManager(updater, () => {});
+	await installer.offer("v0.6.2");
+	await assert.rejects(installer.install("v0.6.2"));
+	assert.equal(attempts, 1);
+});

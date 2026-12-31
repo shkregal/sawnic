@@ -1,3 +1,5 @@
+import { Credits, SongTarget } from "./Credits";
+import { ArtistImages, ArtistPortrait, ArtistProfile } from "./Artist";
 import { FavoriteTracks, Levels } from "./FavoriteTracks";
 import { SidebarLayout } from "./SidebarLayout";
 import { Transition } from "./Transition";
@@ -224,18 +226,23 @@ function Shelf({ title, ids, people, onSelect, onPlay }) {
 		</section>
 	);
 }
-function Tile({ people, id, onSelect, onPlay }) {
+function Tile({ people, id, onSelect, onPlay, yearOnly }) {
 	const { format } = useLocale();
-	const t = useContext(Catalog)[id];
+	const { all, artistByKey, openArtist } = useContext(Catalog);
+	const t = people ? artistByKey.get(id) : all[id];
 	return (
 		<div className={"tile " + (people ? "artist" : "")}>
 			<button className="tileMain" onClick={() => onSelect(id)}>
-				<Cover n={t.art} />
+				{people ? <ArtistPortrait track={t} /> : <Cover n={t.art} />}
 				<strong>{people ? t.artist : t.album}</strong>
-				{!people && (
-					<small>{[t.artist, t.year].filter(Boolean).join(" · ")}</small>
-				)}
 			</button>
+			{!people && (
+				<small title={yearOnly ? undefined : t.albumArtist || t.artist}>
+					{!yearOnly && <Credits track={t} open={openArtist} album />}
+					{!yearOnly && t.year ? " · " : ""}
+					{t.year}
+				</small>
+			)}
 			<Icon
 				cls="pop"
 				label={format("playItem", { name: people ? t.artist : t.album })}
@@ -587,7 +594,12 @@ function App({ data: initialData, account, logout, setAccount }) {
 	const [kind, ...parts] = page.split("/"),
 		key = parts.join("/");
 	const pageMix = mixList.find((m) => m.kind === Number(key)) ?? mixList[0];
-	const album = kind === "album" || kind === "artist" ? all[key] : null;
+	const album =
+		kind === "album"
+			? all[key]
+			: kind === "artist"
+				? data.artistByKey.get(key)
+				: null;
 	const list = kind === "list" ? lists[key] : null;
 	const browse = useBrowse(
 		data,
@@ -603,7 +615,9 @@ function App({ data: initialData, account, logout, setAccount }) {
 	const content = useMemo(
 		() =>
 			album
-				? data.group(album.id, kind === "artist")
+				? kind === "artist"
+					? data.artistTracks(key)
+					: data.group(album.id)
 				: list
 					? (browse.ids ?? list.ids)
 					: station
@@ -639,6 +653,9 @@ function App({ data: initialData, account, logout, setAccount }) {
 		setMenu(null);
 		setPanel("");
 		setMobile(false);
+	}
+	function openArtist(person) {
+		go("artist/" + person.artistKey);
 	}
 	function go(p) {
 		setLimit(100);
@@ -1261,13 +1278,12 @@ function App({ data: initialData, account, logout, setAccount }) {
 										<GripVertical size={17} />
 									</button>
 								)}
-								<button
+								<SongTarget
 									className="trackmain"
-									aria-label={format(
-										active && playing ? "pauseItem" : "playItem",
-										{ name: t.name + " · " + t.artist },
-									)}
-									onClick={() =>
+									label={format(active && playing ? "pauseItem" : "playItem", {
+										name: t.name + " · " + t.artist,
+									})}
+									select={() =>
 										mode === "queue"
 											? playQueue({ ...playback, index: index + i + 1 })
 											: mode === "mini"
@@ -1284,10 +1300,10 @@ function App({ data: initialData, account, logout, setAccount }) {
 										<strong>{t.name}</strong>
 										<small className="trackArtist">
 											{downloaded(t, 14)}
-											<span>{t.artist}</span>
+											<Credits track={t} open={openArtist} />
 										</small>
 									</span>
-								</button>
+								</SongTarget>
 								<button
 									className="albumlink"
 									onClick={() => go("album/" + t.id)}
@@ -1337,6 +1353,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 					<FavoriteTracks
 						ids={fav}
 						tracks={all}
+						openArtist={openArtist}
 						playingId={playing ? current.id : null}
 						cover={(t) => <Cover n={t.art} />}
 						badge={(t) => downloaded(t, 14)}
@@ -1376,7 +1393,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 				title={ui[section]}
 				ids={(section === "recent" ? recentShelf : base[section]).slice(0, 30)}
 				people={people}
-				onPlay={(id) => play(data.group(id, people))}
+				onPlay={(id) => play(people ? data.artistTracks(id) : data.group(id))}
 				onSelect={(id) => {
 					if (id === undefined && section === "recent")
 						setShowRecentAlbums(true);
@@ -1410,6 +1427,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 					library={all}
 					Cover={Cover}
 					open={() => go("mix/" + mix.kind)}
+					openArtist={openArtist}
 					refresh={refreshMix}
 					commit={commitMix}
 					playing={playing && activeMix}
@@ -1458,101 +1476,126 @@ function App({ data: initialData, account, logout, setAccount }) {
 				page === "new",
 			people = page === "artists";
 		const batch = !grid && openCollection();
+		const actions = !grid && !!content.length && (
+			<div className="row collectionActions">
+				<button className="primary" onClick={() => play(content)}>
+					<Play size={18} fill="currentColor" />
+					{ui.play}
+				</button>
+				<Icon
+					icon={Shuffle}
+					label={ui.shuffle}
+					onClick={() => play(content, null, true)}
+				/>
+				{batch && (
+					<DownloadButton
+						key={batch.key}
+						compact
+						className="saveCollection"
+						batch={batch}
+						ui={ui}
+						notify={notify}
+					/>
+				)}
+				{kind !== "artist" && (
+					<small>{quantity("trackCount", content.length)}</small>
+				)}
+			</div>
+		);
 		return (
 			<div className="page">
-				<div className={album ? "pagehead albumHead" : "pagehead"}>
-					{station && <Cover n={all[station.seed].art} />}
-					{(album || kind === "mix") && (
-						<Cover
-							n={album ? album.art : library[pageMix.ids[pageMix.slots[0]]].art}
-						/>
-					)}
-					<div>
-						<h1>{pageTitle}</h1>
-						{page === "recent" && (
-							<RecentSwitch
-								ui={ui}
-								albums={showRecentAlbums}
-								onChange={(albums) => {
-									setShowRecentAlbums(albums);
-									setLimit(100);
-									main.current.scrollTop = 0;
-								}}
+				{kind === "artist" && album ? (
+					<ArtistProfile
+						track={album}
+						ids={content}
+						tracks={library}
+						{...{ ui, quantity, actions }}
+						renderAlbums={(ids) =>
+							ids.map((id) => (
+								<Tile
+									key={id}
+									id={id}
+									yearOnly
+									onSelect={(id) => go("album/" + id)}
+									onPlay={(id) => play(data.group(id))}
+								/>
+							))
+						}
+					/>
+				) : (
+					<div className={album ? "pagehead albumHead" : "pagehead"}>
+						{station && <Cover n={all[station.seed].art} />}
+						{(album || kind === "mix") && (
+							<Cover
+								n={
+									album ? album.art : library[pageMix.ids[pageMix.slots[0]]].art
+								}
 							/>
 						)}
-						{station && (
-							<>
-								<p>
-									{all[station.seed].name} · {all[station.seed].artist}
-								</p>
+						<div>
+							<h1>{pageTitle}</h1>
+							{page === "recent" && (
+								<RecentSwitch
+									ui={ui}
+									albums={showRecentAlbums}
+									onChange={(albums) => {
+										setShowRecentAlbums(albums);
+										setLimit(100);
+										main.current.scrollTop = 0;
+									}}
+								/>
+							)}
+							{station && (
+								<>
+									<p>
+										{all[station.seed].name} ·{" "}
+										<Credits track={all[station.seed]} open={openArtist} />
+									</p>
+									<div className="row playlistActions">
+										<Icon
+											icon={RefreshCw}
+											label={ui.refreshRadio}
+											disabled={station.loading}
+											onClick={() => startRadio(station.seed, true)}
+										/>
+										<Icon
+											icon={ListPlus}
+											label={ui.saveRadio}
+											disabled={station.loading}
+											onClick={() => {
+												setPicked(station);
+												togglePanel("saveRadio");
+											}}
+										/>
+									</div>
+								</>
+							)}
+							{list?.key && !list.hidden && !list.readonly && (
 								<div className="row playlistActions">
 									<Icon
-										icon={RefreshCw}
-										label={ui.refreshRadio}
-										disabled={station.loading}
-										onClick={() => startRadio(station.seed, true)}
+										icon={Pencil}
+										label={ui.renameList}
+										size={16}
+										onClick={() => togglePanel("rename")}
 									/>
 									<Icon
-										icon={ListPlus}
-										label={ui.saveRadio}
-										disabled={station.loading}
-										onClick={() => {
-											setPicked(station);
-											togglePanel("saveRadio");
-										}}
+										icon={Trash2}
+										label={ui.deleteList}
+										size={16}
+										onClick={() => togglePanel("delete")}
 									/>
 								</div>
-							</>
-						)}
-						{list?.key && !list.hidden && !list.readonly && (
-							<div className="row playlistActions">
-								<Icon
-									icon={Pencil}
-									label={ui.renameList}
-									size={16}
-									onClick={() => togglePanel("rename")}
-								/>
-								<Icon
-									icon={Trash2}
-									label={ui.deleteList}
-									size={16}
-									onClick={() => togglePanel("delete")}
-								/>
-							</div>
-						)}
-						{album && (
-							<p>
-								{kind === "artist"
-									? quantity("trackCount", content.length)
-									: [album.artist, album.year].filter(Boolean).join(" · ")}
-							</p>
-						)}
-						{!grid && !!content.length && (
-							<div className="row collectionActions">
-								<button className="primary" onClick={() => play(content)}>
-									<Play size={18} fill="currentColor" />
-									{ui.play}
-								</button>
-								<Icon
-									icon={Shuffle}
-									label={ui.shuffle}
-									onClick={() => play(content, null, true)}
-								/>
-								{batch && (
-									<DownloadButton
-										key={batch.key}
-										compact
-										className="saveCollection"
-										batch={batch}
-										ui={ui}
-										notify={notify}
-									/>
-								)}
-								<small>{quantity("trackCount", content.length)}</small>
-							</div>
-						)}
+							)}
+							{album && (
+								<p>
+									<Credits track={album} open={openArtist} album />
+									{album.year ? " · " + album.year : ""}
+								</p>
+							)}
+							{actions}
+						</div>
 					</div>
-				</div>
+				)}
 				{(!list || list.loaded) && browse.controls}
 				{page === "albums" && albumFilter.controls}
 				{browse.controls &&
@@ -1581,7 +1624,9 @@ function App({ data: initialData, account, logout, setAccount }) {
 								key={id}
 								{...{ id, people }}
 								onSelect={(id) => go((people ? "artist/" : "album/") + id)}
-								onPlay={(id) => play(data.group(id, people))}
+								onPlay={(id) =>
+									play(people ? data.artistTracks(id) : data.group(id))
+								}
 							/>
 						))}
 					</div>
@@ -1632,7 +1677,9 @@ function App({ data: initialData, account, logout, setAccount }) {
 						<Cover n={current.art} />
 						<div className="meta">
 							<strong>{current.name}</strong>
-							<small>{current.artist}</small>
+							<small>
+								<Credits track={current} open={openArtist} />
+							</small>
 						</div>
 						<Icon icon={X} label={ui.close} onClick={close} />
 					</div>
@@ -1716,6 +1763,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 				)}
 				{panel === "lyrics" && (
 					<Lyrics
+						openArtist={openArtist}
 						key={current.remote}
 						track={current}
 						elapsed={elapsed}
@@ -1779,12 +1827,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 							{current.name}
 						</Title>
 						<p>
-							<button
-								className="nowArtist"
-								onClick={() => go("artist/" + current.id)}
-							>
-								{current.artist}
-							</button>
+							<Credits track={current} open={openArtist} />
 						</p>
 						<p>{current.album}</p>
 						<button className="link" onClick={() => togglePanel("lyrics")}>
@@ -1939,7 +1982,9 @@ function App({ data: initialData, account, logout, setAccount }) {
 		</div>
 	);
 	return (
-		<Catalog.Provider value={all}>
+		<Catalog.Provider
+			value={{ all, artistByKey: data.artistByKey, openArtist }}
+		>
 			<SidebarLayout
 				className={(mobile ? "mobile " : "") + (dense ? "dense" : "")}
 				onClick={() => setMenu(null)}
@@ -2151,7 +2196,12 @@ function App({ data: initialData, account, logout, setAccount }) {
 						if (panel) close();
 					}}
 				>
-					{page === "home" ? home() : view()}
+					<ArtistImages
+						load={window.sawnic.artistImages}
+						offline={data.offline}
+					>
+						{page === "home" ? home() : view()}
+					</ArtistImages>
 				</main>
 				{mobile && (
 					<button className="scrim" onClick={close} aria-label={ui.closeMenu} />
@@ -2174,12 +2224,9 @@ function App({ data: initialData, account, logout, setAccount }) {
 								<button onClick={() => togglePanel("now")}>
 									<strong>{current.name}</strong>
 								</button>
-								<button
-									className="nowArtist"
-									onClick={() => go("artist/" + current.id)}
-								>
-									<small>{current.artist}</small>
-								</button>
+								<small>
+									<Credits track={current} open={openArtist} />
+								</small>
 							</div>
 						</div>
 						{sleep.active && (

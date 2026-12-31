@@ -55,6 +55,7 @@ contextBridge.exposeInMainWorld("sawnic", {
 	reportPlay: (id, submission) =>
 		ipcRenderer.invoke("report-play", id, submission),
 	star: (id, value) => ipcRenderer.invoke("star", id, value),
+	artistImages: () => ipcRenderer.invoke("artist-images"),
 	discover: (id) => ipcRenderer.invoke("discover", id),
 	similar: (artist) => ipcRenderer.invoke("similar", artist),
 	playlist: (id) => ipcRenderer.invoke("playlist", id),

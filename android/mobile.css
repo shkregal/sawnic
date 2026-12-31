@@ -580,16 +580,6 @@ nav button.active {
 .icon.casting {
 	color: var(--accent);
 }
-.artistLink {
-	max-width: 100%;
-	min-height: 40px;
-	margin-bottom: -9px;
-	justify-content: flex-start;
-	font-weight: 500;
-}
-.artistLink:active small {
-	color: var(--accent);
-}
 .playerPanel {
 	height: min(90vw, 42vh, 480px);
 	min-height: 176px;

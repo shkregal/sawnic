@@ -1,3 +1,4 @@
+import { ArtistProfile } from "../src/Artist";
 import { useMemo, useState } from "react";
 import {
 	ArrowDown,
@@ -42,6 +43,7 @@ const choices = {
 
 export function Collection({
 	page,
+	artistBack,
 	source,
 	grid,
 	db,
@@ -156,7 +158,9 @@ export function Collection({
 	}
 	function reset() {
 		setLimit(60);
-		scroll.current.scrollTop = 0;
+		if (artistBack)
+			scroll.current.querySelector(".artistSongs")?.scrollIntoView();
+		else scroll.current.scrollTop = 0;
 	}
 	function choose(value) {
 		saveSort({ order: value, reverse: false });
@@ -178,25 +182,70 @@ export function Collection({
 			? ui.search
 			: ui.searchCollection;
 	const count = quantity("trackCount", ids.length);
+	const download = (
+		<>
+			{batch && (
+				<DownloadButton
+					key={batch.key}
+					compact
+					className="collectionDownload"
+					batch={batch}
+					ui={ui}
+					notify={notify}
+				/>
+			)}
+			{batch?.working && (
+				<small role="status">{files.waiting || batch.label}</small>
+			)}
+		</>
+	);
+	const playback = !grid && (
+		<>
+			<button
+				className="icon collectionShuffle"
+				disabled={!ids.length}
+				aria-label={ui.shuffleMix}
+				onClick={() => play(ids, null)}
+			>
+				<Shuffle size={22} />
+			</button>
+			<button
+				className="icon albumPlay"
+				aria-label={ui.play}
+				disabled={!ids.length}
+				onClick={() => play(ids)}
+			>
+				<Play />
+			</button>
+		</>
+	);
 	return (
 		<>
-			{!grid && !!source.length && section !== "search" && (
-				<div className="collectionInfo">
-					<small>{count}</small>
-					{batch && (
-						<DownloadButton
-							key={batch.key}
-							compact
-							className="collectionDownload"
-							batch={batch}
-							ui={ui}
-							notify={notify}
-						/>
-					)}
-					{batch?.working && (
-						<small role="status">{files.waiting || batch.label}</small>
-					)}
-				</div>
+			{artistBack ? (
+				<ArtistProfile
+					track={db.artistByKey.get(page.groupId)}
+					ids={source}
+					tracks={db.library}
+					ui={ui}
+					quantity={quantity}
+					back={artistBack}
+					actions={
+						<div className="row artistActions">
+							{download}
+							{playback}
+						</div>
+					}
+					renderAlbums={(albums) => tiles(albums, false, true)}
+				/>
+			) : (
+				!grid &&
+				!!source.length &&
+				section !== "search" && (
+					<div className="collectionInfo">
+						<small>{count}</small>
+						{download}
+					</div>
+				)
 			)}
 			{(options || !grid) && (
 				<div className="collectionTools">
@@ -232,26 +281,7 @@ export function Collection({
 					{section === "search" && (
 						<small>{quantity("trackCount", ids.length)}</small>
 					)}
-					{!grid && (
-						<>
-							<button
-								className="icon collectionShuffle"
-								disabled={!ids.length}
-								aria-label={ui.shuffleMix}
-								onClick={() => play(ids, null)}
-							>
-								<Shuffle size={22} />
-							</button>
-							<button
-								className="icon albumPlay"
-								aria-label={ui.play}
-								disabled={!ids.length}
-								onClick={() => play(ids)}
-							>
-								<Play />
-							</button>
-						</>
-					)}
+					{!artistBack && playback}
 				</div>
 			)}
 			{(section === "new" || order === "byGenre") && (
