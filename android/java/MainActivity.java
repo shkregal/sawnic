@@ -259,7 +259,7 @@ public final class MainActivity extends Activity {
                     reply(seq,"",result);
                 }catch(Exception e){
                     String error=String.valueOf(e.getMessage());
-                    reply(seq,Arrays.asList("login","empty","address","api","downloadNetwork").contains(error)?error:"offline",null);
+                    reply(seq,Arrays.asList("login","empty","address","api","downloadNetwork","changed","duplicateList").contains(error)?error:"offline",null);
                 }
             });
         }
@@ -325,16 +325,7 @@ public final class MainActivity extends Activity {
                 });
                 break;
             case "speed":
-                SharedPreferences.Editor edit=lib.prefs.edit();
-                {
-                    float rate=(float)args.getDouble("speed");
-                    if(!lib.tracks.containsKey(id)||!(rate>=0.5f&&rate<=2f))throw new IOException();
-                    String speedKey=SoundSettings.rateKey(lib.options,"speed",id);
-                    String pitchKey=SoundSettings.rateKey(lib.options,"preserve",id);
-                    if(rate==1f)edit.remove(speedKey);else edit.putFloat(speedKey,rate);
-                    if(args.getBoolean("preserve"))edit.putBoolean(pitchKey,true);else edit.remove(pitchKey);
-                }
-                edit.apply();
+                SoundSettings.saveSpeed(lib,args);
                 runOnUiThread(()->{
                     Playback p=Playback.instance;
                     if(p!=null && lib==Library.active)p.updateSpeed();

@@ -1,8 +1,11 @@
+import { SelectField } from "../src/SelectField";
+import { TrackWindow } from "../src/TrackWindow";
+import { trackBatch } from "../src/trackRange.js";
 import { qualityLabel } from "../src/quality";
 import { useChart, PlayCount } from "../src/Charts";
 import { AlbumLink, Credits, SongTarget } from "../src/Credits";
 import { ArtistImages, ArtistPortrait } from "../src/Artist";
-import { PlaylistDialog } from "../src/PlaylistDialog";
+import { PlaylistActionDialog, PlaylistDialog } from "../src/PlaylistDialog";
 import { FavoriteTracks, PlayIndicator } from "../src/FavoriteTracks";
 import { usePlayerSwipe } from "./usePlayerSwipe";
 import { Storage } from "../src/Storage";
@@ -46,6 +49,7 @@ import {
 	Users,
 	Music2,
 	LogOut,
+	Pencil,
 	Trash2,
 	Gauge,
 	Moon,
@@ -313,7 +317,7 @@ function App() {
 		[account, setAccount] = useState(null);
 	const [trail, setTrail] = useState([{ key: "home" }]),
 		[sorting, setSorting] = useState(false),
-		[limit, setLimit] = useState(60);
+		[limit, setLimit] = useState(trackBatch);
 	const [now, setNow] = useState({}),
 		[expanded, expand] = useState(false),
 		[panel, setPanel] = useState(null),
@@ -356,11 +360,7 @@ function App() {
 	function settings(patch) {
 		const next = { ...options, ...patch };
 		setAccount((prev) => ({ ...prev, options: next }));
-		const request =
-			patch.sameSpeed && current && !current.removed
-				? { ...next, copySpeedFrom: current.remote }
-				: next;
-		call("options", request).catch(() => notify(ui.storageError));
+		call("options", next).catch(() => notify(ui.storageError));
 	}
 	async function refreshLibrary(force = false) {
 		if (!account || syncing.current) return;
@@ -509,7 +509,7 @@ function App() {
 	function reset() {
 		document.activeElement?.blur();
 		setSorting(false);
-		setLimit(60);
+		setLimit(trackBatch);
 		if (scroll.current) scroll.current.scrollTop = 0;
 		setMenu(null);
 		setPanel(null);
@@ -520,8 +520,8 @@ function App() {
 		setTrail((old) => [...(root ? [] : old), { key, ...details }]);
 	}
 	function back() {
-		if (draft) {
-			document.querySelector(".playlistDialog")
+		if (draft || menu?.playlistAction) {
+			document.querySelector(".playlistDialog, .playlistActionDialog")
 				?.dispatchEvent(new Event("cancel", { cancelable: true }));
 			return true;
 		}
@@ -616,14 +616,14 @@ function App() {
 		if (now.error) notify(ui.playFailed);
 	}, [now.error]);
 	const langSelect = (
-		<select
+		<SelectField
 			aria-label={ui.language}
 			value={lang}
 			onChange={(e) => language(e.target.value)}
 		>
 			<option value="en">English</option>
 			<option value="ru">Русский</option>
-		</select>
+		</SelectField>
 	);
 	if (!account)
 		return (
@@ -911,12 +911,20 @@ function App() {
 			<DownloadedIcon className="saved" role="img" aria-label={ui.downloaded} />
 		) : null;
 	}
-	function rows(ids, count = limit, record = false, counts) {
+	function rows(ids, end, record = false, counts, start = 0) {
 		const showPlay = key === "top" || (key === "home" && ids === db.top);
-		let occurrence = 0;
-		return ids.slice(0, count).map((id, i) => {
-			const t = tracks[id],
-				active = t.remote === now.id && occurrence++ === (now.occurrence ?? 0);
+		// Duplicate entries in a playlist keep their absolute occurrence.
+		const visible = ids.slice(start, end);
+		let activeIndex = -1;
+		if (current && !current.removed && visible.includes(current.id)) {
+			for (let n = 0; n <= (now.occurrence ?? 0); n++) {
+				activeIndex = ids.indexOf(current.id, activeIndex + 1);
+				if (activeIndex < 0) break;
+			}
+		}
+		return visible.map((id, offset) => {
+			const i = start + offset;
+			const t = tracks[id], active = i === activeIndex;
 			const badge = downloadBadge(t);
 			const collection = key === "fav" || !!page.listKey;
 			return (
@@ -1116,6 +1124,44 @@ function App() {
 			notify(duplicate ? ui.alreadyAdded : format("addedTo", { name: list.title }));
 		}
 	}
+	async function renamePlaylist(list, name) {
+		const token = session.current;
+		const updated = await call("playlistChange", {
+			action: "rename",
+			key: list.key,
+			previousName: list.title,
+			name,
+		});
+		if (token !== session.current) return;
+		listRevision.current++;
+		files.renamePlaylist(list.key, updated.title);
+		setAccount((prev) => ({
+			...prev,
+			playlists: prev.playlists.map((l) => l.key === list.key ? updated : l),
+		}));
+		setTrail((old) =>
+			old.map((p) => p.listKey === list.key ? { ...p, title: updated.title } : p),
+		);
+		setMenu(null);
+		notify(ui.playlistUpdated);
+	}
+	async function deletePlaylist(list) {
+		const token = session.current;
+		await call("playlistChange", {
+			action: "delete",
+			key: list.key,
+			name: list.title,
+		});
+		if (token !== session.current) return;
+		listRevision.current++;
+		files.forgetPlaylist(list.key);
+		setAccount((prev) => ({
+			...prev,
+			playlists: prev.playlists.filter((l) => l.key !== list.key),
+		}));
+		go("library", {}, true);
+		notify(ui.playlistDeleted);
+	}
 	async function openPlaylist(l) {
 		try {
 			const items = l.items ?? (await call("playlist", { id: l.key }));
@@ -1200,12 +1246,9 @@ function App() {
 						"albumPlay",
 					)}
 				</div>
-				{rows(page.ids, limit, true)}
-				{page.ids.length > limit && (
-					<button className="more" onClick={() => setLimit((n) => n + 80)}>
-						{ui.showMore}
-					</button>
-				)}
+				<TrackWindow count={page.ids.length}>
+					{(start, end) => rows(page.ids, end, true, undefined, start)}
+				</TrackWindow>
 				<div className="albumTotal">
 					{[
 						quantity("trackCount", page.ids.length),
@@ -1304,7 +1347,7 @@ function App() {
 						albums={showRecentAlbums}
 						onChange={(albums) => {
 							setShowRecentAlbums(albums);
-							setLimit(60);
+							setLimit(trackBatch);
 							scroll.current.scrollTop = 0;
 						}}
 					/>
@@ -1344,6 +1387,13 @@ function App() {
 		);
 	}
 	const artistPage = page.kind === "artist" && page.ids?.length > 0;
+	const editableList =
+		page.listKey &&
+		!page.readonly &&
+		!account.offline &&
+		playlists.find(
+			(l) => l.key === page.listKey && l.title === page.title && !l.readonly,
+		);
 	const tabs = [
 		[House, "home"],
 		[Search, "search"],
@@ -1358,6 +1408,16 @@ function App() {
 						<h1>{page.title || ui[key]}</h1>
 					</div>
 					{account.offline && <small>{w.offline}</small>}
+					{editableList && (
+						<button
+							className="icon playlistOptions"
+							aria-label={ui.playlistOptions}
+							aria-expanded={!!menu?.playlist}
+							onClick={() => setMenu({ playlist: editableList })}
+						>
+							<Ellipsis />
+						</button>
+					)}
 					{key !== "settings" &&
 						icon(Settings, ui.settings, () => go("settings"))}
 				</header>
@@ -1511,8 +1571,45 @@ function App() {
 					</div>
 				)}
 			</Transition>
+			{(menu?.playlistAction === "rename" || menu?.playlistAction === "delete") && (
+				<PlaylistActionDialog
+					action={menu.playlistAction}
+					list={menu.playlist}
+					lists={playlists}
+					{...{ ui, format }}
+					submit={
+						menu.playlistAction === "delete"
+							? () => deletePlaylist(menu.playlist)
+							: (name) => renamePlaylist(menu.playlist, name)
+					}
+					close={() => setMenu(null)}
+				/>
+			)}
+			{menu?.playlist && !menu.playlistAction && (
+				<div className="shade playlistPopup" onClick={back}>
+					<div
+						role="group"
+						aria-label={ui.playlistOptions}
+						onClick={(event) => event.stopPropagation()}
+					>
+						<button
+							aria-haspopup="dialog"
+							onClick={() => setMenu({ ...menu, playlistAction: "rename" })}
+						>
+							<Pencil size={19} /> {ui.renameList}
+						</button>
+						<button
+							className="deleteOption"
+							aria-haspopup="dialog"
+							onClick={() => setMenu({ ...menu, playlistAction: "delete" })}
+						>
+							<Trash2 size={19} /> {ui.deleteList}
+						</button>
+					</div>
+				</div>
+			)}
 			<Transition>
-				{menu && (
+				{menu && !menu.playlist && (
 					<div className="shade" onClick={back}>
 						<section onClick={(e) => e.stopPropagation()}>
 							<div className="main">

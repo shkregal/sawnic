@@ -315,13 +315,66 @@ final class Library {
             .put("readonly",readonly);
     }
 
+    private JSONObject editablePlaylist(String key,String title,String newName)throws Exception{
+        if(key.isEmpty()||key.length()>512)throw new IOException("api");
+        if(newName!=null&&(newName.isEmpty()||newName.length()>100||newName.equals(title)))
+            throw new IOException("api");
+        // Check the confirmed ID, name and ownership against current server data.
+        JSONArray lists=api("getPlaylists").getJSONObject("playlists").optJSONArray("playlist");
+        JSONObject current=null;
+        if(lists!=null)for(int i=0;i<lists.length();i++){
+            JSONObject list=lists.getJSONObject(i);
+            if(key.equals(list.getString("id")))current=playlistInfo(list);
+            else if(newName!=null&&newName.equalsIgnoreCase(list.getString("name").trim()))
+                throw new IOException("duplicateList");
+        }
+        if(current==null||!title.equals(current.getString("title"))||current.getBoolean("readonly"))
+            throw new IOException("changed");
+        return current;
+    }
+
+    private synchronized void updateCachedPlaylist(String key,JSONObject updated)throws JSONException{
+        // Keep the startup cache in sync even if the playlist endpoint is unavailable next time.
+        JSONArray lists=metadata.optJSONArray("playlists");
+        if(lists==null)return;
+        for(int i=0;i<lists.length();i++){
+            JSONObject list=lists.optJSONObject(i);
+            if(list!=null&&key.equals(list.optString("key"))){
+                if(updated==null)lists.remove(i);
+                else lists.put(i,updated);
+                cache.write(catalog,metadata,revision,savedAt);
+                return;
+            }
+        }
+        if(updated!=null){
+            lists.put(updated);
+            cache.write(catalog,metadata,revision,savedAt);
+        }
+    }
+
     JSONObject playlistChange(JSONObject change)throws Exception{
+        if(offline)throw new IOException();
+        String action=change.getString("action");
+        if("delete".equals(action)){
+            String key=change.getString("key");
+            editablePlaylist(key,change.getString("name"),null);
+            api("deletePlaylist","id",key);
+            updateCachedPlaylist(key,null);
+            return new JSONObject();
+        }
+        if("rename".equals(action)){
+            String key=change.getString("key"),name=change.getString("name").trim();
+            JSONObject list=editablePlaylist(key,change.getString("previousName"),name);
+            api("updatePlaylist","playlistId",key,"name",name);
+            list.put("title",name);
+            updateCachedPlaylist(key,list);
+            return list;
+        }
         JSONArray songs=change.getJSONArray("ids");
-        if(offline||songs.length()>50)throw new IOException();
+        if(songs.length()>50)throw new IOException();
         for(int i=0;i<songs.length();i++){
             if(!tracks.containsKey(songs.getString(i)))throw new IOException();
         }
-        String action=change.getString("action");
         if("create".equals(action)){
             String title=change.getString("name").trim();
             if(title.isEmpty()||title.length()>100)throw new IOException();

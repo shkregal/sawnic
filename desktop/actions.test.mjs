@@ -82,8 +82,38 @@ test("playlist writes are incremental and a stale removal cannot delete another 
 		"updatePlaylist",
 		{ playlistId: "p", name: "Night" },
 	]);
-	await change({ action: "delete" });
-	assert.deepEqual(calls.pop(), ["deletePlaylist", { id: "p" }]);
+});
+
+test("deletion requires the confirmed playlist to still exist, match and be writable", async () => {
+	const calls = [];
+	const change = { action: "delete", key: "p", name: "Night" };
+	const original = { id: "p", name: "Night", owner: account.user };
+	let current;
+	const client = {
+		account,
+		call: async (method, args) => {
+			if (method === "getPlaylists")
+				return { playlists: { playlist: [current] } };
+			calls.push([method, args]);
+		},
+	};
+	for (const edit of [
+		{ id: "other" },
+		{ name: "Renamed" },
+		{ owner: "another" },
+		{ readOnly: true },
+	]) {
+		current = { ...original, ...edit };
+		await assert.rejects(playlistChange(client, change), /changed/);
+	}
+	current = original;
+	await assert.rejects(
+		playlistChange(client, { ...change, name: undefined }),
+		/changed/,
+	);
+	assert.deepEqual(calls, []);
+	await playlistChange(client, change);
+	assert.deepEqual(calls, [["deletePlaylist", { id: "p" }]]);
 });
 
 test("now playing and counted plays use distinct scrobble submissions", async () => {

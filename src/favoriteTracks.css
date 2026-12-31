@@ -112,10 +112,13 @@
 	font-variant-numeric: tabular-nums;
 	color: var(--muted);
 }
+.songTarget:has(.favoriteAction) {
+	--play-width: 36px;
+}
 .favoriteAction {
 	display: grid;
 	flex: none;
-	width: 36px;
+	width: var(--play-width);
 	place-items: center;
 	color: var(--muted);
 }

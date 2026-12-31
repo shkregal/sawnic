@@ -76,6 +76,22 @@ export function automaticDownloads(likes, ignored, saved) {
 	return likes.filter((id) => !skip.has(id) && !saved.has(id));
 }
 
+// Forget a deleted playlist without removing its files or other saved collections.
+export function withoutPlaylist(settings, key) {
+	const lists = settings.lists?.filter((l) => l.kind || l.key !== key);
+	if (!lists || lists.length === settings.lists.length) return settings;
+	return { ...settings, lists };
+}
+
+export function renamedPlaylist(settings, key, title) {
+	const previous = settings.lists?.find((l) => !l.kind && l.key === key);
+	if (!previous || previous.title === title) return settings;
+	return {
+		...settings,
+		lists: settings.lists.map((l) => (l === previous ? { ...l, title } : l)),
+	};
+}
+
 export function clearedSettings(settings) {
 	// Keep automatic download preferences, but never requeue existing likes after a wipe.
 	return {
@@ -108,6 +124,14 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 			return false;
 		}
 		return true;
+	}
+	function updateSnapshot(update, ...args) {
+		const state = queue.current;
+		if (!state) return;
+		const next = update(state.settings, ...args);
+		if (next === state.settings) return;
+		state.settings = next;
+		persist(state);
 	}
 	// Native jobs own their queue across WebView pauses and process restarts.
 	// Only read progress while a batch is pending and the UI is visible.
@@ -427,6 +451,8 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 		jobs,
 		toggle,
 		track,
+		renamePlaylist: (key, title) => updateSnapshot(renamedPlaylist, key, title),
+		forgetPlaylist: (key) => updateSnapshot(withoutPlaylist, key),
 		collection(kind, ids, id = "") {
 			return playlist({ key: "sawnic-" + kind + ":" + id, kind, ids });
 		},

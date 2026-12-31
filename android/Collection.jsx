@@ -1,3 +1,6 @@
+import { SelectField } from "../src/SelectField";
+import { PageEnd, TrackWindow } from "../src/TrackWindow";
+import { trackBatch } from "../src/trackRange.js";
 import { ArtistProfile } from "../src/Artist";
 import { useMemo, useState } from "react";
 import {
@@ -160,7 +163,7 @@ export function Collection({
 			batch = files.collection(section, source);
 	}
 	function reset() {
-		setLimit(60);
+		setLimit(trackBatch);
 		if (artistBack)
 			scroll.current.querySelector(".artistSongs")?.scrollIntoView();
 		else scroll.current.scrollTop = 0;
@@ -294,7 +297,7 @@ export function Collection({
 			{(section === "new" || order === "byGenre") && (
 				<div className="collectionFilters">
 					{section === "new" && (
-						<select
+						<SelectField
 							aria-label={ui.dateRange}
 							value={days}
 							onChange={(e) => {
@@ -307,9 +310,9 @@ export function Collection({
 									{ui[name]}
 								</option>
 							))}
-						</select>
+						</SelectField>
 					)}
-					<select
+					<SelectField
 						aria-label={ui.genres}
 						value={genre}
 						onChange={(e) => {
@@ -321,7 +324,7 @@ export function Collection({
 						{index.genres.map((name) => (
 							<option key={name}>{name}</option>
 						))}
-					</select>
+					</SelectField>
 				</div>
 			)}
 			<div className="collectionFind">
@@ -368,12 +371,12 @@ export function Collection({
 					{tiles(ids.slice(0, limit), section === "artists")}
 				</div>
 			) : (
-				rows(ids, limit, false, counts)
+				<TrackWindow count={ids.length}>
+					{(start, end) => rows(ids, end, false, counts, start)}
+				</TrackWindow>
 			)}
-			{ids.length > limit && (
-				<button className="more" onClick={() => setLimit((n) => n + 80)}>
-					{ui.showMore}
-				</button>
+			{grid && ids.length > limit && (
+				<PageEnd limit={limit} setLimit={setLimit} />
 			)}
 			<Transition>
 				{sorting && options && (

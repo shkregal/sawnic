@@ -1,6 +1,5 @@
 .storage {
-	border-top: 1px solid var(--line);
-	padding: 14px 4px;
+	padding: 10px 0;
 	font-weight: 500;
 }
 .storageInfo,
@@ -9,16 +8,13 @@
 	align-items: center;
 	gap: 11px;
 }
-.storageInfo > svg,
-.storage small {
-	color: var(--muted);
-}
 .storageInfo .icon {
 	margin-left: auto;
 	width: 40px;
 	height: 40px;
 }
 .storage small {
+	color: var(--muted);
 	display: block;
 	margin-top: 4px;
 	font-size: 13px;

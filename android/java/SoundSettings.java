@@ -7,11 +7,24 @@ import org.json.*;
 
 final class SoundSettings {
     private static final int[] FREQ={60,150,400,1000,2500,10000};
+    private static final String SPEED="playbackSpeed", PRESERVE="preservePitch";
     private Equalizer eq;
     boolean unavailable;
     static JSONObject load(Library library)throws JSONException{
         JSONObject options=new JSONObject(library.prefs.getString("options","{}"));
-        for(String key:new String[]{"showSpeed","sameSpeed","showQuality","normalize","equalizer","compact","mobileDownloads","autoplay","reportStats"})
+        // Each Library has its own preferences. Migrate only the shared
+        // setting that was active in 0.6.5, leaving individual tracks alone.
+        if(options.has("sameSpeed")){
+            boolean shared=options.optBoolean("sameSpeed");
+            options.remove("sameSpeed");
+            SharedPreferences.Editor edit=library.prefs.edit();
+            if(shared){
+                edit.putFloat(SPEED,library.prefs.getFloat("shared:speed",1f));
+                edit.putBoolean(PRESERVE,library.prefs.getBoolean("shared:preserve",false));
+            }
+            edit.putString("options",options.toString()).apply();
+        }
+        for(String key:new String[]{"showSpeed","showQuality","normalize","equalizer","compact","mobileDownloads","autoplay","reportStats"})
             options.put(key,options.optBoolean(key,key.equals("autoplay")||key.equals("reportStats")));
         options.put("fade",options.optInt("fade",0)).put("level",options.optString("level","normal"))
             .put("start",options.optString("start","home")).put("theme",options.optString("theme","dark"))
@@ -23,19 +36,20 @@ final class SoundSettings {
         JSONArray bands=args.getJSONArray("bands");
         if(bands.length()!=6||args.getInt("fade")<0||args.getInt("fade")>12)throw new JSONException("range");
         for(int i=0;i<6;i++)if(Math.abs(bands.getDouble(i))>12)throw new JSONException("band");
-        SharedPreferences.Editor edit=lib.prefs.edit();
-        String source=args.optString("copySpeedFrom");
-        args.remove("copySpeedFrom");
-        if(args.optBoolean("sameSpeed") && !lib.options.optBoolean("sameSpeed") && lib.tracks.containsKey(source)){
-            // Copy the active track only when switching modes. Keep the individual values.
-            edit.putFloat(rateKey(args,"speed",source),lib.prefs.getFloat(rateKey(lib.options,"speed",source),1f));
-            edit.putBoolean(rateKey(args,"preserve",source),lib.prefs.getBoolean(rateKey(lib.options,"preserve",source),false));
-        }
-        edit.putString("options",args.toString()).apply();
+        lib.prefs.edit().putString("options",args.toString()).apply();
         lib.options=args;
     }
-    static String rateKey(JSONObject options,String property,String id){
-        return options.optBoolean("sameSpeed")?"shared:"+property:property+":"+id;
+    static void saveSpeed(Library lib,JSONObject args)throws JSONException{
+        float speed=(float)args.getDouble("speed");
+        if(!(speed>=0.5f&&speed<=2f))throw new JSONException("speed");
+        lib.prefs.edit().putFloat(SPEED,speed).putBoolean(PRESERVE,args.getBoolean("preserve")).apply();
+    }
+    static float speed(Library lib){
+        float speed=lib.prefs.getFloat(SPEED,1f);
+        return lib.options.optBoolean("showSpeed") && speed>=0.5f && speed<=2f ? speed : 1f;
+    }
+    static boolean preserve(Library lib){
+        return lib.options.optBoolean("showSpeed") && lib.prefs.getBoolean(PRESERVE,false);
     }
     // Interpolate the six desktop controls onto the device's actual EQ bands.
     private double level(JSONArray values,double hz){

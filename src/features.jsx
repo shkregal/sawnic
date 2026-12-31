@@ -1,7 +1,11 @@
+import { SettingsGroup } from "./SettingsGroup";
+import { SelectField } from "./SelectField";
 import { accents, palette, themes } from "./appearance.js";
 import { useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
 import {
 	Sun,
+	SunMoon,
+	Palette,
 	Moon,
 	Eclipse,
 	Sunset,
@@ -60,36 +64,39 @@ export function Appearance() {
 	}, [theme, accent]);
 	return (
 		<div className="appearance">
-			<div role="group" aria-label={ui.theme} className="themes">
-				{themes.map((t) => {
-					const Icon = themeIcons[t];
-					return (
+			<SettingsGroup title={ui.theme} icon={SunMoon}>
+				<div role="group" aria-label={ui.theme} className="themes">
+					{themes.map((t) => {
+						const Icon = themeIcons[t];
+						return (
+							<button
+								key={t}
+								aria-pressed={t === theme}
+								onClick={() => setTheme(t)}
+							>
+								<Icon size={16} />
+								{ui[t]}
+							</button>
+						);
+					})}
+				</div>
+			</SettingsGroup>
+			<SettingsGroup title={ui.accent} icon={Palette}>
+				<div className="swatches" role="group" aria-label={ui.accent}>
+					{Object.entries(accents).map(([name, [color]]) => (
 						<button
-							key={t}
-							aria-pressed={t === theme}
-							onClick={() => setTheme(t)}
+							key={name}
+							title={ui[name]}
+							aria-label={ui[name]}
+							style={{ background: color }}
+							aria-pressed={name === accent}
+							onClick={() => setAccent(name)}
 						>
-							<Icon size={16} />
-							{ui[t]}
+							{name === accent && <Check size={18} />}
 						</button>
-					);
-				})}
-			</div>
-			<div className="swatchLabel">{ui.accent}</div>
-			<div className="swatches" role="group" aria-label={ui.accent}>
-				{Object.entries(accents).map(([name, [color]]) => (
-					<button
-						key={name}
-						title={ui[name]}
-						aria-label={ui[name]}
-						style={{ background: color }}
-						aria-pressed={name === accent}
-						onClick={() => setAccent(name)}
-					>
-						{name === accent && <Check size={18} />}
-					</button>
-				))}
-			</div>
+					))}
+				</div>
+			</SettingsGroup>
 		</div>
 	);
 }
@@ -137,7 +144,7 @@ export function useAlbumFilter(data, history, reset, enabled) {
 		<div className="albumFilters">
 			<label>
 				<OrderIcon size={17} aria-hidden="true" />
-				<select
+				<SelectField
 					aria-label={ui.albumFilter}
 					value={filter.order}
 					onChange={(e) => change({ order: e.target.value })}
@@ -151,25 +158,25 @@ export function useAlbumFilter(data, history, reset, enabled) {
 							</option>
 						);
 					})}
-				</select>
+				</SelectField>
 			</label>
 			{filter.order === "releaseYear" && (
 				<label>
 					<Direction size={17} aria-hidden="true" />
-					<select
+					<SelectField
 						aria-label={ui.yearOrder}
 						value={filter.ascending ? "up" : "down"}
 						onChange={(e) => change({ ascending: e.target.value === "up" })}
 					>
 						<option value="down">{ui.newer}</option>
 						<option value="up">{ui.older}</option>
-					</select>
+					</SelectField>
 				</label>
 			)}
 			{filter.order === "byGenre" && (
 				<label>
 					<Tags size={17} aria-hidden="true" />
-					<select
+					<SelectField
 						aria-label={ui.genres}
 						value={filter.genre}
 						onChange={(e) => change({ genre: e.target.value })}
@@ -183,7 +190,7 @@ export function useAlbumFilter(data, history, reset, enabled) {
 								<span>{g}</span>
 							</option>
 						))}
-					</select>
+					</SelectField>
 				</label>
 			)}
 			{filter.order === "random" && (

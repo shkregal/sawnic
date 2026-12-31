@@ -1,3 +1,6 @@
+import { ClosePrompt } from "./ClosePrompt";
+import { PageEnd, TrackWindow } from "./TrackWindow";
+import { trackBatch } from "./trackRange.js";
 import { useChart, PlayCount } from "./Charts";
 import { AlbumLink, Credits, SongTarget } from "./Credits";
 import { ArtistImages, ArtistPortrait, ArtistProfile } from "./Artist";
@@ -15,7 +18,7 @@ import { playlistItems } from "./browse.js";
 import { useBrowse } from "./useBrowse";
 import { qualityLabel } from "./quality";
 import { useSound } from "./useSound";
-import { PlaylistDialog } from "./PlaylistDialog";
+import { PlaylistActionDialog, PlaylistDialog } from "./PlaylistDialog";
 import { duplicateName } from "./playlists.js";
 import { usePlaylistDrag } from "./usePlaylistDrag";
 import { transitionLength, remaining } from "./sound";
@@ -38,9 +41,8 @@ import {
 import {
 	trackTime as time,
 	shouldRestartTrack,
-	playbackKey,
-	trackPlayback,
-	updateTrackPlayback,
+	playbackSettings,
+	readPlaybackSettings,
 	playbackTiming,
 } from "./playback.js";
 import { UpdatesProvider } from "./updates";
@@ -148,6 +150,59 @@ function Icon({
 		>
 			<El size={size} fill={solid ? "currentColor" : "none"} />
 		</button>
+	);
+}
+function PlaylistTitle({ list, editing, rename, remove }) {
+	const { ui, format } = useLocale();
+	const menu = useRef(null);
+	const [confirming, setConfirming] = useState(false);
+
+	return (
+		<div className="playlistTitle">
+			<h1>{list.title}</h1>
+			<Icon
+				icon={Ellipsis}
+				label={ui.playlistOptions}
+				popovertarget="playlistOptions"
+				disabled={editing}
+			/>
+			<div
+				id="playlistOptions"
+				className="context playlistMenu"
+				popover="auto"
+				ref={menu}
+				role="group"
+				aria-label={ui.playlistOptions}
+			>
+				<button
+					onClick={() => {
+						menu.current.hidePopover();
+						rename();
+					}}
+				>
+					<Pencil /> {ui.renameList}
+				</button>
+				<hr />
+				<button
+					className="deleteOption"
+					aria-haspopup="dialog"
+					onClick={() => {
+						menu.current.hidePopover();
+						setConfirming(true);
+					}}
+				>
+					<Trash2 /> {ui.deleteList}
+				</button>
+			</div>
+			{confirming && (
+				<PlaylistActionDialog
+					action="delete"
+					{...{ list, ui, format }}
+					submit={remove}
+					close={() => setConfirming(false)}
+				/>
+			)}
+		</div>
 	);
 }
 function Cover({ n, cls = "", loading = "lazy" }) {
@@ -302,8 +357,8 @@ function App({ data: initialData, account, logout, setAccount }) {
 	const [localMixes, setMixList] = useState(() => homeMixes(data));
 	const [selectedMix, selectMix] = useState(null);
 	const initial = account.user[0].toUpperCase();
-	const [limit, setLimit] = useState(100);
-	const [queueLimit, setQueueLimit] = useState(80);
+	const [limit, setLimit] = useState(trackBatch);
+	const [queueLimit, setQueueLimit] = useState(trackBatch);
 	const [loadingList, setLoadingList] = useState(false);
 	const [failedList, setFailedList] = useState(null);
 	const [listAttempt, retryList] = useState(0);
@@ -315,6 +370,10 @@ function App({ data: initialData, account, logout, setAccount }) {
 	const [mobile, setMobile] = useState(false);
 	const [hidden, setHidden] = usePreference("hiddenSections", []);
 	const [startPage, setStartPage] = usePreference("startPage", "home");
+	const [doubleClickTracks, setDoubleClickTracks] = usePreference(
+		"doubleClickTracks",
+		true,
+	);
 	const startPages = [...nav.map(([key]) => key), "new", "top"].filter(
 		(key) => key === "home" || !hidden.includes(key),
 	);
@@ -333,6 +392,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 		offline: data.offline,
 	});
 	const { saved: downloads, jobs: pendingFiles } = files;
+	const [focusTray, setFocusTray] = useState(false);
 	const [panel, setPanel] = useState(""),
 		[menu, setMenu] = useState(null),
 		[notice, say] = useState("");
@@ -350,8 +410,8 @@ function App({ data: initialData, account, logout, setAccount }) {
 			}),
 		[library, ui],
 	);
-	const sessionKey =
-		"sawn.queue." + JSON.stringify([account.server, account.user]);
+	const profile = JSON.stringify([account.server, account.user]);
+	const sessionKey = "sawn.queue." + profile;
 	const [saved] = useState(() => readSession(sessionKey, initialData));
 	const [albumHistory, rememberAlbums] = usePreference(
 		"albumHistory." + sessionKey,
@@ -416,9 +476,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 		setMuted(!value);
 		if (value) saveVolume(value);
 	}
-	const [trackRates, setTrackRates] = usePreference("trackRates", []),
-		[sameSpeed, setSameSpeed] = usePreference("sameSpeed." + sessionKey, false),
-		[dense, setDense] = usePreference("dense", false),
+	const [dense, setDense] = usePreference("dense", false),
 		[duration, setDuration] = useState(0),
 		[mp3Fallback, setMp3Fallback] = useState(false);
 	const [shortSearch, setShortSearch] = useState(false);
@@ -451,22 +509,15 @@ function App({ data: initialData, account, logout, setAccount }) {
 		source ?? (mp3Fallback ? { limit: 320 } : null),
 		ui.kbps,
 	);
-	const rateKey = playbackKey(account, current.remote, sameSpeed);
-	const { speed, preservePitch } = useMemo(
-		() => trackPlayback(trackRates, rateKey, showSpeed),
-		[trackRates, rateKey, showSpeed],
-	);
+	const [rate, setRate] = useState(() => readPlaybackSettings(profile));
+	const { speed, preservePitch } = playbackSettings(rate, showSpeed);
+	useEffect(() => {
+		try {
+			localStorage.setItem("sawn.playback." + profile, JSON.stringify(rate));
+		} catch {}
+	}, [profile, rate]);
 	function changePlayback(patch) {
-		setTrackRates((rates) => updateTrackPlayback(rates, rateKey, patch));
-	}
-	function shareSpeed(enabled) {
-		if (enabled) {
-			const key = playbackKey(account, current.remote, true);
-			setTrackRates((rates) =>
-				updateTrackPlayback(rates, key, { speed, preservePitch }),
-			);
-		}
-		setSameSpeed(enabled);
+		setRate((previous) => ({ ...previous, ...patch }));
 	}
 	const sleep = useSleep(audio, sound, setPlaying);
 	const countdown =
@@ -618,7 +669,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 		data,
 		history,
 		() => {
-			setLimit(100);
+			setLimit(trackBatch);
 			main.current.scrollTop = 0;
 		},
 		page === "albums",
@@ -638,7 +689,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 		list?.key ? "list/" + list.key : page,
 		list?.ids ?? base[page],
 		() => {
-			setLimit(100);
+			setLimit(trackBatch);
 			main.current.scrollTop = 0;
 		},
 		downloads,
@@ -700,7 +751,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 		);
 	}
 	function go(p) {
-		setLimit(100);
+		setLimit(trackBatch);
 		close();
 		setQuery("");
 		if (trail[pos] !== p) {
@@ -713,7 +764,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 	const canForward = pos < trail.length - 1 && !query;
 	function move(d) {
 		if (d < 0 ? !canBack : !canForward) return;
-		setLimit(100);
+		setLimit(trackBatch);
 		close();
 		if (query) {
 			setQuery("");
@@ -878,13 +929,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 		if (!target || !playing || !sound.settings.fade) return 0;
 		const t = all[target.entries[target.index].id];
 		if (t.id === current.id) return 0;
-		const key = playbackKey(account, t.remote, sameSpeed);
-		return transitionLength(
-			sound.settings.fade,
-			audio.current,
-			t.seconds,
-			trackPlayback(trackRates, key, showSpeed).speed,
-		);
+		return transitionLength(sound.settings.fade, audio.current, t.seconds, speed);
 	}
 	function playQueue(nextQueue, direction = 1) {
 		if (data.offline || !navigator.onLine) {
@@ -896,7 +941,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 		}
 		sound.swap(transition(nextQueue));
 		listening.reset();
-		setQueueLimit(80);
+		setQueueLimit(trackBatch);
 		setPlayback(nextQueue);
 		setPlaying(true);
 		setElapsed(0);
@@ -1129,7 +1174,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 					: song == null
 						? undefined
 						: all[song].remote,
-				name: title,
+				name: action === "delete" ? target.title : title,
 				position,
 			});
 			listRevision.current++;
@@ -1158,8 +1203,10 @@ function App({ data: initialData, account, logout, setAccount }) {
 					};
 				}),
 			);
-			if (action === "delete") go("home");
-			else if (action !== "add") close();
+			if (action === "delete") {
+				files.forgetPlaylist(target.key);
+				go("home");
+			} else if (action !== "add") close();
 			notify(
 				action === "add"
 					? result.duplicate
@@ -1202,7 +1249,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 		if (a.paused) return;
 		const timer = setTimeout(publishTrack, 300);
 		return () => clearTimeout(timer);
-	}, [speed, current.id]);
+	}, [speed, current.id, sound.deck]);
 
 	useEffect(() => {
 		if (!playing) {
@@ -1217,13 +1264,15 @@ function App({ data: initialData, account, logout, setAccount }) {
 		// Chromium also emits native app commands for these buttons. Handle
 		// only the DOM events so one physical press moves exactly one page.
 		const mouseup = (e) => {
-			if (draft) return;
 			if (e.button !== 3 && e.button !== 4) return;
+			if (draft || document.querySelector("dialog:modal")) return;
 			e.preventDefault();
 			move(e.button === 3 ? -1 : 1);
 		};
 		const keydown = (e) => {
-			if (draft) return;
+			// Let the open picker handle Escape before the surrounding drawer.
+			if (draft || document.querySelector("dialog:modal, :popover-open, select:open"))
+				return;
 			if (e.key === "Escape") {
 				close();
 				setQuery("");
@@ -1287,11 +1336,12 @@ function App({ data: initialData, account, logout, setAccount }) {
 			/>
 		);
 	}
-	function trackRows(q, limit = q.length, mode = "normal", counts) {
+	function trackRows(q, end = q.length, mode = "normal", counts, start = 0) {
 		const showPlay = mode === "top" || (mode === "normal" && page === "top");
 		return (
 			<div className={"tracks " + mode}>
-				{q.slice(0, limit).map((id, i) => {
+				{q.slice(start, end).map((id, offset) => {
+					const i = start + offset;
 					const row = browse.rows?.[i]?.position ?? i;
 					const position =
 						mode === "normal" ? (list?.positions?.[row] ?? row) : null;
@@ -1330,6 +1380,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 								)}
 								<SongTarget
 									className="trackmain"
+									doubleClick={doubleClickTracks}
 									label={format(active && playing ? "pauseItem" : "playItem", {
 										name: t.name + " · " + t.artist,
 									})}
@@ -1411,6 +1462,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 				<Title onOpen={() => go("fav")}>{ui.favoriteTracks}</Title>
 				{fav.length ? (
 					<FavoriteTracks
+						doubleClick={doubleClickTracks}
 						ids={fav}
 						tracks={all}
 						openArtist={openArtist}
@@ -1603,14 +1655,24 @@ function App({ data: initialData, account, logout, setAccount }) {
 							/>
 						)}
 						<div>
-							<h1>{pageTitle}</h1>
+							{list?.key && !list.hidden && !list.readonly && !data.offline ? (
+								<PlaylistTitle
+									key={JSON.stringify([list.key, list.title])}
+									list={list}
+									editing={editing}
+									rename={() => togglePanel("rename")}
+									remove={() => changeList("delete", list, { fromDialog: true })}
+								/>
+							) : (
+								<h1>{pageTitle}</h1>
+							)}
 							{page === "recent" && (
 								<RecentSwitch
 									ui={ui}
 									albums={showRecentAlbums}
 									onChange={(albums) => {
 										setShowRecentAlbums(albums);
-										setLimit(100);
+										setLimit(trackBatch);
 										main.current.scrollTop = 0;
 									}}
 								/>
@@ -1641,22 +1703,6 @@ function App({ data: initialData, account, logout, setAccount }) {
 										/>
 									</div>
 								</>
-							)}
-							{list?.key && !list.hidden && !list.readonly && (
-								<div className="row playlistActions">
-									<Icon
-										icon={Pencil}
-										label={ui.renameList}
-										size={16}
-										onClick={() => togglePanel("rename")}
-									/>
-									<Icon
-										icon={Trash2}
-										label={ui.deleteList}
-										size={16}
-										onClick={() => togglePanel("delete")}
-									/>
-								</div>
 							)}
 							{album && (
 								<p>
@@ -1716,7 +1762,10 @@ function App({ data: initialData, account, logout, setAccount }) {
 						</button>
 					</div>
 				) : content.length ? (
-					trackRows(content, limit, "normal", page === "charts" && chart ? chart.counts : undefined)
+					<TrackWindow key={page} count={content.length}>
+						{(start, end) => trackRows(content, end, "normal",
+							page === "charts" ? chart?.counts : undefined, start)}
+					</TrackWindow>
 				) : (
 					<p>
 						{page === "search"
@@ -1730,13 +1779,8 @@ function App({ data: initialData, account, logout, setAccount }) {
 										: ui.playlistHint}
 					</p>
 				)}
-				{(page === "genres" ? data.genres.length : content.length) > limit && (
-					<button
-						className="more primary"
-						onClick={() => setLimit(limit + 100)}
-					>
-						{ui.showMore}
-					</button>
+				{(page === "genres" ? data.genres.length > limit : grid && content.length > limit) && (
+					<PageEnd limit={limit} setLimit={setLimit} />
 				)}
 			</div>
 		);
@@ -1769,7 +1813,6 @@ function App({ data: initialData, account, logout, setAccount }) {
 		const titles = {
 			sleep: ui.sleepTimer,
 			rename: ui.renameList,
-			delete: ui.deleteList,
 			queue: ui.queue,
 			now: ui.now,
 			settings: ui.settings,
@@ -1856,12 +1899,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 									"queue",
 								)}
 								{queue.length > index + 1 + queueLimit && (
-									<button
-										className="more primary"
-										onClick={() => setQueueLimit(queueLimit + 80)}
-									>
-										{ui.showMore}
-									</button>
+									<PageEnd limit={queueLimit} setLimit={setQueueLimit} />
 								)}
 							</>
 						)}
@@ -1893,21 +1931,6 @@ function App({ data: initialData, account, logout, setAccount }) {
 					</>
 				)}
 				{panel === "rename" && form}
-				{panel === "delete" && list && (
-					<>
-						<p>{format("confirmDelete", { name: list.title })}</p>
-						<div className="row">
-							<button onClick={close}>{ui.cancel}</button>
-							<button
-								disabled={editing}
-								className="primary"
-								onClick={() => changeList("delete", list)}
-							>
-								{ui.deleteList}
-							</button>
-						</div>
-					</>
-				)}
 				{panel === "profile" && (
 					<>
 						<div className="row">
@@ -1929,6 +1952,8 @@ function App({ data: initialData, account, logout, setAccount }) {
 				)}
 				{panel === "settings" && (
 					<Preferences
+						focusTray={focusTray}
+						setFocusTray={setFocusTray}
 						{...{
 							account,
 							remember,
@@ -1939,12 +1964,14 @@ function App({ data: initialData, account, logout, setAccount }) {
 							reportStats,
 							setReportStats,
 							files,
-							sound: { ...sound.settings, sameSpeed, setSameSpeed: shareSpeed },
+							sound: sound.settings,
 							sleep,
 							countdown,
 							startPage: initialPage,
 							startPages,
 							setStartPage,
+							doubleClickTracks,
+							setDoubleClickTracks,
 							hidden,
 							setHidden,
 						}}
@@ -2025,6 +2052,14 @@ function App({ data: initialData, account, logout, setAccount }) {
 		<Catalog.Provider
 			value={{ all, artistByKey: data.artistByKey, openArtist }}
 		>
+			<ClosePrompt
+				openSettings={() => {
+					setMenu(null);
+					setMobile(false);
+					setFocusTray(true);
+					setPanel("settings");
+				}}
+			/>
 			<SidebarLayout
 				className={(mobile ? "mobile " : "") + (dense ? "dense" : "")}
 				onClick={() => setMenu(null)}
@@ -2196,7 +2231,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 							aria-label={ui.search}
 							onFocus={close}
 							onChange={(e) => {
-								setLimit(100);
+								setLimit(trackBatch);
 								setQuery(e.target.value);
 								main.current.scrollTop = 0;
 							}}
@@ -2229,6 +2264,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 				</header>
 				<main
 					ref={main}
+					inert={panel === "settings" ? "" : undefined}
 					onClick={() => {
 						if (panel) close();
 					}}
@@ -2240,6 +2276,9 @@ function App({ data: initialData, account, logout, setAccount }) {
 						{page === "home" ? home() : view()}
 					</ArtistImages>
 				</main>
+				{panel === "settings" && (
+					<div className="settingsDismiss" aria-hidden="true" onClick={close} />
+				)}
 				{mobile && (
 					<button className="scrim" onClick={close} aria-label={ui.closeMenu} />
 				)}

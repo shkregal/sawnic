@@ -34,6 +34,7 @@ export function FavoriteTracks({
 	cover,
 	badge,
 	select,
+	doubleClick,
 	menu,
 	dragSource,
 	format,
@@ -82,6 +83,7 @@ export function FavoriteTracks({
 									onContextMenu={(e) => menu(e, id)}
 								>
 									<SongTarget
+										doubleClick={doubleClick}
 										className={running ? "favoritePlay active" : "favoritePlay"}
 										label={format(running ? "pauseItem" : "playItem", { name })}
 										select={() => select(id, column * perGroup + i)}

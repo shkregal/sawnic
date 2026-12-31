@@ -1,5 +1,6 @@
+import { SelectField } from "./SelectField";
 import { createContext, useContext, useMemo, useState, useEffect } from "react";
-import { Languages, ChevronDown } from "lucide-react";
+import { Languages } from "lucide-react";
 import { createLocale, languages, supportedLanguage } from "./i18n.js";
 
 const Context = createContext(null);
@@ -26,26 +27,23 @@ export function LocaleProvider({ children }) {
 	}, [language]);
 	return <Context.Provider value={locale}>{children}</Context.Provider>;
 }
-export function LanguageSelect() {
+export function LanguageSelect({ showIcon = true }) {
 	const { language, ui, setLanguage } = useLocale();
 	return (
-		<label className="language">
-			<Languages size={18} />
+		<label className="language preferenceSelect">
+			{showIcon && <Languages size={18} aria-hidden="true" />}
 			{ui.language}
-			<span className="languagePicker">
-				<select
-					aria-label={ui.language}
-					value={language}
-					onChange={(event) => setLanguage(event.target.value)}
-				>
-					{Object.entries(languages).map(([code, name]) => (
-						<option key={code} value={code} lang={code}>
-							{name}
-						</option>
-					))}
-				</select>
-				<ChevronDown size={16} aria-hidden="true" />
-			</span>
+			<SelectField
+				aria-label={ui.language}
+				value={language}
+				onChange={(event) => setLanguage(event.target.value)}
+			>
+				{Object.entries(languages).map(([code, name]) => (
+					<option key={code} value={code} lang={code}>
+						{name}
+					</option>
+				))}
+			</SelectField>
 		</label>
 	);
 }

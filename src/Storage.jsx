@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { HardDrive, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 
-function sizeLabel(bytes, language) {
+export function sizeLabel(bytes, language) {
 	const scale = bytes >= 1e9 ? 3 : bytes >= 1e6 ? 2 : 1;
 	return new Intl.NumberFormat(language, {
 		style: "unit",
@@ -37,7 +37,6 @@ export function Storage({ files, ui, quantity, language }) {
 	return (
 		<div className="storage">
 			<div className="storageInfo">
-				<HardDrive size={19} aria-hidden="true" />
 				<div>
 					{ui.storageTitle}
 					<small>

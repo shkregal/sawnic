@@ -1,3 +1,4 @@
+import { closePreferences, windowClose } from "./windowClose.mjs";
 import { desktopControls } from "./controls.mjs";
 import { app, dialog, Tray, Menu, nativeImage } from "electron";
 import { readFileSync, writeFileSync, renameSync } from "node:fs";
@@ -5,12 +6,11 @@ import path from "node:path";
 import { startupManager, startupMode } from "./startup.mjs";
 import { DiscordPresence } from "./discord.mjs";
 
-const defaults = { closeToTray: true, discord: false };
 function readPreferences(file) {
 	try {
 		const saved = JSON.parse(readFileSync(file, "utf8"));
 		return {
-			closeToTray: saved.closeToTray !== false,
+			...closePreferences(saved),
 			startMinimized:
 				typeof saved.startMinimized === "boolean"
 					? saved.startMinimized
@@ -18,7 +18,7 @@ function readPreferences(file) {
 			discord: saved.discord === true,
 		};
 	} catch {
-		return { ...defaults };
+		return { ...closePreferences(), discord: false };
 	}
 }
 
@@ -109,12 +109,16 @@ export function desktopIntegration(win, handle, icon, clearCache) {
 		tray?.destroy();
 		tray = null;
 	}
-	win.on("close", (event) => {
-		if (!quitting && prefs.closeToTray && tray && !tray.isDestroyed()) {
-			event.preventDefault();
-			win.hide();
-		}
+	const hasTray = () => Boolean(tray && !tray.isDestroyed());
+	const closing = windowClose(win, {
+		quitting: () => quitting,
+		hasTray,
+		preferences: () => prefs,
+		save: (closeToTray) => savePreferences({ closeToTray }),
+		quit: () => app.quit(),
 	});
+	handle("close-listen", closing.listen);
+	handle("close-choice", closing.choose);
 	win.on("query-session-end", () => {
 		quitting = true;
 	});
@@ -134,7 +138,8 @@ export function desktopIntegration(win, handle, icon, clearCache) {
 		if (!argv.includes("--autostart")) show();
 	});
 	app.on("activate", show);
-	app.on("before-quit", () => {
+	app.on("before-quit", (event) => {
+		if (event.defaultPrevented) return;
 		quitting = true;
 		presence.disconnect();
 		controls.close();
@@ -144,7 +149,7 @@ export function desktopIntegration(win, handle, icon, clearCache) {
 	const info = () => ({
 		...prefs,
 		autostart: startup.enabled(),
-		trayAvailable: Boolean(tray),
+		trayAvailable: hasTray(),
 		status: presence.status,
 	});
 	handle("desktop-info", info);
@@ -153,7 +158,7 @@ export function desktopIntegration(win, handle, icon, clearCache) {
 		controls.language(language);
 		trayMenu();
 	});
-	handle("desktop-update", (patch) => {
+	function savePreferences(patch) {
 		if (typeof patch.autostart === "boolean") {
 			startup.set(patch.autostart);
 			if (startup.enabled() !== patch.autostart) throw new Error("storage");
@@ -161,12 +166,17 @@ export function desktopIntegration(win, handle, icon, clearCache) {
 		const next = { ...prefs };
 		if (typeof patch.startMinimized === "boolean")
 			next.startMinimized = patch.startMinimized;
-		if (typeof patch.closeToTray === "boolean")
+		if (typeof patch.closeToTray === "boolean") {
 			next.closeToTray = patch.closeToTray;
+			next.closeBehaviorChosen = true;
+		}
 		if (typeof patch.discord === "boolean") next.discord = patch.discord;
 		writeFileSync(file + ".tmp", JSON.stringify(next), { mode: 0o600 });
 		renameSync(file + ".tmp", file);
 		prefs = next;
+	}
+	handle("desktop-update", (patch) => {
+		savePreferences(patch);
 		presence.configure(prefs.discord);
 		return info();
 	});
@@ -190,7 +200,7 @@ export function desktopIntegration(win, handle, icon, clearCache) {
 			const mode = startupMode(
 				process.argv.includes("--autostart"),
 				prefs,
-				Boolean(tray && !tray.isDestroyed()),
+				hasTray(),
 			);
 			if (mode === "show") show();
 			else if (mode === "minimize") {

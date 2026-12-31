@@ -81,3 +81,14 @@ export function releaseChecker(installed, openExternal, request = fetch) {
 		},
 	};
 }
+
+// Pin the native package download to the release our checker already selected.
+// An extra Atom feed and /latest lookup can fail or select a different tag.
+export function releaseFeed(tag) {
+	if (!stable.test(tag)) throw Error("metadata");
+	return {
+		provider: "generic",
+		url: `https://github.com/${repo}/releases/download/${tag}/`,
+		useMultipleRangeRequest: false,
+	};
+}

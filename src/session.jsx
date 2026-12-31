@@ -1,3 +1,4 @@
+import { ClosePrompt } from "./ClosePrompt";
 import { offlineLibrary } from "./useDownloads";
 import { LanguageSelect, useLocale } from "./locale";
 import { useEffect, useState } from "react";
@@ -83,6 +84,7 @@ export function Session({ Player }) {
 		);
 	return (
 		<div className={busy ? "signin restoring" : "signin"}>
+			<ClosePrompt />
 			<div className="login">
 				<LanguageSelect />
 				<div className="brand">

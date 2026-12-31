@@ -1,10 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import {
-	ArrowUpCircle,
-	ChevronRight,
-	Download,
-	LoaderCircle,
-} from "lucide-react";
+import { Download, LoaderCircle } from "lucide-react";
+import { UpdateGroup } from "../src/SettingsGroup";
 import { version } from "../package.json";
 import { selectRelease } from "../desktop/updates.mjs";
 import { useReleaseCheck } from "../src/useReleaseCheck";
@@ -115,30 +111,21 @@ export function UpdateSettings({ state, Switch }) {
 						? ui.noReleases
 						: "");
 	return (
-		<section className="mobileUpdates">
-			<div className="row">
-				<h2>{ui.updates}</h2>
-				<small>Sawnic {version}</small>
-			</div>
+		<UpdateGroup
+			ui={ui}
+			version={version}
+			check={check}
+			checking={checking}
+			busy={state.downloading}
+			compact
+		>
+			{message && <small role="status">{message}</small>}
+			{available && <UpdateAction state={state} />}
 			<Switch
 				label={ui.autoCheck}
-				hint={ui.autoCheckHint}
 				value={state.automatic}
 				change={state.setAutomatic}
 			/>
-			<button
-				className="link checkRelease"
-				onClick={() => check(true)}
-				disabled={checking || state.downloading}
-			>
-				<ArrowUpCircle aria-hidden="true" />
-				<span>
-					<strong>{ui.checkUpdates}</strong>
-					{message && <small role="status">{message}</small>}
-				</span>
-				<ChevronRight aria-hidden="true" />
-			</button>
-			{available && <UpdateAction state={state} />}
-		</section>
+		</UpdateGroup>
 	);
 }

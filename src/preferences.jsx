@@ -1,12 +1,21 @@
+import { SelectField } from "./SelectField";
 import { Storage } from "./Storage";
-import { AudioLines, Moon, ChevronDown } from "lucide-react";
 import { SleepPanel } from "./sleep";
 import { bands, presets } from "./sound";
-import { AppVersion, UpdateSettings } from "./updates";
+import { SettingsGroup } from "./SettingsGroup";
+import { UpdateSettings } from "./updates";
 import { useEffect, useRef, useState } from "react";
 import {
+	AudioLines,
+	ChevronDown,
 	PanelsTopLeft,
-	LayoutGrid,
+	SlidersHorizontal,
+	Power,
+	HardDriveDownload,
+	UserRound,
+	ListMusic,
+	PanelBottom,
+	AudioWaveform,
 	RotateCcw,
 	Palette,
 	PanelLeft,
@@ -16,22 +25,15 @@ import { LanguageSelect, useLocale } from "./locale";
 import { minSpeed, maxSpeed, shiftSpeed, pitchShift } from "./playback.js";
 import { Appearance } from "./features";
 
-function Toggle({
-	label,
-	description,
-	checked,
-	disabled,
-	onChange,
-	icon: Icon,
-}) {
+function Toggle({ label, description, checked, disabled, onChange, inputRef }) {
 	return (
 		<label className="prefToggle">
-			{Icon && <Icon size={18} />}
 			<span>
 				{label}
 				{description && <small>{description}</small>}
 			</span>
 			<input
+				ref={inputRef}
 				type="checkbox"
 				role="switch"
 				aria-label={label}
@@ -138,6 +140,8 @@ const tabs = [
 	["integrations", Plug],
 ];
 export function Preferences({
+	focusTray,
+	setFocusTray,
 	account,
 	remember,
 	saving,
@@ -154,6 +158,8 @@ export function Preferences({
 	startPage,
 	startPages,
 	setStartPage,
+	doubleClickTracks,
+	setDoubleClickTracks,
 	sections,
 	hidden,
 	setHidden,
@@ -164,7 +170,18 @@ export function Preferences({
 		[busy, setBusy] = useState(false),
 		[error, setError] = useState(false);
 	const tabsRef = useRef(null);
-	const timerRef = useRef(null);
+	const traySwitch = useRef(null);
+	useEffect(() => {
+		if (!focusTray) return;
+		if (tab !== "general") {
+			setTab("general");
+			return;
+		}
+		if (!traySwitch.current) return;
+		traySwitch.current.scrollIntoView({ block: "center" });
+		traySwitch.current.focus({ preventScroll: true, focusVisible: true });
+		setFocusTray(false);
+	}, [focusTray, setFocusTray, tab, prefs]);
 	useEffect(() => {
 		let mounted = true;
 		window.sawnic
@@ -236,63 +253,36 @@ export function Preferences({
 			>
 				{error && <p role="alert">{ui.prefFailed}</p>}
 				{tab === "sound" && (
-					<>
-						<details className="sleepSetting" ref={timerRef}>
-							<summary>
-								<Moon size={18} />
-								{ui.sleepTimer}
-								<span>{sleep.active ? countdown : ui.fadeOff}</span>
-								<ChevronDown size={16} />
-							</summary>
-							<SleepPanel
-								sleep={sleep}
-								countdown={countdown}
-								close={() => {
-									timerRef.current.open = false;
-								}}
-							/>
-						</details>
-						<SoundSettings {...sound} />
-					</>
+					<SoundSettings {...sound} sleep={sleep} countdown={countdown} />
 				)}
 				{tab === "general" && (
 					<>
-						<LanguageSelect />
-						<div className="albumFilters startSection">
-							<LayoutGrid size={18} aria-hidden="true" />
-							<label htmlFor="startPage">{ui.startSection}</label>
-							<select
-								id="startPage"
-								value={startPage}
-								onChange={(e) => setStartPage(e.target.value)}
-							>
-								{startPages.map((key) => (
-									<option key={key} value={key}>
-										{ui[key]}
-									</option>
-								))}
-							</select>
-						</div>
-						<Toggle
-							label={ui.autoDownload}
-							checked={files.auto}
-							disabled={!files.ready}
-							onChange={files.enable}
-							description={
-								files.jobs.size
-									? ui.downloading + " " + files.jobs.size
-									: ui.autoDownloadHint
-							}
-						/>
-						<Storage {...{ files, ui, quantity, language }} />
-						<Toggle
-							label={ui.reportStats}
-							description={ui.statsHint}
-							checked={reportStats}
-							onChange={setReportStats}
-						/>
+						<UpdateSettings Toggle={Toggle} />
+						<SettingsGroup title={ui.controlSettings} icon={SlidersHorizontal}>
+							<LanguageSelect showIcon={false} />
+							<label className="preferenceSelect startSection">
+								{ui.startSection}
+								<SelectField
+									id="startPage"
+									value={startPage}
+									onChange={(e) => setStartPage(e.target.value)}
+								>
+									{startPages.map((key) => (
+										<option key={key} value={key}>
+											{ui[key]}
+										</option>
+									))}
+								</SelectField>
+							</label>
+							<Toggle
+								label={ui.doubleClickTracks}
+								checked={doubleClickTracks}
+								onChange={setDoubleClickTracks}
+								description={ui.doubleClickTracksHint}
+							/>
+						</SettingsGroup>
 						{prefs && (
-							<>
+							<SettingsGroup title={ui.windowSettings} icon={Power}>
 								<Toggle
 									label={ui.autostart}
 									checked={prefs.autostart}
@@ -310,39 +300,60 @@ export function Preferences({
 									</div>
 								)}
 								<Toggle
+									inputRef={traySwitch}
 									label={ui.closeToTray}
 									description={prefs.trayAvailable ? ui.trayHint : ui.noTray}
 									checked={prefs.closeToTray && prefs.trayAvailable}
 									disabled={busy || !prefs.trayAvailable}
 									onChange={(closeToTray) => update({ closeToTray })}
 								/>
-							</>
+							</SettingsGroup>
 						)}
-						{account.canSave ? (
+						<SettingsGroup title={ui.downloadSettings} icon={HardDriveDownload}>
 							<Toggle
-								label={ui.remember}
-								checked={account.remembered}
-								disabled={saving}
-								onChange={remember}
+								label={ui.autoDownload}
+								checked={files.auto}
+								disabled={!files.ready}
+								onChange={files.enable}
+								description={
+									files.jobs.size
+										? ui.downloading + " " + files.jobs.size
+										: ui.autoDownloadHint
+								}
 							/>
-						) : (
-							<p>{ui.sessionOnly}</p>
-						)}
-						<UpdateSettings Toggle={Toggle} />
-						<dl className="sourceInfo">
-							<div>
-								<dt>{ui.server}</dt>
-								<dd>Navidrome</dd>
-							</div>
-							{format && (
-								<div>
-									<dt>{ui.trackFormat}</dt>
-									<dd>{format.toUpperCase()}</dd>
-								</div>
+							<Storage {...{ files, ui, quantity, language }} />
+						</SettingsGroup>
+						<SettingsGroup title={ui.accountSettings} icon={UserRound}>
+							<Toggle
+								label={ui.reportStats}
+								description={ui.statsHint}
+								checked={reportStats}
+								onChange={setReportStats}
+							/>
+							{account.canSave ? (
+								<Toggle
+									label={ui.remember}
+									checked={account.remembered}
+									disabled={saving}
+									onChange={remember}
+								/>
+							) : (
+								<p>{ui.sessionOnly}</p>
 							)}
-						</dl>
-						{syncError && <p role="status">{ui.syncError}</p>}
-						<AppVersion />
+							<dl className="sourceInfo">
+								<div>
+									<dt>{ui.server}</dt>
+									<dd>Navidrome</dd>
+								</div>
+								{format && (
+									<div>
+										<dt>{ui.trackFormat}</dt>
+										<dd>{format.toUpperCase()}</dd>
+									</div>
+								)}
+							</dl>
+							{syncError && <p role="status">{ui.syncError}</p>}
+						</SettingsGroup>
 					</>
 				)}
 				{tab === "appearance" && (
@@ -354,11 +365,10 @@ export function Preferences({
 				{tab === "sidebar" && (
 					<>
 						<small className="prefHint">{ui.sidebarHint}</small>
-						{sections.map(([key, Icon]) => (
+						{sections.map(([key]) => (
 							<Toggle
 								key={key}
 								label={ui[key]}
-								icon={Icon}
 								checked={!hidden.includes(key)}
 								onChange={(on) => {
 									if (!on && startPage === key) setStartPage("home");
@@ -400,12 +410,12 @@ export function Preferences({
 }
 
 function SoundSettings({
+	sleep,
+	countdown,
 	previousMode,
 	setPreviousMode,
 	showSpeed,
 	setShowSpeed,
-	sameSpeed,
-	setSameSpeed,
 	showQuality,
 	setShowQuality,
 	autoplay,
@@ -422,6 +432,7 @@ function SoundSettings({
 	setSeconds,
 }) {
 	const { ui, number } = useLocale();
+	const timerRef = useRef(null);
 	const time = fade ? number(fade) + " " + ui.secondsShort : ui.fadeOff;
 	function change(i, v) {
 		setValues(values.map((old, j) => (j === i ? v : old)));
@@ -429,143 +440,153 @@ function SoundSettings({
 	}
 	return (
 		<div className="soundPanel">
-			<Toggle
-				label={ui.autoplay}
-				description={ui.autoplayHint}
-				checked={autoplay}
-				onChange={setAutoplay}
-			/>
-			<div className="previousMode">
-				<div id="previousLabel">{ui.previousButton}</div>
-				<div className="eqPresets" role="group" aria-labelledby="previousLabel">
-					{[
-						["auto", ui.previousAuto],
-						["previous", ui.previousTrack],
-						["restart", ui.previousRestart],
-					].map(([mode, label]) => (
-						<button
-							type="button"
-							key={mode}
-							aria-pressed={previousMode === mode}
-							onClick={() => setPreviousMode(mode)}
-						>
-							{label}
-						</button>
-					))}
-				</div>
-				<small aria-live="polite">
-					{previousMode === "auto"
-						? ui.previousAutoHint
-						: previousMode === "previous"
-							? ui.previousTrackHint
-							: ui.previousRestartHint}
-				</small>
-			</div>
-			<Toggle
-				label={ui.showSpeed}
-				description={ui.speedHint}
-				checked={showSpeed}
-				onChange={setShowSpeed}
-			/>
-			{showSpeed && (
-				<div className="preferenceChild">
-					<Toggle
-						label={ui.sameSpeed}
-						description={ui.sameSpeedHint}
-						checked={sameSpeed}
-						onChange={setSameSpeed}
-					/>
-				</div>
-			)}
-			<Toggle
-				label={ui.showQuality}
-				description={ui.qualityHint}
-				checked={showQuality}
-				onChange={setShowQuality}
-			/>
-			<Toggle
-				label={ui.normalize}
-				description={ui.normalizeHint}
-				checked={normalize}
-				onChange={setNormalize}
-			/>
-			{normalize && (
-				<div className="eqPresets" role="group" aria-label={ui.gainLevel}>
-					{["quiet", "normal", "loud"].map((l) => (
-						<button
-							type="button"
-							key={l}
-							aria-pressed={l === level}
-							onClick={() => setLevel(l)}
-						>
-							{ui[l]}
-						</button>
-					))}
-				</div>
-			)}
-			<Toggle label={ui.equalizer} checked={eq} onChange={setEq} />
-			<div className="eqPresets" role="group" aria-label={ui.eqPresets}>
-				{Object.entries(presets).map(([id, v]) => (
-					<button
-						type="button"
-						key={id}
-						aria-pressed={v.every((n, i) => values[i] === n)}
-						onClick={() => {
-							setValues(v);
-							setEq(true);
+			<SettingsGroup title={ui.playbackSettings} icon={ListMusic}>
+				<details className="sleepSetting" ref={timerRef}>
+					<summary>
+						{ui.sleepTimer}
+						<span>{sleep.active ? countdown : ui.fadeOff}</span>
+						<ChevronDown size={16} />
+					</summary>
+					<SleepPanel
+						sleep={sleep}
+						countdown={countdown}
+						close={() => {
+							timerRef.current.open = false;
 						}}
-					>
-						{ui[id]}
-					</button>
-				))}
-			</div>
-			<div className="bands" data-enabled={eq}>
-				{bands.map((hz, i) => {
-					const v = values[i],
-						text = (v > 0 ? "+" : "") + number(v);
-					const label = hz >= 1000 ? number(hz / 1000) + "k" : number(hz);
-					return (
-						<label key={hz}>
-							<output>{text}</output>
-							<input
-								type="range"
-								min="-12"
-								max="12"
-								step="1"
-								value={v}
-								aria-label={hz + " " + ui.hz}
-								aria-valuetext={text + " " + ui.db}
-								style={{
-									"--low": Math.min(50, ((v + 12) * 100) / 24) + "%",
-									"--high": Math.max(50, ((v + 12) * 100) / 24) + "%",
-								}}
-								onChange={(e) => change(i, e.target.valueAsNumber)}
-								onDoubleClick={() => change(i, 0)}
-							/>
-							<span>{label}</span>
-						</label>
-					);
-				})}
-			</div>
-			<small className="eqCaption">{ui.eqHint}</small>
-			<div className="fadeControl">
-				<div className="speedHeading">
-					<label htmlFor="crossfade">{ui.crossfade}</label>
-					<output htmlFor="crossfade">{time}</output>
-				</div>
-				<input
-					id="crossfade"
-					type="range"
-					min="0"
-					max="12"
-					step="1"
-					value={fade}
-					aria-valuetext={time}
-					style={{ "--value": (fade / 12) * 100 + "%" }}
-					onChange={(e) => setSeconds(e.target.valueAsNumber)}
+					/>
+				</details>
+				<Toggle
+					label={ui.autoplay}
+					description={ui.autoplayHint}
+					checked={autoplay}
+					onChange={setAutoplay}
 				/>
-				<small>{ui.fadeHint}</small>
-			</div>
+				<div className="previousMode">
+					<div id="previousLabel">{ui.previousButton}</div>
+					<div className="eqPresets" role="group" aria-labelledby="previousLabel">
+						{[
+							["auto", ui.previousAuto],
+							["previous", ui.previousTrack],
+							["restart", ui.previousRestart],
+						].map(([mode, label]) => (
+							<button
+								type="button"
+								key={mode}
+								aria-pressed={previousMode === mode}
+								onClick={() => setPreviousMode(mode)}
+							>
+								{label}
+							</button>
+						))}
+					</div>
+					<small aria-live="polite">
+						{previousMode === "auto"
+							? ui.previousAutoHint
+							: previousMode === "previous"
+								? ui.previousTrackHint
+								: ui.previousRestartHint}
+					</small>
+				</div>
+				<div className="fadeControl">
+					<div className="speedHeading">
+						<label htmlFor="crossfade">{ui.crossfade}</label>
+						<output htmlFor="crossfade">{time}</output>
+					</div>
+					<input
+						id="crossfade"
+						type="range"
+						min="0"
+						max="12"
+						step="1"
+						value={fade}
+						aria-valuetext={time}
+						style={{ "--value": (fade / 12) * 100 + "%" }}
+						onChange={(e) => setSeconds(e.target.valueAsNumber)}
+					/>
+					<small>{ui.fadeHint}</small>
+				</div>
+			</SettingsGroup>
+			<SettingsGroup title={ui.playerSettings} icon={PanelBottom}>
+				<Toggle
+					label={ui.showSpeed}
+					description={ui.speedHint}
+					checked={showSpeed}
+					onChange={setShowSpeed}
+				/>
+				<Toggle
+					label={ui.showQuality}
+					description={ui.qualityHint}
+					checked={showQuality}
+					onChange={setShowQuality}
+				/>
+			</SettingsGroup>
+			<SettingsGroup title={ui.audioSettings} icon={AudioWaveform}>
+				<Toggle
+					label={ui.normalize}
+					description={ui.normalizeHint}
+					checked={normalize}
+					onChange={setNormalize}
+				/>
+				{normalize && (
+					<div className="eqPresets" role="group" aria-label={ui.gainLevel}>
+						{["quiet", "normal", "loud"].map((l) => (
+							<button
+								type="button"
+								key={l}
+								aria-pressed={l === level}
+								onClick={() => setLevel(l)}
+							>
+								{ui[l]}
+							</button>
+						))}
+					</div>
+				)}
+				<Toggle label={ui.equalizer} checked={eq} onChange={setEq} />
+				<div className="eqPresets" role="group" aria-label={ui.eqPresets}>
+					{Object.entries(presets).map(([id, v]) => (
+						<button
+							type="button"
+							key={id}
+							aria-pressed={v.every((n, i) => values[i] === n)}
+							onClick={() => {
+								setValues(v);
+								setEq(true);
+							}}
+						>
+							{ui[id]}
+						</button>
+					))}
+				</div>
+				<div className="bands" data-enabled={eq}>
+					{bands.map((hz, i) => {
+						const v = values[i],
+							text = (v > 0 ? "+" : "") + number(v);
+						const label = hz >= 1000 ? number(hz / 1000) + "k" : number(hz);
+						return (
+							<label key={hz}>
+								<output>{text}</output>
+								<input
+									type="range"
+									min="-12"
+									max="12"
+									step="1"
+									value={v}
+									aria-label={hz + " " + ui.hz}
+									aria-valuetext={text + " " + ui.db}
+									style={{
+										"--low": Math.min(50, ((v + 12) * 100) / 24) + "%",
+										"--high": Math.max(50, ((v + 12) * 100) / 24) + "%",
+									}}
+									onChange={(e) => change(i, e.target.valueAsNumber)}
+									onDoubleClick={() => change(i, 0)}
+								/>
+								<span>{label}</span>
+							</label>
+						);
+					})}
+				</div>
+				<small className="eqCaption">{ui.eqHint}</small>
+			</SettingsGroup>
 		</div>
 	);
 }

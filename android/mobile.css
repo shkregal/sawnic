@@ -66,7 +66,7 @@ button:disabled {
 }
 select {
 	appearance: none;
-	padding: 10px 14px;
+	height: 44px;
 	border: 1px solid #ffffff24;
 	background: var(--card);
 	border-radius: 16px;
@@ -165,6 +165,79 @@ main::-webkit-scrollbar,
 }
 .title .icon {
 	margin-left: -12px;
+}
+.playlistOptions {
+	margin-left: auto;
+	margin-right: -6px;
+}
+.shade.playlistPopup {
+	justify-content: flex-start;
+	align-items: flex-end;
+	padding: 54px var(--pad) 0;
+	background: #0003;
+}
+.playlistPopup > div {
+	max-width: 100%;
+	padding: 2px 14px;
+	border: 1px solid var(--line);
+	border-radius: 14px;
+	background: var(--surface, var(--card));
+	box-shadow: 0 8px 26px #0005;
+}
+.playlistPopup button {
+	width: 100%;
+	min-height: 48px;
+	justify-content: flex-start;
+	gap: 12px;
+	font-weight: 500;
+}
+.playlistPopup button + button {
+	border-top: 1px solid var(--line);
+}
+.playlistPopup,
+.playlistActionDialog {
+	--danger: #ff8585;
+}
+[data-theme="light"] :is(.playlistPopup, .playlistActionDialog) {
+	--danger: #b92432;
+	--wash: #1416230c;
+	--surface: white;
+}
+.screen .playlistActionDialog > form {
+	padding: 22px;
+}
+.screen .playlistActionDialog h2 {
+	font-size: clamp(18px, 5vw, 20px);
+	text-wrap: balance;
+}
+.playlistActionDialog input {
+	width: 100%;
+	height: 48px;
+	margin-top: 16px;
+	padding: 0 13px;
+	border: 1px solid var(--line);
+	border-radius: 12px;
+	background: var(--base);
+	font-size: 16px;
+	user-select: text;
+	caret-color: var(--accent);
+}
+.playlistActionDialog input:focus {
+	outline: none;
+	border-color: var(--accent);
+}
+.playlistActionDialog input[aria-invalid="true"] {
+	border-color: var(--danger);
+}
+.screen .playlistDialogActions .confirmRename {
+	background: var(--color);
+	color: #110904;
+}
+.screen .playlistDialogActions button {
+	height: 46px;
+	flex: 1;
+	padding: 0 8px;
+	font-size: 15px;
 }
 .primary {
 	border-radius: 40px;
@@ -703,7 +776,7 @@ input[type="range"]::-webkit-slider-thumb {
 	justify-content: space-between;
 	margin-bottom: 18px;
 }
-.setting span svg {
+.setting span:not(.selectField) svg {
 	width: 20px;
 	color: var(--muted);
 }
@@ -751,9 +824,8 @@ main > h2 {
 	height: 100dvh;
 	background: radial-gradient(ellipse at 75% -30%, #49271a, transparent 58%);
 }
-.login select {
-	text-align: center;
-	text-align-last: center;
+.login .selectField {
+	width: 116px;
 }
 .login form {
 	margin: clamp(26px, 10vh, 110px) auto 0;
@@ -906,10 +978,12 @@ main > h2 {
 .collectionFilters {
 	margin: 6px 0;
 }
-.collectionFilters select {
+.collectionFilters .selectField {
 	flex: 1;
-	min-height: 44px;
 	font-size: 14px;
+}
+.collectionFilters .selectField select {
+	padding-inline: 10px 32px;
 }
 .collectionSearch {
 	margin: 14px 0;
@@ -1114,30 +1188,14 @@ main > h2 {
 		visibility: visible;
 	}
 }
-.mobileUpdates > .row:first-child {
-	margin-top: 20px;
-	flex-wrap: wrap;
-}
-.mobileSettings .mobileUpdates h2 {
-	margin: 0;
-}
-.mobileUpdates .checkRelease {
-	padding-block: 12px;
-}
-.checkRelease small {
-	white-space: normal;
-	font-weight: 400;
-	margin-top: 4px;
-	overflow-wrap: anywhere;
-}
-.mobileUpdates .primary,
+.mobileSettings .updateSettings .primary,
 .mobileUpdateNotice button {
 	width: 100%;
 	min-height: 48px;
 	text-align: center;
 	overflow-wrap: anywhere;
 }
-.mobileUpdates .primary {
+.mobileSettings .updateSettings .primary {
 	margin-block: 14px;
 	border-radius: 12px;
 }
@@ -1199,18 +1257,41 @@ main > h2 {
 		margin-bottom: 12px;
 	}
 }
-.mobileSettings h2 {
-	margin: 20px 0 7px;
-}
 .mobileSettings p {
 	overflow-wrap: anywhere;
 }
 .mobileSettings .setting {
 	margin: 0;
 	gap: 12px;
+	min-height: 52px;
+	border: 0;
+	font-size: 14px;
+	font-weight: 500;
 }
-.mobileSettings select {
-	max-width: 54%;
+.mobileSettings .settingsHeading .checkRelease {
+	min-height: 44px;
+	padding-inline: 12px;
+}
+.mobileSettings .autoSave {
+	padding: 10px 0;
+}
+.mobileSettings .autoSave small,
+.settingsAccount small {
+	font-size: 13px;
+	line-height: 1.45;
+	margin-top: 3px;
+	white-space: normal;
+}
+.mobileSettings .settingsGroup + .autoSave {
+	border-top: 1px solid var(--line);
+}
+.settingsAccount {
+	padding: 8px 0;
+	overflow-wrap: anywhere;
+}
+.mobileSettings .setting .selectField {
+	flex: 0 0 min(55%, 184px);
+	font-size: 14px;
 }
 .choices {
 	display: flex;
@@ -1254,8 +1335,8 @@ main > h2 {
 	position: sticky;
 	top: 0;
 	z-index: 1;
-	box-shadow: 0 -8px 0 8px var(--base);
-	margin: 6px 0 12px;
+	box-shadow: 0 -4px 0 12px var(--base);
+	margin: 6px 0 20px;
 	padding: 4px;
 	background: var(--card);
 	border-radius: 16px;
@@ -1319,8 +1400,7 @@ main > h2 {
 	color: var(--accent);
 }
 .fadeSetting {
-	padding: 10px 0 16px;
-	border-bottom: 1px solid var(--line);
+	padding: 10px 0 8px;
 }
 .fadeSetting small {
 	white-space: normal;
@@ -1420,7 +1500,7 @@ main > h2 {
 	border-color: var(--line);
 }
 
-.mobileSettings h2 + .choices:not(.swatches) {
+.mobileSettings .settingsHeading + .choices:not(.swatches) {
 	display: grid;
 	grid-template-columns: repeat(2, 1fr);
 }
@@ -1512,10 +1592,12 @@ main > h2 {
 		animation: playerEnter 125ms ease-in reverse forwards;
 	}
 	.shade,
+	.playlistActionDialog::backdrop,
 	.mobileUpdateNotice::backdrop {
 		animation: dimEnter 145ms ease-out;
 	}
 	.shade > section,
+	.playlistActionDialog[open],
 	.mobileUpdateNotice[open] {
 		animation: sheetEnter 175ms cubic-bezier(0.2, 0.8, 0.2, 1);
 	}

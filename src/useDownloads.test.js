@@ -7,9 +7,42 @@ import {
 	nextTransfer,
 	offlineLibrary,
 	removableTracks,
+	renamedPlaylist,
+	withoutPlaylist,
 } from "./useDownloads.js";
 
 const library = ["a", "b", "c"].map((remote) => ({ remote }));
+
+test("renaming a downloaded playlist preserves order, duplicates and other downloads", () => {
+	const playlist = { key: "p", title: "Drive", items: ["b", "a", "b"] };
+	const other = { key: "q", title: "Drive", items: ["a"] };
+	const album = { key: "p", kind: "album", items: ["a"] };
+	const settings = { lists: [playlist, other, album], individual: ["c"] };
+	const updated = renamedPlaylist(settings, "p", "Night Drive");
+	assert.deepEqual(updated, {
+		...settings,
+		lists: [{ ...playlist, title: "Night Drive" }, other, album],
+	});
+	assert.equal(playlist.title, "Drive");
+	assert.equal(renamedPlaylist(updated, "missing", "Test"), updated);
+	assert.equal(renamedPlaylist(settings, "p", "Drive"), settings);
+});
+
+test("deleting a playlist only removes its own offline snapshot", () => {
+	const playlist = { key: "p", title: "Drive", items: ["a", "b", "a"] };
+	const other = { key: "q", title: "Drive", items: ["a"] };
+	const album = { key: "p", kind: "album", items: ["a", "b"] };
+	const settings = {
+		lists: [playlist, other, album],
+		individual: ["b"],
+		likes: ["a"],
+		auto: true,
+	};
+	const next = withoutPlaylist(settings, playlist.key);
+	assert.deepEqual(next, { ...settings, lists: [other, album] });
+	assert.equal(withoutPlaylist(next, playlist.key), next);
+	assert.equal(settings.lists.length, 3);
+});
 
 test("download progress counts unique files and ignores unrelated transfers", () => {
 	const list = { title: "Drive", ids: [0, 1, 0] };

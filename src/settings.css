@@ -1,0 +1,66 @@
+section.settingsGroup {
+	margin: 0;
+	font-size: 14px;
+}
+.settingsGroup + .settingsGroup {
+	border-top: 1px solid var(--line);
+	margin-top: 12px;
+	padding-top: 21px;
+}
+.settingsHeading {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 0 0 8px;
+}
+.settingsHeading > svg {
+	flex-shrink: 0;
+	color: var(--active, var(--accent));
+}
+@media (prefers-reduced-motion: no-preference) {
+	.updateSettings.checking .settingsHeading > svg {
+		animation: rotate 1s linear infinite;
+	}
+}
+.settingsHeading h3 {
+	margin: 0;
+	font-size: 17px;
+	font-weight: 665;
+	line-height: 1.3;
+	letter-spacing: -0.02em;
+}
+.settingsHeading small {
+	display: block;
+	margin: 2px 0 0;
+	font-size: 13px;
+	font-weight: 400;
+	font-variant-numeric: tabular-nums;
+	color: var(--muted);
+	user-select: text;
+}
+.settingsHeading .checkRelease {
+	margin-left: auto;
+	min-height: 36px;
+	padding: 8px 14px;
+	border-radius: 10px;
+	color: var(--active, var(--accent));
+	background: var(--card);
+	background: color-mix(in srgb, currentColor 12%, transparent);
+	font-size: 13px;
+	font-weight: 630;
+	text-align: center;
+}
+.settingsHeading .checkRelease:hover:enabled {
+	background: color-mix(in srgb, currentColor 20%, transparent);
+	color: var(--active, var(--accent));
+}
+.settingsHeading .checkRelease:disabled {
+	color: var(--muted);
+	opacity: 1;
+}
+.updateSettings > small[role="status"] {
+	display: block;
+	margin: 10px 0 4px;
+	line-height: 1.45;
+	white-space: normal;
+}

@@ -17,13 +17,14 @@ Under **Assets**, choose **one file** for your device. Each package includes eve
 
 The Windows installer is unsigned. The Android package is signed. The `.yml` and `.blockmap` files are for automatic updates. To verify a download, compare its SHA-256 hash with the entry in `SHA256SUMS.txt`.
 
-## What’s new in 0.6.5
+## What’s new in 0.6.6
 
-- **Build a playlist on desktop or Android.** Select **+** beside Playlists, give it a name and search by song, artist or album. Review the track order in **Selected** before saving to Navidrome. You can also start with an empty playlist.
-- **Drag tracks into playlists on desktop.** Drop a track on a highlighted playlist in the sidebar to append it. Sawnic skips duplicates and leaves the play queue in place.
-- **Most played** now shows a Play button beside each cover, just like Favorite tracks. Personal rankings still follow your listening history.
-- **Keep the same speed across tracks.** In **Settings → Sound**, enable **Show speed controls in the player**, then **Use the same speed for all tracks**. Turn it off to restore each track’s saved speed and pitch preference.
-- **Jump to an album or artist** from the player. Select the track title to open its album or choose a credited artist to open their profile.
+- **Find updates immediately.** Settings now groups related controls and shows your version and the update button at the top of **General** on desktop and Android.
+- **Choose what closing the window does.** On desktop, select **Quit** or **Hide in tray** the first time you close Sawnic. You can change your choice later.
+- **Avoid accidental playback.** Double-click a desktop track row to play it. Play and Pause still work with one click. Turn off **Double-click to play tracks** in **Settings → General** for single-click playback.
+- **Keep your speed across tracks.** Speed and pitch preferences now follow your queue automatically. Enable the speedometer in **Settings → Sound**.
+- **Manage playlists on both platforms.** Open **⋯** next to a playlist name to rename it or confirm deletion. Long track lists now render in smaller batches as you scroll.
+- **Follow desktop downloads.** The updater shows download progress, explains failures and lets you retry. Debian installations get additional package and version checks.
 
 ## Screenshots
 
@@ -70,7 +71,7 @@ Use **Previous**, **Play/Pause** and **Next** in the player. By default, **Previ
 
 Select the track title in the desktop player or the expanded player on Android to open the album. Select an artist's name to open their profile. On desktop, click the cover to open **Now playing**, or right-click a track to go directly to its album or any credited artist.
 
-Under **Settings → Sound**, enable **Show speed controls in the player** to adjust speed and pitch. By default, each track has its own settings. Turn on **Use the same speed for all tracks** to carry the current settings across tracks. Turn it off to restore the individual settings.
+Under **Settings → Sound**, enable **Show speed controls in the player**. Use the speedometer to adjust playback speed and **Preserve pitch**. Both settings apply to all tracks and are saved for this account on this device. Hiding the controls temporarily returns playback to 1×.
 
 When you stay signed in, Sawnic saves a separate catalog for each server and user. After the first sync, you can start listening while Sawnic checks for changes in the background. Signing out clears the catalog and keeps your downloads.
 
@@ -132,7 +133,7 @@ If the endpoint is unavailable or there are no plays, the shared charts stay hid
 - **Previous button** in **Settings → Sound** controls the player, media keys, tray and taskbar controls. **Auto** uses the three-second rule. Choose **Previous track** to always go back one song or **Restart track** to always replay the current song.
 - **Track speed** is optional. Select the speedometer to choose a speed between 0.5× and 2× or use the semitone buttons. Turn on **Preserve pitch** to change tempo alone. Double-click the slider to reset the speed. Hiding the controls temporarily returns all tracks to 1×.
 - **Share a track** by right-clicking it or opening **⋯** and choosing **Copy link**. This creates a [public link](https://opensubsonic.github.io/docs/endpoints/createshare/) on your server for seven days and copies it to the clipboard. Anyone with the link can listen. Your account needs sharing permission.
-- **Playlists** are saved on Navidrome. Search by track title, artist or album and sort the view without changing the saved order. Use **+** in the sidebar to create an empty playlist or choose up to 50 tracks in order. Drag a track onto a writable playlist in the sidebar to append it, or use **Add to playlist** from the track menu. To reorder upcoming tracks instead, drag a track by its grip in the queue. You can rename and delete your own playlists and remove individual entries.
+- **Playlists** are saved on Navidrome. Search by track title, artist or album and sort the view without changing the saved order. Use **+** in the sidebar to create an empty playlist or choose up to 50 tracks in order. Drag a track onto a writable playlist in the sidebar to append it, or use **Add to playlist** from the track menu. To reorder upcoming tracks instead, drag a track by its grip in the queue. On desktop and Android, open **⋯** next to the playlist name to rename or delete your playlist. Renaming keeps the track order and downloaded copies. Deleting a playlist requires confirmation and leaves the tracks in your library. On desktop you can also remove individual entries.
 - **Queue** remembers the order, current track, playback position, shuffle and repeat on this device for each server and account. The player starts paused. Drag a queue handle to reorder upcoming tracks, or focus it and press ↑ or ↓. System media controls work where supported.
 - **Listening history** is sent to your Navidrome server by default. Sawnic [reports playback](https://opensubsonic.github.io/docs/endpoints/scrobble/) when a track starts and counts a listen after half the track or four minutes, whichever comes first. Skipped sections do not count. To opt out, turn off **Settings → General → Send listening history to Navidrome**.
 
@@ -144,7 +145,7 @@ Open **Profile** to check your server connection. You can change the saved login
 
 | Section | Options |
 | --- | --- |
-| General | Language, startup, minimize to tray, saved login, listening history and updates |
+| General | Updates, language, start page, double-click playback, startup and tray behavior, downloads, saved login and listening history |
 | Sound | Autoplay, Previous button, track speed controls, audio quality label, volume normalization, equalizer, presets, crossfade and sleep timer |
 | Appearance | Dark, Light, OLED black or Linen, ten accent colors and compact layout |
 | Sidebar | Choose which library sections to show. The Sawnic logo always takes you home. |
@@ -152,7 +153,7 @@ Open **Profile** to check your server connection. You can change the saved login
 
 Choose a **Start page** in **Settings → General** to open a specific section after sign-in. The default is **Home**. Enable **Start Sawnic at login** to reveal **Start minimized**. This option only affects automatic login launches. It uses the tray when available and enabled, or the taskbar otherwise.
 
-By default, closing the window keeps music playing in the system tray when available. Choose **Quit** from the tray menu or press **Ctrl+Q** to exit.
+The first time you close the window or press **Alt+F4**, choose **Quit** to exit or **Hide in tray** to keep music playing. Sawnic remembers your choice. Change it in **Settings → General → Startup & system tray → Close to system tray**. If the tray is unavailable, closing the window quits Sawnic. **Ctrl+Q** and **Quit** in the tray menu always exit directly.
 
 ### Desktop playback controls
 
@@ -178,7 +179,7 @@ Sawnic checks GitHub Releases shortly after launch and every 12 hours. On deskto
 
 **Android** checks the APK size, SHA-256 digest, package name, version and signing certificate before handing it to the Android installer. The first update may ask you to allow Sawnic to install apps. Confirm the system prompt to finish. A build signed with a different key needs updates from its own publisher.
 
-**Desktop** downloads the update and restarts the installed app when you select **Update**. The update button is available in Windows, Debian and AppImage builds. **Install updates automatically** is off by default. Enable it in **Settings → General** on supported installations to download updates in the background and install on full exit. Closing to the tray keeps playback running and postpones installation. Linux packages may require administrator approval. For a source checkout, pull the changes, run `npm ci` and restart with `npm start`.
+**Desktop** downloads the update and restarts the installed app when you select **Update**. The update button is available in Windows, Debian and AppImage builds. **Install automatically on quit** is off by default. Enable it in **Settings → General** on supported installations to download updates in the background and install on full exit. Closing to the tray keeps playback running and postpones installation. Linux packages may require administrator approval. For a source checkout, pull the changes, run `npm ci` and restart with `npm start`.
 
 Drafts, pre-releases and ordinary commits do not trigger notifications.
 

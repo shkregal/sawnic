@@ -34,23 +34,25 @@ export function playbackTiming(audio, seconds, now = Date.now()) {
 	};
 }
 
-// Keep existing three-part track keys intact. A two-part key belongs to
-// the whole account, even if a song ID happens to be called "shared".
-export function playbackKey({ server, user }, remote, shared) {
-	return JSON.stringify(shared ? [server, user] : [server, user, remote]);
-}
-
-export function trackPlayback(rates, key, enabled) {
-	const entry = enabled && rates.find((item) => item?.key === key);
+export function playbackSettings(saved, enabled = true) {
 	return {
-		speed: safeSpeed(entry?.speed),
-		preservePitch: entry?.preservePitch === true,
+		speed: enabled ? safeSpeed(saved?.speed) : 1,
+		preservePitch: enabled && saved?.preservePitch === true,
 	};
 }
 
-export function updateTrackPlayback(rates, key, patch) {
-	const value = { ...trackPlayback(rates, key, true), ...patch };
-	const next = rates.filter((item) => item?.key !== key);
-	if (value.speed !== 1 || value.preservePitch) next.push({ key, ...value });
-	return next;
+export function readPlaybackSettings(profile, storage) {
+	try {
+		storage ??= globalThis.localStorage;
+		const value = storage.getItem("sawn.playback." + profile);
+		if (value !== null) return playbackSettings(JSON.parse(value));
+
+		// 0.6.5 stored per-song and shared values together. Only carry over
+		// an active account-wide preference, never a single song's speed.
+		if (storage.getItem("sawn.sameSpeed.sawn.queue." + profile) === "true") {
+			const rates = JSON.parse(storage.getItem("sawn.trackRates"));
+			return playbackSettings(rates?.find((item) => item?.key === profile));
+		}
+	} catch {}
+	return playbackSettings();
 }

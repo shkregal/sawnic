@@ -32,11 +32,24 @@ export function Credits({ track, open, album = false }) {
 	);
 }
 
-// The playback button fills the row. The credits are separate tab stops
-// above it, so neither a pointer nor a keyboard activation bubbles to Play.
-export function SongTarget({ className, label, select, children }) {
+// Keep a single Play/Pause button for the keyboard. In double-click mode
+// it covers just the icon, and links keep their own click actions.
+export function SongTarget({
+	className,
+	label,
+	select,
+	doubleClick = false,
+	children,
+}) {
+	function playRow(event) {
+		if (!event.target.closest("button")) select();
+	}
 	return (
-		<div className={className + " songTarget"}>
+		<div
+			className={className + " songTarget"}
+			data-double-click={doubleClick || undefined}
+			onDoubleClick={doubleClick ? playRow : undefined}
+		>
 			<button
 				type="button"
 				className="songHit"

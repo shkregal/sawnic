@@ -1,3 +1,4 @@
+import { SelectField } from "./SelectField";
 import { useMemo, useState } from "react";
 import {
 	HardDrive,
@@ -16,7 +17,7 @@ function Picker({ icon: Icon, label, options, value, onChange }) {
 	return (
 		<label>
 			<Icon size={17} aria-hidden="true" />
-			<select
+			<SelectField
 				value={value}
 				aria-label={label}
 				onChange={(e) => onChange(e.target.value)}
@@ -29,7 +30,7 @@ function Picker({ icon: Icon, label, options, value, onChange }) {
 						<span>{text}</span>
 					</option>
 				))}
-			</select>
+			</SelectField>
 		</label>
 	);
 }

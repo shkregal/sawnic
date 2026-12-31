@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { TrackWindow } from "../src/TrackWindow";
 import { normalizeLyrics } from "../desktop/lyrics.mjs";
 import { activeLine } from "../src/lyrics.js";
 
@@ -94,13 +95,7 @@ export function QueuePanel({
 	renderTrack,
 }) {
 	const [items, setItems] = useState(null);
-	const active = useRef(null);
-	const centered = useRef(-1);
 	const index = now.queueIndex;
-	const [range, setRange] = useState(() => [
-		Math.max(0, index - 30),
-		index + 60,
-	]);
 	useEffect(() => {
 		let open = true;
 		call("queueIds")
@@ -114,19 +109,20 @@ export function QueuePanel({
 			open = false;
 		};
 	}, [call, db]);
-	useLayoutEffect(() => {
-		if (!items || centered.current === index) return;
-		if (index < range[0] || index >= range[1]) {
-			setRange([Math.max(0, index - 30), index + 60]);
-		} else if (active.current) {
-			const row = active.current;
-			const list = row.parentElement;
-			list.scrollTop =
-				row.offsetTop - (list.clientHeight - row.offsetHeight) / 2;
-			centered.current = index;
-		}
-	}, [items, index, range]);
-	if (!items?.length)
+	// Skip unavailable tracks without changing the native queue indices.
+	const { rows, center } = useMemo(() => {
+		const rows = [];
+		let center = -1;
+		if (!items) return { rows, center };
+		items.forEach((item, at) => {
+			const track = item ?? (at === index ? current : null);
+			if (!track) return;
+			if (at === index) center = rows.length;
+			rows.push({ track, at });
+		});
+		return { rows, center };
+	}, [items, index, current]);
+	if (!rows.length)
 		return (
 			<p className="panelStatus">
 				{items === null
@@ -138,40 +134,21 @@ export function QueuePanel({
 		);
 	return (
 		<div className="queueLines">
-			{range[0] > 0 && (
-				<button
-					className="more"
-					onClick={() => setRange([Math.max(0, range[0] - 60), range[1]])}
-				>
-					{ui.showMore}
-				</button>
-			)}
-			{items.slice(...range).map((item, i) => {
-				const at = range[0] + i,
-					selected = at === index,
-					t = item ?? (selected ? current : null);
-				return (
-					t && (
+			<TrackWindow count={rows.length} center={center}>
+				{(start, end) => rows.slice(start, end).map(({ track, at }) => {
+					const selected = at === index;
+					return (
 						<button
 							key={at}
-							ref={selected ? active : null}
 							aria-current={selected}
 							className={"main" + (selected ? " active" : "")}
 							onClick={() => (selected ? toggle() : playAt(at))}
 						>
-							{renderTrack(t)}
+							{renderTrack(track)}
 						</button>
-					)
-				);
-			})}
-			{items.length > range[1] && (
-				<button
-					className="more"
-					onClick={() => setRange([range[0], range[1] + 60])}
-				>
-					{ui.showMore}
-				</button>
-			)}
+					);
+				})}
+			</TrackWindow>
 		</div>
 	);
 }

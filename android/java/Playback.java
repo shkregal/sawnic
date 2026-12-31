@@ -188,23 +188,13 @@ public final class Playback extends Service {
         }
     };
     private float actualRate=1f;
-    private float speed(){
-        JSONObject options=library.options;
-        return options.optBoolean("showSpeed")
-            ?library.prefs.getFloat(SoundSettings.rateKey(options,"speed",track.optString("remote")),1f):1f;
-    }
-    private boolean preserve(){
-        JSONObject options=library.options;
-        return options.optBoolean("showSpeed") &&
-            library.prefs.getBoolean(SoundSettings.rateKey(options,"preserve",track.optString("remote")),false);
-    }
     void updateSpeed(){
         // Setting a nonzero PlaybackParams speed resumes a paused MediaPlayer.
         if(!ready || !playing || track==null || library!=Library.active)return;
-        float rate=speed();
+        float rate=SoundSettings.speed(library);
         if(rate!=1f || actualRate!=1f){
             try{
-                player.setPlaybackParams(new PlaybackParams().allowDefaults().setSpeed(rate).setPitch(preserve()?1f:rate));
+                player.setPlaybackParams(new PlaybackParams().allowDefaults().setSpeed(rate).setPitch(SoundSettings.preserve(library)?1f:rate));
                 actualRate=rate;
             }catch(IllegalStateException|IllegalArgumentException ignored){
                 actualRate=1f;
@@ -444,7 +434,7 @@ public final class Playback extends Service {
                 gain=sound.apply(p,track,library.options);
                 if(outgoing!=null){
                     fadeTime=Math.min(fadeTime,(long)((outgoing.getDuration()-outgoing.getCurrentPosition())/outgoingRate));
-                    fadeTime=Math.min(fadeTime,(long)(duration()/speed()/3));
+                    fadeTime=Math.min(fadeTime,(long)(duration()/SoundSettings.speed(library)/3));
                     fadeStart=SystemClock.elapsedRealtime();
                     if(fadeTime<=100)endFade();
                 }
@@ -583,7 +573,8 @@ public final class Playback extends Service {
     JSONObject state()throws Exception{
         if(track==null)return new JSONObject();
         JSONObject state=new JSONObject().put("id",track.getString("remote")).put("playing",playing).put("error",failed)
-            .put("speed",playing&&ready?actualRate:speed()).put("preserve",preserve())
+            .put("speed",playing&&ready?actualRate:SoundSettings.speed(library))
+            .put("preserve",SoundSettings.preserve(library))
             .put("position",position()).put("duration",duration()).put("ready",ready);
         if(ready)state.put("audio",streamInfo);
         if(!library.tracks.containsKey(track.optString("remote")))state.put("retained",track);

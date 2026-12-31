@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld("sawnic", {
 	appVersion: () => ipcRenderer.invoke("app-version"),
 	checkUpdates: () => ipcRenderer.invoke("check-updates"),
 	installUpdate: (tag) => ipcRenderer.invoke("install-update", tag),
+	revealUpdate: () => ipcRenderer.invoke("reveal-update"),
 	openRelease: () => ipcRenderer.invoke("open-release"),
 	transportState: (value, previousMode) =>
 		ipcRenderer.invoke("transport-state", value, previousMode),
@@ -22,6 +23,16 @@ contextBridge.exposeInMainWorld("sawnic", {
 		ipcRenderer.on("transport-action", listener);
 		return () => ipcRenderer.removeListener("transport-action", listener);
 	},
+	onCloseRequested: (callback) => {
+		const listener = () => callback();
+		ipcRenderer.on("close-requested", listener);
+		ipcRenderer.invoke("close-listen", true);
+		return () => {
+			ipcRenderer.removeListener("close-requested", listener);
+			ipcRenderer.invoke("close-listen", false);
+		};
+	},
+	chooseCloseAction: (action) => ipcRenderer.invoke("close-choice", action),
 	desktopInfo: () => ipcRenderer.invoke("desktop-info"),
 	desktopUpdate: (patch) => ipcRenderer.invoke("desktop-update", patch),
 	desktopLanguage: (language) =>

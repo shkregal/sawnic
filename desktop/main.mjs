@@ -1,5 +1,6 @@
 import { Downloads } from "./offline.mjs";
 import { installationManager } from "./installUpdates.mjs";
+import { debianInstaller } from "./debUpdate.mjs";
 import { playlistChange, copyTrackLink, reportPlay } from "./actions.mjs";
 import { releaseChecker } from "./updates.mjs";
 import { desktopIntegration } from "./integration.mjs";
@@ -116,7 +117,7 @@ async function start() {
 	const updates = releaseChecker(app.getVersion(), (url) =>
 		shell.openExternal(url),
 	);
-	let updater;
+	let updater, deb;
 	if (
 		app.isPackaged &&
 		(process.platform === "win32" ||
@@ -128,6 +129,8 @@ async function start() {
 			const { default: module } = await import("electron-updater");
 			updater = module.autoUpdater;
 			updater.logger = null;
+			if (process.platform === "linux" && updater instanceof module.DebUpdater)
+				deb = debianInstaller(app, shell);
 		} catch {
 			/* Manual release links still work without installer support. */
 		}
@@ -155,11 +158,14 @@ async function start() {
 	}
 	const installer = installationManager(
 		updater,
-		(state) => {
-			if (!win.isDestroyed()) win.webContents.send("install-state", state);
+		(state, details) => {
+			if (!win.isDestroyed())
+				win.webContents.send("install-state", { state, ...details });
 		},
 		updateFailure,
+		deb,
 	);
+	if (deb) app.on("before-quit", installer.beforeQuit);
 	handle("auto-install", (value) => installer.enable(value));
 	handle("check-updates", async () => {
 		const result = await updates.check().catch((error) => {
@@ -170,6 +176,7 @@ async function start() {
 		return result;
 	});
 	handle("install-update", (tag) => installer.install(tag));
+	handle("reveal-update", () => installer.reveal());
 	handle("open-release", updates.open);
 	handle("app-version", () => app.getVersion());
 	const integration = desktopIntegration(win, handle, icon, async () => {

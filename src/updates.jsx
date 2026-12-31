@@ -1,5 +1,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
-import { ArrowUpCircle, ExternalLink, RefreshCw, X } from "lucide-react";
+import { ArrowUpCircle, ExternalLink, FolderOpen, X } from "lucide-react";
+import { UpdateGroup } from "./SettingsGroup";
+import { sizeLabel } from "./Storage";
 import { useLocale } from "./locale";
 import { usePreference } from "./usePreference";
 
@@ -28,9 +30,9 @@ export function UpdatesProvider({ children }) {
 	});
 	useEffect(() => {
 		let active = true;
-		const stop = window.sawnic.installState((state) =>
-			setInstaller((prev) => ({ ...prev, state })),
-		);
+		const stop = window.sawnic.installState((value) => {
+			if (active) setInstaller({ supported: true, ...value });
+		});
 		window.sawnic
 			.autoInstall(automatic && install)
 			.then((value) => {
@@ -63,6 +65,17 @@ export function UpdatesProvider({ children }) {
 			setError("installError");
 		}
 	}
+	async function reveal() {
+		try {
+			await window.sawnic.revealUpdate();
+		} catch {
+			setInstaller((prev) => ({
+				...prev,
+				reason: "updateRevealFailed",
+				canReveal: false,
+			}));
+		}
+	}
 	async function open() {
 		try {
 			await window.sawnic.openRelease();
@@ -85,6 +98,7 @@ export function UpdatesProvider({ children }) {
 				checking,
 				check,
 				updateNow,
+				reveal,
 				open,
 				error,
 				status: result.status,
@@ -121,29 +135,64 @@ export function UpdatesProvider({ children }) {
 	);
 }
 
+function UpdateProgress({ transferred, total }) {
+	const { ui, language } = useLocale();
+	const known = total > 0;
+	return (
+		<div className="updateProgress">
+			<div>
+				<span>
+					{known
+						? sizeLabel(transferred, language) + " / " + sizeLabel(total, language)
+						: ui.install_downloading}
+				</span>
+				{known && <strong>{Math.floor((transferred / total) * 100)}%</strong>}
+			</div>
+			<progress
+				aria-label={ui.install_downloading}
+				max={total}
+				value={known ? transferred : undefined}
+			/>
+		</div>
+	);
+}
+
 function UpdateAction() {
 	const { ui } = useLocale();
-	const { updateNow, installer, open, checking } = useContext(Updates);
-	const { supported, state } = installer;
+	const { updateNow, reveal, installer, open, checking } = useContext(Updates);
+	const { supported, state, reason, canReveal, deb } = installer;
+	if (state === "downloading") return <UpdateProgress {...installer} />;
+	const message = state === "idle"
+		? "installDesktop"
+		: state === "installing" && deb
+			? "updateDeb"
+			: reason || "install_" + state;
 	return (
 		<>
 			{supported && (
 				<>
-					<small>
-						{state === "idle" ? ui.installDesktop : ui["install_" + state]}
-					</small>
+					<small role="status">{ui[message]}</small>
 					{!busy(state) && (
 						<button
 							className="updateNow"
 							onClick={updateNow}
 							disabled={checking}
 						>
-							{state === "ready" ? ui.installRestart : ui.updateNow}
+							{state === "ready"
+								? ui.installRestart
+								: state === "failed"
+									? ui.retry
+									: ui.updateNow}
 						</button>
 					)}
 				</>
 			)}
-			{(!supported || state === "failed") && (
+			{canReveal && (
+				<button className="releaseLink" onClick={reveal}>
+					<FolderOpen size={15} /> {ui.updateReveal}
+				</button>
+			)}
+			{(!supported || (state === "failed" && !canReveal)) && (
 				<button className="releaseLink" onClick={open}>
 					{ui.viewRelease} <ExternalLink size={14} />
 				</button>
@@ -152,16 +201,10 @@ function UpdateAction() {
 	);
 }
 
-export function AppVersion() {
-	const { version } = useContext(Updates);
-	return version ? (
-		<small className="appVersion">Sawnic {version}</small>
-	) : null;
-}
-
 export function UpdateSettings({ Toggle }) {
 	const { ui } = useLocale();
 	const {
+		version,
 		automatic,
 		setAutomatic,
 		install,
@@ -184,23 +227,21 @@ export function UpdateSettings({ Toggle }) {
 						? ui.noReleases
 						: "");
 	return (
-		<section className="updateSettings" aria-label={ui.updates}>
-			<div className="updateHeading">
-				<strong>{ui.updates}</strong>
-				<button
-					className="releaseLink"
-					onClick={() => check(true)}
-					disabled={checking || busy(installer.state)}
-				>
-					<RefreshCw size={14} className={checking ? "spin" : ""} />
-					{ui.checkUpdates}
-				</button>
-			</div>
+		<UpdateGroup
+			ui={ui}
+			version={version}
+			check={check}
+			checking={checking}
+			busy={busy(installer.state)}
+		>
 			{message && <small role="status">{message}</small>}
-			{available && <UpdateAction />}
+			{available && (
+				<div className="updateActions">
+					<UpdateAction />
+				</div>
+			)}
 			<Toggle
 				label={ui.autoCheck}
-				description={ui.autoCheckHint}
 				checked={automatic}
 				onChange={(on) => {
 					setAutomatic(on);
@@ -212,9 +253,9 @@ export function UpdateSettings({ Toggle }) {
 				description={
 					!installer.supported
 						? ui.installUnavailable
-						: installer.state !== "idle"
-							? ui["install_" + installer.state]
-							: ui.installHint
+						: install
+							? ui.installHint
+							: null
 				}
 				checked={installer.supported && automatic && install}
 				disabled={!installer.supported}
@@ -223,6 +264,6 @@ export function UpdateSettings({ Toggle }) {
 					setInstall(on);
 				}}
 			/>
-		</section>
+		</UpdateGroup>
 	);
 }

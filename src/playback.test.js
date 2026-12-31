@@ -4,9 +4,8 @@ import {
 	trackTime,
 	shouldRestartTrack,
 	safeSpeed,
-	trackPlayback,
-	playbackKey,
-	updateTrackPlayback,
+	playbackSettings,
+	readPlaybackSettings,
 	shiftSpeed,
 	pitchShift,
 	playbackTiming,
@@ -58,18 +57,10 @@ test("Discord uses wall clock time after a seek or speed change", () => {
 	});
 });
 
-test("individual tracks keep independent settings while the feature is hidden", () => {
-	const a = { speed: 0.85, preservePitch: false };
-	const b = { speed: 1.25, preservePitch: true };
-	const normal = { speed: 1, preservePitch: false };
-	let rates = updateTrackPlayback([], "a", a);
-	assert.deepEqual(trackPlayback(rates, "b", true), normal);
-	rates = updateTrackPlayback(rates, "b", b);
-	assert.deepEqual(trackPlayback(rates, "b", false), normal);
-	assert.deepEqual(trackPlayback(rates, "b", true), b);
-	assert.deepEqual(trackPlayback(rates, "a", true), a);
-	rates = updateTrackPlayback(rates, "a", { speed: 1 });
-	assert.deepEqual(rates, [{ key: "b", ...b }]);
+test("hiding the controls temporarily returns to normal speed and pitch", () => {
+	const saved = { speed: 0.85, preservePitch: true };
+	assert.deepEqual(playbackSettings(saved, false), { speed: 1, preservePitch: false });
+	assert.deepEqual(playbackSettings(saved, true), saved);
 });
 
 test("Previous restarts only after three seconds and a second press goes back", () => {
@@ -93,29 +84,43 @@ test("Previous can always skip or always restart regardless of progress", () => 
 	}
 });
 
-test("shared speed follows the account across songs without replacing individual settings", () => {
-	const account = { server: "https://demo.invalid", user: "one" };
-	const key = (remote, shared) => playbackKey(account, remote, shared);
-	const first = { speed: 0.85, preservePitch: true };
-	const second = { speed: 1.25, preservePitch: false };
-	const normal = { speed: 1, preservePitch: false };
-	const legacy = JSON.stringify([account.server, account.user, "a"]);
-	let saved = updateTrackPlayback([], legacy, first);
-	saved = updateTrackPlayback(saved, key("b", false), second);
-	const read = (id, shared) => trackPlayback(saved, key(id, shared), true);
-	saved = updateTrackPlayback(saved, key("a", true), read("a", false));
-	assert.deepEqual(read("b", true), first);
-	assert.deepEqual(read("new", true), first);
-	saved = updateTrackPlayback(saved, key("b", true), { speed: 1.5 });
-	assert.deepEqual(read("a", true), { ...first, speed: 1.5 });
-	assert.deepEqual(trackPlayback(saved, key("b", true), false), normal);
-	for (const other of [{ ...account, user: "two" }, { ...account, server: "other" }]) {
-		assert.deepEqual(trackPlayback(saved, playbackKey(other, "a", true), true), normal);
+const profile = JSON.stringify(["https://demo.invalid", "one"]);
+const normal = { speed: 1, preservePitch: false };
+const shared = { speed: 0.85, preservePitch: true };
+const legacy = {
+	"sawn.trackRates": JSON.stringify([
+		{ key: JSON.stringify(["https://demo.invalid", "one", "a"]), speed: 0.7 },
+		{ key: profile, ...shared },
+	]),
+	["sawn.sameSpeed.sawn.queue." + profile]: "true",
+};
+
+function read(values, key = profile) {
+	return readPlaybackSettings(key, { getItem: (name) => values[name] ?? null });
+}
+
+test("only the active shared speed migrates from 0.6.5", () => {
+	assert.deepEqual(read(legacy), shared);
+	for (const flag of [null, "false"]) {
+		assert.deepEqual(read({ ...legacy, ["sawn.sameSpeed.sawn.queue." + profile]: flag }), normal);
 	}
-	assert.deepEqual(read("a", false), first);
-	assert.deepEqual(read("b", false), second);
-	assert.deepEqual(read("new", false), normal);
-	saved = updateTrackPlayback(saved, key("b", true), normal);
-	assert.deepEqual(read("a", true), normal);
-	assert.equal(saved.length, 2);
+	assert.deepEqual(read({ ...legacy, "sawn.trackRates": "[]" }), normal);
+});
+
+test("saved playback speed is isolated by server and user and takes priority over old settings", () => {
+	const current = { speed: 1.25, preservePitch: false };
+	const values = { ...legacy, ["sawn.playback." + profile]: JSON.stringify(current) };
+	assert.deepEqual(read(values), current);
+	assert.deepEqual(read(values, JSON.stringify(["https://demo.invalid", "two"])), normal);
+	assert.deepEqual(read(values, JSON.stringify(["https://other.invalid", "one"])), normal);
+	values["sawn.playback." + profile] = JSON.stringify(normal);
+	assert.deepEqual(read(values), normal);
+});
+
+test("missing, unreadable or damaged playback settings use normal speed", () => {
+	assert.deepEqual(read({}), normal);
+	for (const value of ["{", "null", '{"speed":12,"preservePitch":1}']) {
+		assert.deepEqual(read({ ["sawn.playback." + profile]: value }), normal);
+	}
+	assert.deepEqual(readPlaybackSettings(profile, { getItem() { throw Error("offline"); } }), normal);
 });

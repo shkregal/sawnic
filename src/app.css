@@ -404,6 +404,11 @@ main {
 	scrollbar-width: none;
 	container-type: inline-size;
 }
+/* Dismissing settings must never activate the library underneath. */
+.settingsDismiss {
+	grid-area: 2 / 2;
+	z-index: 5;
+}
 @property --tone {
 	syntax: "<color>";
 	inherits: true;
@@ -1028,6 +1033,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 	display: grid;
 }
 .track {
+	--track-cover: 43px;
 	border-radius: 8px;
 	gap: 12px;
 	padding: 0 9px 0 0;
@@ -1039,7 +1045,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 	padding: 7px 0;
 }
 .track .art {
-	width: 43px;
+	width: var(--track-cover);
 	border-radius: 5px;
 }
 .num {
@@ -1246,8 +1252,8 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 .dense .trackmain {
 	padding: 3px 0;
 }
-.dense .track .art {
-	width: 36px;
+.dense .track {
+	--track-cover: 36px;
 }
 .dense .hero {
 	height: 216px;
@@ -1711,8 +1717,12 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 .login label {
 	display: grid;
 	gap: 7px;
-	color: #d4d0cf;
+	color: var(--ink);
 	font-size: 14px;
+}
+.login form > small {
+	white-space: normal;
+	line-height: 1.45;
 }
 .login input:not([type="checkbox"]) {
 	background: #222224;
@@ -1760,40 +1770,26 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 		transform: rotate(360deg);
 	}
 }
-.language,
+.preferenceSelect,
 .login label.language {
 	display: flex;
 	align-items: center;
 	gap: 12px;
-	color: #d5d4d7;
+	color: var(--ink);
 	font-size: 14px;
 	padding: 6px 12px;
 }
-.languagePicker {
+.preferenceSelect .selectField {
+	width: 116px;
 	margin-left: auto;
-	position: relative;
 }
-.languagePicker > svg {
-	position: absolute;
-	right: 12px;
-	top: 50%;
-	transform: translateY(-50%);
-	color: var(--muted);
-	pointer-events: none;
-}
-.language select {
-	appearance: none;
-	padding: 7px 36px 7px 12px;
+.preferenceSelect select {
+	height: 36px;
+	background: var(--card);
+	border: 1px solid var(--stroke);
+	border-radius: 9px;
+	color: var(--ink);
 	font: inherit;
-	color: inherit;
-	background: #262628;
-	border: 1px solid #ffffff20;
-	border-radius: 8px;
-	cursor: pointer;
-}
-.language select:focus-visible {
-	outline: 2px solid var(--active);
-	outline-offset: 2px;
 }
 .login label.language {
 	position: absolute;
@@ -1852,10 +1848,6 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 .themes [aria-pressed="true"] svg {
 	color: var(--active);
 }
-.swatchLabel {
-	font-size: 14px;
-	margin: 17px 0 11px;
-}
 .swatches {
 	display: flex;
 	align-items: center;
@@ -1889,7 +1881,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 	max-width: 100%;
 }
 .albumFilters label:has(select) {
-	max-width: min(252px, 100%);
+	max-width: min(308px, 100%);
 }
 .albumFilters label > svg {
 	position: absolute;
@@ -1898,6 +1890,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 	color: var(--muted);
 }
 .albumFilters label:has(select) > svg {
+	z-index: 1;
 	color: var(--active);
 }
 .albumFilters label:last-child {
@@ -1919,52 +1912,49 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 .albumFilters input {
 	width: 236px;
 }
-.albumFilters select,
-.albumFilters select::picker(select) {
+.selectField select,
+.selectField select::picker(select) {
 	appearance: base-select;
 }
-.albumFilters select {
-	cursor: pointer;
-	gap: 18px;
+.selectField select {
+	display: flex;
 	align-items: center;
-	font-weight: 500;
-	width: fit-content;
+	cursor: pointer;
 	white-space: nowrap;
 }
-.albumFilters select button {
-	min-width: 0;
+.selectField select::picker-icon {
+	display: none;
 }
-.albumFilters selectedcontent {
-	display: block;
-}
-.albumFilters select::picker-icon {
-	content: "";
-	width: 7px;
-	height: 7px;
-	flex-shrink: 0;
-	border: solid currentColor;
-	border-width: 0 1.6px 1.6px 0;
-	transform: translateY(-2px) rotate(45deg);
-	color: var(--muted);
-}
-.albumFilters select:open::picker-icon {
-	transform: translateY(2px) rotate(225deg);
+.selectField:has(select:open) > svg {
+	transform: rotate(180deg);
 	color: var(--active);
 }
-.albumFilters select:hover {
+.albumFilters .selectField select {
+	font-weight: 500;
+	padding-left: 40px;
+}
+.selectField select button {
+	min-width: 0;
+}
+.selectField selectedcontent {
+	display: block;
+}
+.selectField select:hover {
 	background: color-mix(in srgb, var(--card), var(--ink) 5%);
 }
-.albumFilters :is(input, select):focus-visible,
-.albumFilters select:open {
+.albumFilters input:focus-visible,
+.selectField select:focus-visible,
+.selectField select:open {
 	border-color: var(--active);
 	outline: 3px solid color-mix(in srgb, var(--active) 14%, transparent);
 }
-.albumFilters select::picker(select) {
+.selectField select::picker(select) {
 	margin-block: 7px;
 	padding: 5px;
 	min-width: max(232px, anchor-size(width));
 	max-width: min(340px, 90vw);
-	max-height: min(390px, 54vh);
+	/* Leave room for both picker margins inside the available space. */
+	max-height: min(390px, 54vh, 100% - 14px);
 	background: var(--surface);
 	color: var(--ink);
 	border: 1px solid var(--stroke);
@@ -1974,7 +1964,10 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 		0 3px 8px #0001;
 	overscroll-behavior: contain;
 }
-.albumFilters option {
+.preferenceSelect select::picker(select) {
+	min-width: max(158px, anchor-size(width));
+}
+.selectField option {
 	display: flex;
 	align-items: center;
 	gap: 11px;
@@ -1985,31 +1978,31 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 	cursor: pointer;
 	color: var(--ink);
 }
-.albumFilters option > svg {
+.selectField option > svg {
 	color: var(--muted);
 }
-.albumFilters option:hover {
+.selectField option:hover {
 	background: var(--wash);
 }
-.albumFilters option:checked {
+.selectField option:checked {
 	color: var(--active);
 	background: color-mix(in srgb, var(--active) 11%, transparent);
 	font-weight: 550;
 }
-.albumFilters option:checked > svg {
+.selectField option:checked > svg {
 	color: currentColor;
 }
-.albumFilters option:focus-visible {
+.selectField option:focus-visible {
 	outline: 1px solid var(--active);
 	outline-offset: -1px;
 }
-.albumFilters option::checkmark {
+.selectField option::checkmark {
 	order: 1;
 	margin-left: auto;
 	color: var(--active);
 }
-.albumFilters selectedcontent,
-.albumFilters option span {
+.selectField selectedcontent,
+.selectField option span {
 	overflow: hidden;
 	white-space: nowrap;
 	text-overflow: ellipsis;
@@ -2103,11 +2096,9 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 	:where(
 		.icon,
 		.link,
-		.language,
 		.controls .icon:not(.master),
 		.progress,
 		.albumlink,
-		.login label,
 		p,
 		.subtle,
 		kbd
@@ -2142,7 +2133,6 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 [data-theme="light"]
 	:is(
 		.search,
-		.language select,
 		.login input:not([type="checkbox"]),
 		.drawer input:where(:not([type="checkbox"], [type="range"]))
 	) {
@@ -2223,7 +2213,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 	);
 }
 [data-theme="light"]
-	button:hover:not(:disabled):not(.icon, .primary, .avatar, .play, .link) {
+	button:hover:not(:disabled):not(.icon, .primary, .avatar, .play, .link, .deleteOption, .confirmDelete) {
 	color: var(--ink);
 }
 
@@ -2277,9 +2267,18 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 	font-weight: 500;
 }
 
-/* Playback controls share the existing track button and keyboard focus. */
-.trackLead {
+/* The numbered column becomes the cover control in narrow lists and the queue. */
+.trackmain {
 	--number-width: 43px;
+	--play-width: var(--track-cover);
+}
+.songTarget[data-double-click] {
+	user-select: none;
+}
+.songTarget[data-double-click] > .songHit {
+	width: var(--play-width);
+}
+.trackLead {
 	display: flex;
 	align-items: center;
 	position: relative;
@@ -2317,6 +2316,9 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 	color: var(--accent);
 }
 @container (width > 550px) {
+	.tracks:not(.mini, .queue) .trackmain:has(.numbered) {
+		--play-width: var(--number-width);
+	}
 	.tracks:not(.mini, .queue) .numbered .art {
 		filter: none;
 	}
@@ -2330,11 +2332,26 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 }
 /* Preferences */
 .drawer.settingsDrawer {
-	scrollbar-gutter: stable;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
 	width: min(498px, 100%);
-	padding: 24px;
+	padding: 24px 24px 0;
+}
+.settingsDrawer > .section-title {
+	flex: none;
+	margin-bottom: 0;
+}
+.settingsDrawer .prefBody {
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	min-height: 0;
+	scrollbar-gutter: stable both-edges;
+	margin: 0 -16px;
+	padding: 2px 8px 20px;
 }
 .prefTabs {
+	flex: none;
 	display: grid;
 	grid-template-columns: repeat(5, minmax(0, 1fr));
 	padding: 4px;
@@ -2501,8 +2518,16 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 	font-size: 15px;
 	font-weight: 620;
 }
-.prefBody .language {
-	padding: 10px 4px 16px;
+.prefBody .preferenceSelect {
+	padding: 0;
+	min-height: 50px;
+	font-weight: 500;
+}
+.prefBody .preferenceSelect .selectField {
+	width: min(52%, 164px);
+}
+.prefBody:lang(ru) .preferenceSelect .selectField {
+	width: min(52%, 216px);
 }
 .prefToggle {
 	display: flex;
@@ -2524,8 +2549,16 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 	line-height: 1.5;
 	margin-top: 4px;
 }
-.prefToggle > svg {
-	color: var(--muted);
+.settingsGroup .prefToggle {
+	border: 0;
+	padding: 10px 0;
+	min-height: 44px;
+}
+.prefToggle small,
+.soundPanel small {
+	font-size: 13px;
+	font-weight: 400;
+	margin-top: 3px;
 }
 .prefBody .prefHint {
 	margin: 0 4px 16px;
@@ -2567,29 +2600,16 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 	outline-offset: 3px;
 }
 .prefBody .appearance {
-	padding: 4px 4px 22px;
+	padding: 0 0 18px;
 }
 .prefBody .swatches {
 	display: grid;
 	grid-template-columns: repeat(5, 32px);
 	gap: 15px clamp(12px, 3vw, 26px);
 }
-.prefBody .swatchLabel {
-	margin: 26px 0 14px;
-}
-.appVersion {
-	display: block;
-	padding: 14px 0 6px;
-	text-align: center;
-	font-size: 12px;
-	line-height: 1.5;
-	letter-spacing: 0.02em;
-	color: var(--muted);
-	font-variant-numeric: tabular-nums;
-	user-select: text;
-}
 .prefBody .sourceInfo {
-	margin: 8px 4px;
+	margin: 6px 0;
+	padding-top: 10px;
 }
 .resetNav {
 	display: flex;
@@ -2642,7 +2662,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 		margin: 6px 4px 0;
 	}
 	.drawer.settingsDrawer {
-		padding: 14px 22px;
+		padding: 14px 22px 0;
 	}
 	.prefToggle {
 		padding: 10px 4px;
@@ -2652,22 +2672,11 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 	}
 }
 
-.updateSettings {
-	margin: 4px 0 0;
-	padding: 15px 4px 0;
-	border-top: 1px solid var(--line);
-	font-size: 14px;
-}
-.updateHeading,
 .updateNotice,
 .releaseLink {
 	display: flex;
 	align-items: center;
 	gap: 8px;
-}
-.updateHeading {
-	justify-content: space-between;
-	flex-wrap: wrap;
 }
 .releaseLink {
 	color: var(--active);
@@ -2678,11 +2687,48 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 .releaseLink:hover {
 	text-decoration: underline;
 }
-.updateSettings .prefToggle {
-	border: 0;
-	padding: 12px 0 6px;
+.updateProgress {
+	width: 100%;
+	margin: 10px 0;
+	font-size: 13px;
+	font-variant-numeric: tabular-nums;
 }
-.updateSettings > small,
+.updateProgress > div {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+.updateProgress strong {
+	color: var(--active);
+}
+.updateProgress progress {
+	display: block;
+	width: 100%;
+	height: 7px;
+	margin-top: 8px;
+	appearance: none;
+	border: none;
+	border-radius: 8px;
+	overflow: hidden;
+}
+.updateProgress progress::-webkit-progress-bar {
+	background: var(--line);
+}
+.updateProgress progress::-webkit-progress-value {
+	background: var(--accent);
+	border-radius: 8px;
+	transition: width 180ms ease;
+}
+.updateProgress progress:indeterminate::-webkit-progress-bar {
+	background: linear-gradient(90deg, var(--line) 32%, var(--accent), var(--line) 68%)
+		0% 50% / 250% 100%;
+	animation: waitingForUpdate 1.2s ease-in-out infinite alternate;
+}
+@keyframes waitingForUpdate {
+	to { background-position: 100% 50%; }
+}
+.updateSettings small[role="status"],
 .updateNotice small {
 	white-space: normal;
 	margin: 6px 0;
@@ -2744,6 +2790,46 @@ body:has(.drawer) .updateNotice {
 .playlistActions {
 	margin-top: 6px;
 }
+.playlistTitle {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin-bottom: 13px;
+	--danger: #ff8585;
+}
+[data-theme="light"] .playlistTitle {
+	--danger: #b92432;
+}
+.playlistTitle h1 {
+	min-width: 0;
+	overflow-wrap: anywhere;
+	margin-bottom: 0;
+}
+.playlistTitle > .icon {
+	anchor-name: --playlist-options;
+	color: var(--muted);
+}
+.playlistTitle > .icon:hover,
+.playlistTitle:has(:popover-open) > .icon {
+	background: var(--wash);
+	color: var(--ink);
+}
+.playlistMenu {
+	position-anchor: --playlist-options;
+	inset: auto;
+	top: anchor(bottom);
+	left: anchor(left);
+	margin: 4px 0;
+	position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;
+	position-visibility: anchors-visible;
+	width: max-content;
+	color: var(--ink);
+}
+.playlistMenu hr {
+	margin: 4px 6px;
+	border: none;
+	border-top: 1px solid var(--line);
+}
 .queueGrip {
 	display: grid;
 	place-items: center;
@@ -2780,16 +2866,11 @@ button:is(.trackmain, .favoritePlay, .albumlink):active:not(:disabled) {
 	opacity: 0.88;
 }
 
-.soundPanel .prefToggle {
-	border: 0;
-	padding: 4px 4px 14px;
-	font-size: 16px;
-}
 .eqPresets {
 	display: flex;
 	gap: 6px;
 	flex-wrap: wrap;
-	margin: 0 4px 20px;
+	margin: 0 0 20px;
 }
 .eqPresets button {
 	border: 1px solid var(--stroke);
@@ -2806,8 +2887,8 @@ button:is(.trackmain, .favoritePlay, .albumlink):active:not(:disabled) {
 	background: color-mix(in srgb, var(--active) 14%, transparent);
 }
 .previousMode {
-	margin: 4px 4px 16px;
-	font-size: 16px;
+	margin: 8px 0 16px;
+	font-size: 14px;
 	font-weight: 500;
 }
 .previousMode .eqPresets {
@@ -2867,13 +2948,15 @@ button:is(.trackmain, .favoritePlay, .albumlink):active:not(:disabled) {
 	line-height: 1.45;
 }
 .eqCaption {
-	margin: 10px 4px;
+	margin: 10px 0;
 	display: block;
 }
 .fadeControl {
-	border-top: 1px solid var(--line);
-	margin: 18px 4px 0;
-	padding-top: 16px;
+	padding: 4px 0 8px;
+	font-weight: 500;
+}
+.fadeControl .speedHeading output {
+	font-size: 14px;
 	font-weight: 500;
 }
 .drawer .soundPanel #crossfade {
@@ -2886,21 +2969,6 @@ button:is(.trackmain, .favoritePlay, .albumlink):active:not(:disabled) {
 			var(--stroke) var(--value)
 		)
 		center / 100% 5px no-repeat;
-}
-.prefBody .startSection {
-	margin: 0;
-	gap: 12px;
-	padding: 0 4px 16px;
-	font-size: 14px;
-	color: var(--ink);
-}
-.startSection select {
-	margin-left: auto;
-	height: 35px;
-	padding: 0 11px;
-	border-radius: 8px;
-	max-width: 100%;
-	font-weight: 400;
 }
 .preferenceChild {
 	margin: -5px 0 0 12px;
@@ -3081,17 +3149,12 @@ button:is(.trackmain, .favoritePlay, .albumlink):active:not(:disabled) {
 		footer,
 		.login,
 		.search,
-		.language select,
 		.login input:not([type="checkbox"]),
 		.drawer input:where(:not([type="checkbox"], [type="range"]))
 	) {
 	background: var(--surface);
 }
 
-.sleepSetting {
-	border-bottom: 1px solid var(--stroke);
-	padding: 0 4px;
-}
 .sleepSetting[open] {
 	padding-bottom: 18px;
 }
@@ -3100,17 +3163,15 @@ button:is(.trackmain, .favoritePlay, .albumlink):active:not(:disabled) {
 	align-items: center;
 	gap: 10px;
 	cursor: pointer;
-	min-height: 54px;
-	font-weight: 600;
+	min-height: 44px;
+	font-size: 14px;
+	font-weight: 500;
 }
 .sleepSetting summary span {
 	margin-left: auto;
 	color: var(--muted);
 	font-size: 13px;
 	font-variant-numeric: tabular-nums;
-}
-.sleepSetting summary svg:first-child {
-	color: var(--active);
 }
 .sleepSetting[open] summary svg:last-child {
 	transform: rotate(180deg);
@@ -3133,6 +3194,7 @@ button:is(.trackmain, .favoritePlay, .albumlink):active:not(:disabled) {
 		animation: drawerExit 125ms ease-in forwards;
 	}
 	.context,
+	.playlistActionDialog[open],
 	.prefBody,
 	.sleepPanel,
 	.scrim {
@@ -3223,4 +3285,89 @@ button:is(.trackmain, .favoritePlay, .albumlink):active:not(:disabled) {
 .browseFilters .downloadedFilter[aria-pressed="true"] {
 	color: var(--active);
 	background: color-mix(in srgb, var(--active) 12%, transparent);
+}
+
+.closePrompt {
+	width: min(412px, calc(100vw - 32px));
+	padding: 0;
+	border-radius: 20px;
+	border: 1px solid var(--line);
+	color: var(--ink);
+	background: var(--surface);
+	box-shadow: 0 24px 84px #0006;
+}
+.closePrompt::backdrop {
+	background: #000a;
+}
+.closePrompt > div {
+	padding: 24px;
+}
+.closePrompt .icon {
+	position: absolute;
+	top: 17px;
+	right: 16px;
+}
+.closePrompt h2 {
+	padding-right: 32px;
+	font-size: 22px;
+	line-height: 1.25;
+}
+.closePrompt p {
+	margin-top: 10px;
+	color: var(--muted);
+	font-size: 15px;
+	line-height: 1.5;
+	text-wrap: balance;
+}
+.closePrompt p > span {
+	display: block;
+}
+.closePrompt .closeSettingsLink {
+	color: var(--active);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+.closePrompt .closeSettingsLink:hover {
+	color: var(--ink);
+}
+.closePrompt [role="alert"] {
+	color: #ff8585;
+}
+[data-theme="light"] .closePrompt [role="alert"] {
+	color: #b92432;
+}
+.closeActions {
+	margin-top: 22px;
+	display: flex;
+	justify-content: flex-end;
+	gap: 10px;
+}
+.closeActions button {
+	height: 40px;
+	padding: 0 20px;
+	border-radius: 24px;
+	font-size: 14px;
+	font-weight: 600;
+	background: var(--wash);
+}
+.closeActions button:last-child {
+	background: var(--accent);
+	color: #190d05;
+}
+.closeActions button:last-child:focus-visible {
+	outline: 1px solid var(--muted);
+	outline-offset: 3px;
+}
+.closeActions button:hover:not(:disabled) {
+	color: var(--ink);
+	background: var(--stroke);
+}
+.closeActions button:last-child:hover:not(:disabled) {
+	background: color-mix(in srgb, var(--accent), white 16%);
+	color: #190d05;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.closePrompt[open] {
+		animation: surfaceEnter 135ms ease-out;
+	}
 }

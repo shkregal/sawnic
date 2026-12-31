@@ -41,6 +41,16 @@ export async function playlistChange(client, change) {
 		return;
 	}
 	if (action === "delete") {
+		// Check the confirmed name and permissions without fetching the track list.
+		const { playlists } = await client.call("getPlaylists");
+		const current = playlists?.playlist?.find((list) => list.id === playlistId);
+		if (
+			!current ||
+			typeof name !== "string" ||
+			current.name !== name ||
+			playlistInfo(current, client.account.user).readonly
+		)
+			throw new Error("changed");
 		await client.call("deletePlaylist", { id: playlistId });
 		return;
 	}

@@ -145,3 +145,135 @@ test("No retry or restart on checksum failures", async () => {
 	await assert.rejects(installer.install("v0.6.2"));
 	assert.equal(attempts, 1);
 });
+
+test("Only active download progress reaches the UI, without request details", async () => {
+	const updater = mockUpdate();
+	const states = [];
+	const installer = installationManager(updater, (state, data) =>
+		states.push({ state, ...data }),
+	);
+	updater.downloadUpdate = async () => {
+		updater.emit("download-progress", { transferred: 50, total: 100, url: "private" });
+	};
+	await installer.offer("v0.6.2");
+	await installer.install("v0.6.2");
+	updater.emit("download-progress", { transferred: 100, total: 100 });
+	assert.deepEqual(states, [
+		{ state: "downloading" },
+		{ state: "downloading", transferred: 50, total: 100 },
+		{ state: "installing" },
+	]);
+});
+
+function debUpdate() {
+	const updater = mockUpdate();
+	const states = [], events = [];
+	const file = {
+		url: "Sawnic-0.6.5-amd64.deb",
+		sha512: Buffer.alloc(64).toString("base64"),
+	};
+	updater.setFeedURL = ({ url }) => {
+		assert.equal(url, "https://github.com/shkregal/sawnic/releases/download/v0.6.5/");
+	};
+	updater.checkForUpdates = async () => ({
+		isUpdateAvailable: true,
+		updateInfo: { version: "0.6.5", files: [file] },
+	});
+	updater.downloadUpdate = async () => {
+		assert.equal(updater.autoInstallOnAppQuit, false);
+		events.push("download");
+		return ["/cache/" + file.url];
+	};
+	updater.quitAndInstall = () => events.push("default installer");
+	const deb = {
+		install: async () => events.push("install"),
+		finish: (restart) => events.push(restart ? "restart" : "quit"),
+		reveal: async (pkg) => events.push(pkg.path),
+	};
+	const installer = installationManager(
+		updater,
+		(state, data) => states.push({ state, ...data }),
+		undefined,
+		deb,
+	);
+	return { installer, deb, states, events, file, updater };
+}
+
+test("A DEB authorization failure leaves a verified package to retry or reveal, without a restart", async () => {
+	const { installer, states, events, deb } = debUpdate();
+	let first = true;
+	deb.install = async () => {
+		events.push("install");
+		if (first) {
+			first = false;
+			throw Error("DEB_AUTH");
+		}
+	};
+	await installer.offer("v0.6.5");
+	await assert.rejects(installer.install("v0.6.5"));
+	assert.deepEqual(states.at(-1), {
+		state: "failed", reason: "updateAuth", canReveal: true,
+	});
+	await installer.reveal();
+	await installer.install("v0.6.5");
+	assert.deepEqual(events, [
+		"download",
+		"install",
+		"/cache/Sawnic-0.6.5-amd64.deb",
+		"install",
+		"restart",
+	]);
+	await assert.rejects(installer.reveal());
+});
+
+test("DEB auto-install waits for full quit and never restarts or runs two installers", async () => {
+	const { installer, events } = debUpdate();
+	installer.enable(true);
+	await installer.offer("v0.6.5");
+	assert.deepEqual(events, ["download"]);
+	const event = { preventDefault() { events.push("wait"); } };
+	await installer.beforeQuit(event);
+	await installer.beforeQuit(event);
+	assert.deepEqual(events, ["download", "wait", "install", "quit"]);
+});
+
+test("DEB rejects unexpected files and drops cached packages on an offer change", async () => {
+	const { installer, deb, file, events } = debUpdate();
+	file.url = "Sawnic.AppImage";
+	await installer.offer("v0.6.5");
+	await assert.rejects(installer.install("v0.6.5"));
+	assert.deepEqual(events, []);
+	file.url = "Sawnic-0.6.5-amd64.deb";
+	deb.install = async () => { throw Error("DEB_LOCK"); };
+	await assert.rejects(installer.install("v0.6.5"));
+	await installer.offer("v0.6.6");
+	await assert.rejects(installer.reveal());
+	await assert.rejects(installer.install("v0.6.5"));
+});
+
+test("Turning off automatic installation cancels the DEB quit action", async () => {
+	const { installer, events } = debUpdate();
+	installer.enable(true);
+	await installer.offer("v0.6.5");
+	installer.enable(false);
+	await installer.beforeQuit({ preventDefault: () => assert.fail() });
+	assert.deepEqual(events, ["download"]);
+});
+
+test("An interrupted DEB download reports its stage and does not offer a partial file", async () => {
+	const { installer, updater, states, events } = debUpdate();
+	updater.downloadUpdate = async () => {
+		updater.emit("download-progress", { transferred: 16, total: 40 });
+		throw Object.assign(Error("private path"), { code: "ENOSPC" });
+	};
+	await installer.offer("v0.6.5");
+	await assert.rejects(installer.install("v0.6.5"));
+	assert.deepEqual(states.at(-1), {
+		state: "failed",
+		reason: "updateSpace",
+		canReveal: false,
+	});
+	assert.equal(updater.listenerCount("download-progress"), 0);
+	await assert.rejects(installer.reveal());
+	assert.deepEqual(events, []);
+});
