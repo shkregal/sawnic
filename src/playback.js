@@ -34,6 +34,12 @@ export function playbackTiming(audio, seconds, now = Date.now()) {
 	};
 }
 
+// Keep existing three-part track keys intact. A two-part key belongs to
+// the whole account, even if a song ID happens to be called "shared".
+export function playbackKey({ server, user }, remote, shared) {
+	return JSON.stringify(shared ? [server, user] : [server, user, remote]);
+}
+
 export function trackPlayback(rates, key, enabled) {
 	const entry = enabled && rates.find((item) => item?.key === key);
 	return {

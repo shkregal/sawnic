@@ -1,8 +1,9 @@
 import { qualityLabel } from "../src/quality";
 import { useChart, PlayCount } from "../src/Charts";
-import { Credits, SongTarget } from "../src/Credits";
+import { AlbumLink, Credits, SongTarget } from "../src/Credits";
 import { ArtistImages, ArtistPortrait } from "../src/Artist";
-import { FavoriteTracks } from "../src/FavoriteTracks";
+import { PlaylistDialog } from "../src/PlaylistDialog";
+import { FavoriteTracks, PlayIndicator } from "../src/FavoriteTracks";
 import { usePlayerSwipe } from "./usePlayerSwipe";
 import { Storage } from "../src/Storage";
 import { useMobileUpdate, UpdateNotice, mobileRelease } from "./Updates";
@@ -50,6 +51,8 @@ import {
 	Moon,
 	LoaderCircle,
 	ListMusic,
+	ListPlus,
+	Plus,
 	X,
 } from "lucide-react";
 import { moreAlbums, duration, playingTrack, refreshPages } from "./albums.js";
@@ -314,7 +317,8 @@ function App() {
 	const [now, setNow] = useState({}),
 		[expanded, expand] = useState(false),
 		[panel, setPanel] = useState(null),
-		[menu, setMenu] = useState(null);
+		[menu, setMenu] = useState(null),
+		[draft, setDraft] = useState(null);
 	function minimize() {
 		setPanel(null);
 		expand(false);
@@ -330,6 +334,7 @@ function App() {
 	const chart = useChart(account?.offline ? null : loadChart, db);
 	const updates = useMobileUpdate(checkLatest, call, ui, format);
 	const revision = useRef(0),
+		listRevision = useRef(0),
 		session = useRef(0),
 		syncing = useRef(false);
 	const options = account?.options;
@@ -351,12 +356,17 @@ function App() {
 	function settings(patch) {
 		const next = { ...options, ...patch };
 		setAccount((prev) => ({ ...prev, options: next }));
-		call("options", next).catch(() => notify(ui.storageError));
+		const request =
+			patch.sameSpeed && current && !current.removed
+				? { ...next, copySpeedFrom: current.remote }
+				: next;
+		call("options", request).catch(() => notify(ui.storageError));
 	}
 	async function refreshLibrary(force = false) {
 		if (!account || syncing.current) return;
 		const token = session.current,
-			rev = revision.current;
+			rev = revision.current,
+			listsAtStart = listRevision.current;
 		syncing.current = true;
 		try {
 			const data = await call("sync", { force });
@@ -369,7 +379,9 @@ function App() {
 			setAccount((prev) => ({
 				...prev,
 				db: next,
-				playlists: data.playlists,
+				playlists: listsAtStart === listRevision.current
+					? data.playlists
+					: prev.playlists,
 				offline: false,
 				cached: false,
 			}));
@@ -508,6 +520,11 @@ function App() {
 		setTrail((old) => [...(root ? [] : old), { key, ...details }]);
 	}
 	function back() {
+		if (draft) {
+			document.querySelector(".playlistDialog")
+				?.dispatchEvent(new Event("cancel", { cancelable: true }));
+			return true;
+		}
 		if (sorting) {
 			setSorting(false);
 			return true;
@@ -867,6 +884,8 @@ function App() {
 		});
 	}
 	function openAlbum(t) {
+		if (page.key === "album" && tracks[page.record]?.albumKey === t.albumKey)
+			return reset();
 		go("album", { record: t.id, ids: db.group(t.id) });
 	}
 	async function starAlbum(t) {
@@ -893,6 +912,7 @@ function App() {
 		) : null;
 	}
 	function rows(ids, count = limit, record = false, counts) {
+		const showPlay = key === "top" || (key === "home" && ids === db.top);
 		let occurrence = 0;
 		return ids.slice(0, count).map((id, i) => {
 			const t = tracks[id],
@@ -912,6 +932,9 @@ function App() {
 						select={() => (active ? toggle() : play(ids, i))}
 					>
 						{counts && <span className="chartRank">{i + 1}</span>}
+						{showPlay && (
+							<PlayIndicator running={active && now.playing} />
+						)}
 						{!record && <Cover t={t} />}
 						{text(t, (collection || counts) && badge, true)}
 					</SongTarget>
@@ -1029,9 +1052,9 @@ function App() {
 			</>
 		);
 	}
-	function link(Icon, title, action, disabled = false) {
+	function link(Icon, title, action, disabled = false, key = title) {
 		return (
-			<button className="link" key={title} onClick={action} disabled={disabled}>
+			<button className="link" key={key} onClick={action} disabled={disabled}>
 				<Icon />
 				<strong>{title}</strong>
 				<ChevronRight />
@@ -1057,10 +1080,46 @@ function App() {
 			disabled,
 		);
 	}
+	function openPlaylistDialog(initial) {
+		setMenu(null);
+		if (account.offline) return notify(ui.offlineError);
+		setDraft(initial);
+	}
+	async function savePlaylist({ target, ids, name }) {
+		const token = session.current;
+		const { items, duplicate, ...list } = await call("playlistChange", {
+			action: target ? "add" : "create",
+			key: target?.key,
+			name,
+			ids: ids.map((id) => tracks[id].remote),
+		});
+		if (token !== session.current) return;
+		listRevision.current++;
+		setAccount((prev) => {
+			const old = prev.playlists || [];
+			const exists = old.some((l) => l.key === list.key);
+			return {
+				...prev,
+				playlists: exists
+					? old.map((l) => l.key === list.key ? list : l)
+					: [...old, list],
+			};
+		});
+		const details = { title: list.title, ids: db.toIds(items), listKey: list.key };
+		if (!target) {
+			go("group", details);
+			notify(ui.playlistCreated);
+		} else {
+			setTrail((old) =>
+				old.map((p) => p.listKey === list.key ? { ...p, ...details } : p),
+			);
+			notify(duplicate ? ui.alreadyAdded : format("addedTo", { name: list.title }));
+		}
+	}
 	async function openPlaylist(l) {
 		try {
 			const items = l.items ?? (await call("playlist", { id: l.key }));
-			go("group", { title: l.title, ids: db.toIds(items), listKey: l.key });
+			go("group", { title: l.title, ids: db.toIds(items), listKey: l.key, readonly: l.readonly });
 		} catch {
 			const local = offlineLibrary(account, {
 				offline: true,
@@ -1071,6 +1130,7 @@ function App() {
 				title: l.title,
 				ids: db.toIds(local.items),
 				listKey: l.key,
+				readonly: true,
 			});
 		}
 	}
@@ -1212,7 +1272,10 @@ function App() {
 						[Music2, "songs"],
 						[AudioLines, "recent"],
 					].map(([I, k]) => link(I, ui[k], () => go(k)))}
-					{!!playlists.length && <h2>{ui.playlists}</h2>}
+					<div className="mobilePlaylists">
+						<h2>{ui.playlists}</h2>
+						{icon(Plus, ui.createPlaylist, () => openPlaylistDialog({}))}
+					</div>
 					{playlists.map((l) =>
 						link(ListMusic, l.title, () => openPlaylist(l)),
 					)}
@@ -1404,7 +1467,7 @@ function App() {
 						)}
 						<div className="row info">
 							<div className="meta">
-								<strong>{current.name}</strong>
+								<AlbumLink track={current} open={openAlbum} label={ui.goToAlbum} />
 								<small>
 									<Credits track={current} open={openArtist} />
 								</small>
@@ -1524,8 +1587,21 @@ function App() {
 											ui.sleepTimer + (timerLabel ? " · " + timerLabel : ""),
 											() => setMenu({ ...current, timer: true }),
 										)}
-									{key !== "album" &&
+									{(key !== "album" ||
+										tracks[page.record]?.albumKey !== menu.albumKey) &&
 										link(Disc3, ui.goToAlbum, () => openAlbum(menu))}
+									{menu.credits?.map((person) =>
+										person.artist && link(
+											Users,
+											ui.goToArtist + " · " + person.artist,
+											() => openArtist(person),
+											false,
+											person.artistKey,
+										),
+									)}
+									{!menu.removed && link(ListPlus, ui.add, () =>
+										openPlaylistDialog({ ids: [menu.id], choose: true }),
+									)}
 									{link(
 										Heart,
 										likes.includes(menu.id) ? ui.removeFavorite : ui.favorite,
@@ -1542,7 +1618,17 @@ function App() {
 					</div>
 				)}
 			</Transition>
+			{draft && (
+				<PlaylistDialog
+					mobile
+					{...{ draft, db, lists: playlists, ui, quantity, format }}
+					cover={(t) => <Cover t={t} />}
+					save={savePlaylist}
+					close={() => setDraft(null)}
+				/>
+			)}
 			{updates.visible &&
+				!draft &&
 				!expanded &&
 				!menu &&
 				!sorting &&

@@ -359,7 +359,9 @@ export function Collection({
 						? ui.historyEmpty
 						: section === "fav" && !source.length
 							? ui.emptyFavorites
-							: ui.noResults}
+							: page.listKey && !source.length
+								? page.readonly ? ui.playlistEmpty : ui.playlistHint
+								: ui.noResults}
 				</p>
 			) : grid ? (
 				<div className="grid">

@@ -2303,17 +2303,17 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 .track:is(:hover, :has(.trackmain .songHit:focus-visible)) .trackGlyph {
 	opacity: 1;
 }
-.track:is(:hover, :has(.trackmain .songHit:focus-visible)) .equalizer,
+.track:is(:hover, :has(.trackmain .songHit:focus-visible)) .trackAction .equalizer,
 .track:is(:hover, :has(.trackmain .songHit:focus-visible)) .num,
 .track:has(.equalizer) .num {
 	visibility: hidden;
 }
 /* Only dim the artwork when it doubles as the playback control. */
-.trackLead:has(.equalizer) .art,
-.track:where(:hover, :has(.trackmain .songHit:focus-visible)) .trackLead .art {
+.trackLead:has(.trackAction .equalizer) .art,
+.track:where(:hover, :has(.trackmain .songHit:focus-visible)) .trackLead:has(.trackAction) .art {
 	filter: brightness(0.42);
 }
-.trackLead .equalizer {
+.trackAction .equalizer {
 	color: var(--accent);
 }
 @container (width > 550px) {
@@ -2704,6 +2704,10 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 .updateNotice > svg {
 	color: var(--active);
 }
+.updateNotice > div {
+	flex: 1;
+	min-width: 0;
+}
 .updateNotice .icon {
 	align-self: flex-start;
 }
@@ -2720,11 +2724,22 @@ body:has(.drawer) .updateNotice {
 	font-size: 11px;
 	margin-top: 2px;
 }
+.context button > span {
+	min-width: 0;
+}
 .context > button > svg {
 	flex-shrink: 0;
 }
 .playlists [hidden] {
 	display: none;
+}
+.rail .playlists .link[data-receiving] {
+	background: color-mix(in srgb, var(--active) 14%, var(--panel));
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--active) 65%, transparent);
+	color: var(--active);
+}
+.playlists .link[data-receiving] > * {
+	pointer-events: none;
 }
 .playlistActions {
 	margin-top: 6px;
@@ -2887,12 +2902,12 @@ button:is(.trackmain, .favoritePlay, .albumlink):active:not(:disabled) {
 	max-width: 100%;
 	font-weight: 400;
 }
-.autostartChild {
+.preferenceChild {
 	margin: -5px 0 0 12px;
 	display: flex;
 	gap: 10px;
 }
-.autostartChild::before {
+.preferenceChild::before {
 	content: "";
 	width: 12px;
 	height: 13px;
@@ -2900,7 +2915,7 @@ button:is(.trackmain, .favoritePlay, .albumlink):active:not(:disabled) {
 	border-width: 0 0 2px 2px;
 	border-radius: 0 0 0 5px;
 }
-.autostartChild .prefToggle {
+.preferenceChild .prefToggle {
 	flex: 1;
 	padding-top: 2px;
 	border: 0;

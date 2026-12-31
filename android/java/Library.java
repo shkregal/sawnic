@@ -306,6 +306,52 @@ final class Library {
         return result;
     }
 
+    private JSONObject playlistInfo(JSONObject list)throws JSONException{
+        String owner=list.optString("owner");
+        boolean readonly=list.optBoolean("readOnly")||list.optBoolean("readonly")||
+            (!owner.isEmpty()&&!owner.equalsIgnoreCase(user));
+        return new JSONObject().put("key",list.getString("id")).put("title",list.getString("name"))
+            .put("count",list.optInt("songCount")).put("cover",list.optString("coverArt"))
+            .put("readonly",readonly);
+    }
+
+    JSONObject playlistChange(JSONObject change)throws Exception{
+        JSONArray songs=change.getJSONArray("ids");
+        if(offline||songs.length()>50)throw new IOException();
+        for(int i=0;i<songs.length();i++){
+            if(!tracks.containsKey(songs.getString(i)))throw new IOException();
+        }
+        String action=change.getString("action");
+        if("create".equals(action)){
+            String title=change.getString("name").trim();
+            if(title.isEmpty()||title.length()>100)throw new IOException();
+            // Repeated songId fields keep selection order in a single request.
+            List<String> params=new ArrayList<>(Arrays.asList("name",title));
+            for(int i=0;i<songs.length();i++){
+                params.add("songId");
+                params.add(songs.getString(i));
+            }
+            JSONObject created=api("createPlaylist",params.toArray(new String[0])).getJSONObject("playlist");
+            JSONArray entries=created.optJSONArray("entry");
+            JSONArray items=entries==null?songs:ids(entries);
+            return playlistInfo(created).put("items",items).put("count",items.length());
+        }
+        if(!"add".equals(action)||songs.length()!=1)throw new IOException();
+        String key=change.getString("key"),song=songs.getString(0);
+        if(key.isEmpty()||key.length()>512)throw new IOException();
+        JSONObject list=api("getPlaylist","id",key).getJSONObject("playlist");
+        JSONObject info=playlistInfo(list);
+        if(info.getBoolean("readonly")||!key.equals(info.getString("key")))throw new IOException();
+        JSONArray items=ids(list.optJSONArray("entry"));
+        info.put("items",items).put("count",items.length());
+        for(int i=0;i<items.length();i++){
+            if(song.equals(items.getString(i)))return info.put("duplicate",true);
+        }
+        api("updatePlaylist","playlistId",key,"songIdToAdd",song);
+        items.put(song);
+        return info.put("count",items.length());
+    }
+
     private JSONObject userData()throws Exception{
         JSONObject next=new JSONObject(metadata.toString());
         try{
@@ -321,7 +367,7 @@ final class Library {
             JSONArray playlists=new JSONArray();
             if(lists!=null)for(int i=0;i<lists.length();i++){
                 JSONObject l=lists.getJSONObject(i);
-                playlists.put(new JSONObject().put("key",l.getString("id")).put("title",l.getString("name")).put("count",l.optInt("songCount")));
+                playlists.put(playlistInfo(l));
             }
             next.put("playlists",playlists);
         }catch(Exception ignored){}

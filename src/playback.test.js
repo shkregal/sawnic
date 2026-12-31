@@ -5,6 +5,7 @@ import {
 	shouldRestartTrack,
 	safeSpeed,
 	trackPlayback,
+	playbackKey,
 	updateTrackPlayback,
 	shiftSpeed,
 	pitchShift,
@@ -90,4 +91,31 @@ test("Previous can always skip or always restart regardless of progress", () => 
 			);
 		}
 	}
+});
+
+test("shared speed follows the account across songs without replacing individual settings", () => {
+	const account = { server: "https://demo.invalid", user: "one" };
+	const key = (remote, shared) => playbackKey(account, remote, shared);
+	const first = { speed: 0.85, preservePitch: true };
+	const second = { speed: 1.25, preservePitch: false };
+	const normal = { speed: 1, preservePitch: false };
+	const legacy = JSON.stringify([account.server, account.user, "a"]);
+	let saved = updateTrackPlayback([], legacy, first);
+	saved = updateTrackPlayback(saved, key("b", false), second);
+	const read = (id, shared) => trackPlayback(saved, key(id, shared), true);
+	saved = updateTrackPlayback(saved, key("a", true), read("a", false));
+	assert.deepEqual(read("b", true), first);
+	assert.deepEqual(read("new", true), first);
+	saved = updateTrackPlayback(saved, key("b", true), { speed: 1.5 });
+	assert.deepEqual(read("a", true), { ...first, speed: 1.5 });
+	assert.deepEqual(trackPlayback(saved, key("b", true), false), normal);
+	for (const other of [{ ...account, user: "two" }, { ...account, server: "other" }]) {
+		assert.deepEqual(trackPlayback(saved, playbackKey(other, "a", true), true), normal);
+	}
+	assert.deepEqual(read("a", false), first);
+	assert.deepEqual(read("b", false), second);
+	assert.deepEqual(read("new", false), normal);
+	saved = updateTrackPlayback(saved, key("b", true), normal);
+	assert.deepEqual(read("a", true), normal);
+	assert.equal(saved.length, 2);
 });

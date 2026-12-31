@@ -1,0 +1,340 @@
+.playlistDialog {
+	--ink: var(--color, var(--accent));
+	--highlight: var(--active, var(--accent));
+	--inset: 24px;
+	--field: var(--card);
+	border: 1px solid var(--line);
+	border-radius: 22px;
+	width: min(492px, 94vw);
+	height: min(660px, 94vh);
+	padding: 0;
+	background: var(--base);
+	color: inherit;
+	box-shadow: 0 24px 84px #0006;
+	overflow: hidden;
+	font-size: 15px;
+}
+.playlistDialog[open] {
+	display: flex;
+	flex-direction: column;
+}
+.playlistDialog.choosing {
+	height: fit-content;
+	max-height: 80vh;
+	width: min(416px, 94vw);
+}
+.playlistDialog::backdrop {
+	background: #000a;
+}
+.playlistDialog > :not(.playlistRows) {
+	flex: none;
+}
+.playlistHeading,
+.playlistFooter,
+.playlistInfo,
+.playlistTabs,
+.playlistSearch,
+.mobilePlaylists {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+.playlistHeading,
+.playlistFooter,
+.mobilePlaylists {
+	justify-content: space-between;
+}
+.playlistHeading {
+	padding: 18px calc(var(--inset) - 6px) 16px var(--inset);
+}
+.playlistHeading h2,
+.mobilePlaylists h2 {
+	font-size: 22px;
+	letter-spacing: -0.035em;
+	margin: 0;
+}
+.playlistHeading button,
+.playlistSearch button,
+.mobilePlaylists .icon {
+	display: grid;
+	place-items: center;
+	width: 36px;
+	height: 36px;
+	border-radius: 50%;
+	color: var(--muted);
+}
+.playlistInfo {
+	padding: 0 var(--inset) 17px;
+	gap: 20px;
+}
+.playlistSleeve {
+	--size: 78px;
+	flex: none;
+	width: var(--size);
+	height: var(--size);
+	margin-right: calc(var(--size) * .28);
+	position: relative;
+	isolation: isolate;
+	display: grid;
+	place-items: center;
+	color: var(--highlight);
+}
+.playlistSleeve::before,
+.playlistSleeve::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+}
+.playlistSleeve::before {
+	z-index: -2;
+	border-radius: 50%;
+	transform: translateX(28%);
+	background:
+		radial-gradient(circle, #121214 4%, var(--ink) 5% 29%, transparent 30%),
+		repeating-radial-gradient(circle, transparent 0 2px, #ffffff12 3px),
+		conic-gradient(from 25deg, #151517, #464649, #161619 26%, #0c0c0d 55%, #37373b, #121214);
+	box-shadow: 0 0 0 1px var(--line);
+}
+.playlistSleeve::after {
+	z-index: -1;
+	border-radius: 9px;
+	background: var(--field);
+	background: linear-gradient(140deg, color-mix(in srgb, var(--ink) 33%, var(--field)), var(--field));
+	box-shadow: 3px 1px 9px #0004, inset 0 0 0 1px var(--line);
+}
+.playlistSleeve .art {
+	width: 100%;
+	height: 100%;
+	border-radius: 9px;
+}
+.playlistFields,
+.playlistMeta {
+	min-width: 0;
+	flex: 1;
+}
+.playlistDialog input {
+	width: 100%;
+	font-size: 14px;
+	min-width: 0;
+	outline: 0;
+}
+.playlistDialog input::placeholder {
+	color: var(--muted);
+	font-weight: 450;
+}
+.playlistFields input,
+.playlistSearch {
+	height: 41px;
+	border-radius: 10px;
+	background: var(--field);
+	border: 1px solid var(--line);
+}
+.playlistFields input {
+	padding: 0 12px;
+	font-weight: 650;
+	font-size: 16px;
+	margin-bottom: 7px;
+}
+.playlistFields input:focus,
+.playlistSearch:focus-within {
+	border-color: var(--highlight);
+}
+.playlistDialog small {
+	color: var(--muted);
+	font-size: 13px;
+	font-weight: 450;
+}
+.playlistOption > small {
+	font-variant-numeric: tabular-nums;
+}
+.playlistTabs {
+	margin: 0 var(--inset) 14px;
+	gap: 20px;
+	border-bottom: 1px solid var(--line);
+}
+.playlistTabs button {
+	height: 39px;
+	border-bottom: 2px solid transparent;
+	font-size: 14px;
+	font-weight: 600;
+	color: var(--muted);
+}
+.playlistTabs button[aria-pressed="true"] {
+	border-color: var(--highlight);
+	color: inherit;
+}
+.playlistSearch {
+	margin: 0 var(--inset) 10px;
+	padding: 0 4px 0 12px;
+	gap: 9px;
+}
+.playlistSearch > svg {
+	flex: none;
+	color: var(--muted);
+}
+.playlistSearch input {
+	height: 100%;
+}
+.playlistRows {
+	flex: 1 1 auto;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	padding: 0 calc(var(--inset) - 8px) 10px;
+}
+.playlistOption {
+	display: flex;
+	width: 100%;
+	align-items: center;
+	justify-content: flex-start;
+	gap: 12px;
+	border-radius: 10px;
+	padding: 7px 8px;
+	text-align: left;
+}
+.playlistOption .art,
+.playlistIcon {
+	width: 40px;
+	height: 40px;
+	border-radius: 6px;
+}
+.playlistIcon {
+	display: grid;
+	place-items: center;
+	background: var(--field);
+}
+.playlistMeta > * {
+	display: block;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	overflow: hidden;
+}
+.playlistMeta strong {
+	font-size: 14px;
+	font-weight: 650;
+	margin-bottom: 2px;
+}
+.playlistMark {
+	width: 22px;
+	height: 22px;
+	color: var(--muted);
+	border: 1.5px solid currentColor;
+	border-radius: 50%;
+	display: grid;
+	place-items: center;
+}
+.playlistOption[aria-pressed="true"] .playlistMark {
+	background: var(--ink);
+	color: #101012;
+	border-color: transparent;
+}
+.playlistEmpty,
+.playlistMore {
+	display: block;
+	padding: 21px 8px;
+	text-align: center;
+	width: 100%;
+	color: var(--muted);
+}
+.playlistFooter {
+	border-top: 1px solid var(--line);
+	padding: 14px var(--inset) 17px;
+}
+.playlistFooter button {
+	background: var(--ink);
+	color: #101012;
+	font-weight: 700;
+	flex: none;
+	min-width: max-content;
+	padding: 0 24px;
+	height: 42px;
+	text-align: center;
+	border-radius: 30px;
+}
+.playlistDialog .newList,
+.playlistMore,
+.mobilePlaylists .icon {
+	color: var(--highlight);
+	font-weight: 650;
+}
+@media (hover: hover) {
+	.playlistOption:hover:not(:disabled),
+	.playlistHeading button:hover {
+		background: var(--field);
+	}
+}
+.mobilePlaylists {
+	margin-top: 20px;
+	margin-bottom: 8px;
+}
+.mobilePlaylists .icon {
+	background: var(--card);
+	width: 40px;
+	height: 40px;
+}
+.screen .playlistDialog {
+	--inset: clamp(16px, 5vw, 26px);
+	margin: auto auto 0;
+	border-radius: 22px 22px 0 0;
+	width: min(100%, 560px);
+	max-width: 100%;
+	height: 90vh;
+	height: 90dvh;
+	max-height: 100%;
+	padding-bottom: env(safe-area-inset-bottom);
+}
+.screen .playlistDialog.choosing {
+	height: fit-content;
+	max-height: 80vh;
+}
+.screen .playlistSleeve {
+	--size: clamp(56px, 17vw, 80px);
+}
+.screen .playlistInfo {
+	gap: 14px;
+}
+.screen .playlistHeading {
+	padding-block: 14px;
+}
+.screen .playlistOption {
+	gap: 10px;
+	padding-block: 8px;
+}
+.screen .playlistTabs {
+	gap: 16px;
+}
+@media (max-height: 535px) {
+	.playlistDialog {
+		overflow-y: auto;
+	}
+	.playlistDialog .playlistHeading {
+		padding-block: 5px;
+	}
+	.playlistInfo {
+		padding-bottom: 0;
+	}
+	.playlistInfo .playlistSleeve,
+	.playlistInfo small {
+		display: none;
+	}
+	.playlistTabs,
+	.playlistSearch {
+		margin-bottom: 5px;
+	}
+	.playlistFields input {
+		margin-bottom: 0;
+	}
+	.playlistRows {
+		min-height: 60px;
+	}
+	.playlistFooter {
+		padding-block: 7px;
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	.playlistDialog[open] {
+		animation: playlistOpen .18s ease-out;
+	}
+	@keyframes playlistOpen {
+		from { transform: translateY(14px); opacity: 0; }
+	}
+}

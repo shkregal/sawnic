@@ -16,6 +16,16 @@ export function Levels() {
 
 const perGroup = 3;
 
+export function PlayIndicator({ running }) {
+	const Glyph = running ? Pause : Play;
+	return (
+		<span className="favoriteAction" aria-hidden="true">
+			{running && <Levels />}
+			<Glyph size={16} fill="currentColor" />
+		</span>
+	);
+}
+
 export function FavoriteTracks({
 	ids,
 	tracks,
@@ -25,6 +35,7 @@ export function FavoriteTracks({
 	badge,
 	select,
 	menu,
+	dragSource,
 	format,
 	pageRef,
 }) {
@@ -62,11 +73,11 @@ export function FavoriteTracks({
 						{group.map((id, i) => {
 							const t = tracks[id];
 							const running = id === playingId;
-							const Glyph = running ? Pause : Play;
 							const name = t.name + " · " + t.artist;
 							return (
 								<div
 									className="favoriteRow"
+									{...dragSource?.(id)}
 									key={id}
 									onContextMenu={(e) => menu(e, id)}
 								>
@@ -75,10 +86,7 @@ export function FavoriteTracks({
 										label={format(running ? "pauseItem" : "playItem", { name })}
 										select={() => select(id, column * perGroup + i)}
 									>
-										<span className="favoriteAction" aria-hidden="true">
-											{running && <Levels />}
-											<Glyph size={16} fill="currentColor" />
-										</span>
+										<PlayIndicator running={running} />
 										{cover(t)}
 										<span className="meta">
 											<strong>{t.name}</strong>

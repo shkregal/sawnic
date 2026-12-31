@@ -329,8 +329,10 @@ public final class MainActivity extends Activity {
                 {
                     float rate=(float)args.getDouble("speed");
                     if(!lib.tracks.containsKey(id)||!(rate>=0.5f&&rate<=2f))throw new IOException();
-                    if(rate==1f)edit.remove("speed:"+id);else edit.putFloat("speed:"+id,rate);
-                    if(args.getBoolean("preserve"))edit.putBoolean("preserve:"+id,true);else edit.remove("preserve:"+id);
+                    String speedKey=SoundSettings.rateKey(lib.options,"speed",id);
+                    String pitchKey=SoundSettings.rateKey(lib.options,"preserve",id);
+                    if(rate==1f)edit.remove(speedKey);else edit.putFloat(speedKey,rate);
+                    if(args.getBoolean("preserve"))edit.putBoolean(pitchKey,true);else edit.remove(pitchKey);
                 }
                 edit.apply();
                 runOnUiThread(()->{
@@ -360,6 +362,7 @@ public final class MainActivity extends Activity {
                     if(p!=null&&lib==Library.active)p.favorite(lib,id,liked);
                 });
                 break;
+            case "playlistChange":return lib.playlistChange(args);
             case "playlist":
                 JSONArray list=lib.api("getPlaylist","id",id).getJSONObject("playlist").optJSONArray("entry");
                 JSONArray ids=new JSONArray();

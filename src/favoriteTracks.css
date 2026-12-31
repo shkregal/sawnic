@@ -133,23 +133,23 @@
 .favoriteRow > .icon {
 	color: var(--muted);
 }
-.favoritePlay:has(.songHit:focus-visible) .equalizer {
+.songTarget:has(.songHit:focus-visible) .favoriteAction .equalizer {
 	visibility: hidden;
 }
-.favoritePlay:has(.songHit:focus-visible) .favoriteAction svg {
+.songTarget:has(.songHit:focus-visible) .favoriteAction svg {
 	visibility: visible;
 }
 @media (hover: hover) {
 	.favoriteRow:hover {
 		background: var(--wash, #ffffff0b);
 	}
-	.favoritePlay:hover .favoriteAction {
+	.songTarget:hover .favoriteAction {
 		color: inherit;
 	}
-	.favoritePlay:hover .equalizer {
+	.songTarget:hover .favoriteAction .equalizer {
 		visibility: hidden;
 	}
-	.favoritePlay:hover .favoriteAction svg {
+	.songTarget:hover .favoriteAction svg {
 		visibility: visible;
 	}
 }
@@ -199,8 +199,11 @@
 .homeView .favoritePlay small {
 	margin-top: 1px;
 }
-.homeView .favoriteAction {
+.screen .favoriteAction {
 	width: 28px;
+}
+.screen .track .favoriteAction {
+	margin-right: -10px;
 }
 .favoritePages {
 	display: flex;

@@ -189,11 +189,14 @@ public final class Playback extends Service {
     };
     private float actualRate=1f;
     private float speed(){
-        return library.options.optBoolean("showSpeed")
-            ?library.prefs.getFloat("speed:"+track.optString("remote"),1f):1f;
+        JSONObject options=library.options;
+        return options.optBoolean("showSpeed")
+            ?library.prefs.getFloat(SoundSettings.rateKey(options,"speed",track.optString("remote")),1f):1f;
     }
     private boolean preserve(){
-        return library.prefs.getBoolean("preserve:"+track.optString("remote"),false);
+        JSONObject options=library.options;
+        return options.optBoolean("showSpeed") &&
+            library.prefs.getBoolean(SoundSettings.rateKey(options,"preserve",track.optString("remote")),false);
     }
     void updateSpeed(){
         // Setting a nonzero PlaybackParams speed resumes a paused MediaPlayer.

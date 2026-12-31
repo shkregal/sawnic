@@ -300,7 +300,7 @@ export function Preferences({
 									onChange={(autostart) => update({ autostart })}
 								/>
 								{prefs.autostart && (
-									<div className="autostartChild">
+									<div className="preferenceChild">
 										<Toggle
 											label={ui.startMinimized}
 											checked={prefs.startMinimized}
@@ -404,6 +404,8 @@ function SoundSettings({
 	setPreviousMode,
 	showSpeed,
 	setShowSpeed,
+	sameSpeed,
+	setSameSpeed,
 	showQuality,
 	setShowQuality,
 	autoplay,
@@ -465,6 +467,16 @@ function SoundSettings({
 				checked={showSpeed}
 				onChange={setShowSpeed}
 			/>
+			{showSpeed && (
+				<div className="preferenceChild">
+					<Toggle
+						label={ui.sameSpeed}
+						description={ui.sameSpeedHint}
+						checked={sameSpeed}
+						onChange={setSameSpeed}
+					/>
+				</div>
+			)}
 			<Toggle
 				label={ui.showQuality}
 				description={ui.qualityHint}

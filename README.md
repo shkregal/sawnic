@@ -17,11 +17,13 @@ Under **Assets**, choose **one file** for your device. Each package includes eve
 
 The Windows installer is unsigned. The Android package is signed. The `.yml` and `.blockmap` files are for automatic updates. To verify a download, compare its SHA-256 hash with the entry in `SHA256SUMS.txt`.
 
-## What’s new in 0.6.4
+## What’s new in 0.6.5
 
-- **Audio quality** shows the current format and bitrate in the desktop player and on Android. Enable **Show audio quality in the player** under **Settings → Sound**.
-- **Top Charts** and artist play totals are available on servers with the [optional charts companion](server/README.md). Your personal **Most played** list is unchanged.
-- Playback and download icons are centered in track lists and collection controls. The desktop Play and Pause buttons keep their size on hover and stay visible in light mode.
+- **Build a playlist on desktop or Android.** Select **+** beside Playlists, give it a name and search by song, artist or album. Review the track order in **Selected** before saving to Navidrome. You can also start with an empty playlist.
+- **Drag tracks into playlists on desktop.** Drop a track on a highlighted playlist in the sidebar to append it. Sawnic skips duplicates and leaves the play queue in place.
+- **Most played** now shows a Play button beside each cover, just like Favorite tracks. Personal rankings still follow your listening history.
+- **Keep the same speed across tracks.** In **Settings → Sound**, enable **Show speed controls in the player**, then **Use the same speed for all tracks**. Turn it off to restore each track’s saved speed and pitch preference.
+- **Jump to an album or artist** from the player. Select the track title to open its album or choose a credited artist to open their profile.
 
 ## Screenshots
 
@@ -64,7 +66,11 @@ The Windows installer is unsigned. The Android package is signed. The `.yml` and
 
 Select a mix title or the background to see its tracks. Select a cover to start at that song. On desktop, hover over a cover to preview the artist and title or drag across the banner to switch mixes.
 
-Use **Previous**, **Play/Pause** and **Next** in the player. By default, **Previous** goes back one track during the first three seconds or while paused. After three seconds, press it once to restart the song or twice to go back one track. Select the artist under the title in the expanded player to open their music.
+Use **Previous**, **Play/Pause** and **Next** in the player. By default, **Previous** goes back one track during the first three seconds or while paused. After three seconds, press it once to restart the song or twice to go back one track.
+
+Select the track title in the desktop player or the expanded player on Android to open the album. Select an artist's name to open their profile. On desktop, click the cover to open **Now playing**, or right-click a track to go directly to its album or any credited artist.
+
+Under **Settings → Sound**, enable **Show speed controls in the player** to adjust speed and pitch. By default, each track has its own settings. Turn on **Use the same speed for all tracks** to carry the current settings across tracks. Turn it off to restore the individual settings.
 
 When you stay signed in, Sawnic saves a separate catalog for each server and user. After the first sync, you can start listening while Sawnic checks for changes in the background. Signing out clears the catalog and keeps your downloads.
 
@@ -98,13 +104,14 @@ If the endpoint is unavailable or there are no plays, the shared charts stay hid
 
 - **Settings → General** includes language, start page, automatic favorite downloads and listening history. **Appearance** controls the theme, accent and compact layout.
 - **Settings → Sound** includes autoplay, ReplayGain normalization, crossfade between queued songs and a six-band equalizer with five presets. The equalizer uses the device’s audio effects. Band frequencies and availability vary by device.
-- Enable **Show speed controls in the player** in **Sound** and tap the speedometer in **Now playing**. Choose 0.5× to 2× and optionally preserve pitch. The app remembers these settings per track.
+- Tap the speedometer in **Now playing** to choose a speed from 0.5× to 2× and optionally preserve pitch.
 - **Home** shows up to four mixes. Swipe in either direction or tap a dot to switch. Tap a cover to play its track or the background to open the mix. Open an album to see its tracks and more releases by the artist.
 - **Now playing** opens when you tap the mini player. Use the microphone for lyrics and the list icon for the queue. Tap a timed lyric to seek or choose a song in the queue. Open **… → Sleep timer** to stop after a set duration or at the end of the track. The timer runs in the playback service, including when the screen is locked.
 - **Audio output** opens from the Cast icon at the top of Home or in the full player. It selects Android audio devices such as your phone or connected headphones. Chromecast streaming is not included.
 - **Background playback** works with the screen locked. Use the media notification or headset controls. The app pauses when it loses audio focus or headphones disconnect.
 - **Downloads** use Wi-Fi or Ethernet by default. To allow offline music downloads over cellular, turn on **Settings → General → Download over mobile data**. This applies to individual songs, full collections and automatic favorites. Streaming uses its own quality settings.
 - **Background downloads** can pause when Android restricts background activity. After a force stop or reboot, open Sawnic to resume. If you did not save your sign-in, log in to the same account first. An interrupted track starts downloading again from the beginning. Signing out clears pending transfers.
+- **Create a playlist** with **+** next to Playlists in Library or from a track’s **Add to playlist** menu. Name it, search your library and review the selection before saving to Navidrome. You can start with an empty playlist or select up to 50 tracks in order.
 - **Favorites and playlists** have a download button by the track count. It saves the entire list once, even during a search. Tap the sort label for ordering options or the arrow to reverse the order. Play and Shuffle use the matching tracks. Search by song, artist or album.
 - **Streaming quality** is set separately for Wi-Fi and mobile data. The defaults are Original and 128 kbps. Bitrate limits require transcoding on the server.
 - **Updates** appear on startup or in **Settings → General**. Confirm the Android installation prompt to keep your data.
@@ -123,9 +130,9 @@ If the endpoint is unavailable or there are no plays, the shared charts stay hid
 - **Sound** is in **Settings → Sound**. The six-band equalizer starts off. Pick a preset or move a band by up to 12 dB. Double-click a slider to reset it. **Crossfade** starts at 0 seconds (off). Choose up to 12 seconds of overlap for automatic and manual track changes. Overlap is shortened for short tracks and when switching near the end of a song.
 - **Playback** remembers volume and mute across restarts. Shuffle follows the order shown in the queue, and **Play next** takes priority. Select the microphone to open lyrics from Navidrome. With [synced lyrics](https://opensubsonic.github.io/docs/endpoints/getlyricsbysongid/), select a line to jump to it.
 - **Previous button** in **Settings → Sound** controls the player, media keys, tray and taskbar controls. **Auto** uses the three-second rule. Choose **Previous track** to always go back one song or **Restart track** to always replay the current song.
-- **Track speed** is optional. Enable **Settings → Sound → Show speed controls in the player**, then select the speedometer. Choose a speed between 0.5× and 2×, or use the semitone buttons. Turn on **Preserve pitch** to change tempo alone. Double-click the slider to reset the speed. Sawnic remembers these choices per track on this device. Hiding the controls temporarily returns all tracks to 1×.
+- **Track speed** is optional. Select the speedometer to choose a speed between 0.5× and 2× or use the semitone buttons. Turn on **Preserve pitch** to change tempo alone. Double-click the slider to reset the speed. Hiding the controls temporarily returns all tracks to 1×.
 - **Share a track** by right-clicking it or opening **⋯** and choosing **Copy link**. This creates a [public link](https://opensubsonic.github.io/docs/endpoints/createshare/) on your server for seven days and copies it to the clipboard. Anyone with the link can listen. Your account needs sharing permission.
-- **Playlists** are saved on Navidrome. Search by track title, artist or album and sort the view without changing the saved order. Create a playlist from the sidebar or add a track from its menu. You can rename and delete your own playlists and remove individual entries.
+- **Playlists** are saved on Navidrome. Search by track title, artist or album and sort the view without changing the saved order. Use **+** in the sidebar to create an empty playlist or choose up to 50 tracks in order. Drag a track onto a writable playlist in the sidebar to append it, or use **Add to playlist** from the track menu. To reorder upcoming tracks instead, drag a track by its grip in the queue. You can rename and delete your own playlists and remove individual entries.
 - **Queue** remembers the order, current track, playback position, shuffle and repeat on this device for each server and account. The player starts paused. Drag a queue handle to reorder upcoming tracks, or focus it and press ↑ or ↓. System media controls work where supported.
 - **Listening history** is sent to your Navidrome server by default. Sawnic [reports playback](https://opensubsonic.github.io/docs/endpoints/scrobble/) when a track starts and counts a listen after half the track or four minutes, whichever comes first. Skipped sections do not count. To opt out, turn off **Settings → General → Send listening history to Navidrome**.
 

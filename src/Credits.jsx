@@ -1,3 +1,18 @@
+export function AlbumLink({ track, open, label, children }) {
+	const title = children ?? <strong>{track.name}</strong>;
+	if (track.removed || !track.album) return title;
+	return (
+		<button
+			type="button"
+			className="albumTitleLink"
+			title={label + " · " + track.album}
+			onClick={() => open(track)}
+		>
+			{title}
+		</button>
+	);
+}
+
 export function Credits({ track, open, album = false }) {
 	const people = (album && track.albumCredits) || track.credits;
 	if (!open || track.removed || !people?.[0]?.artist) return track.artist;

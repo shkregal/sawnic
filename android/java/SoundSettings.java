@@ -1,5 +1,6 @@
 package space.sawn.sawnic;
 
+import android.content.SharedPreferences;
 import android.media.MediaPlayer;
 import android.media.audiofx.Equalizer;
 import org.json.*;
@@ -10,7 +11,7 @@ final class SoundSettings {
     boolean unavailable;
     static JSONObject load(Library library)throws JSONException{
         JSONObject options=new JSONObject(library.prefs.getString("options","{}"));
-        for(String key:new String[]{"showSpeed","showQuality","normalize","equalizer","compact","mobileDownloads","autoplay","reportStats"})
+        for(String key:new String[]{"showSpeed","sameSpeed","showQuality","normalize","equalizer","compact","mobileDownloads","autoplay","reportStats"})
             options.put(key,options.optBoolean(key,key.equals("autoplay")||key.equals("reportStats")));
         options.put("fade",options.optInt("fade",0)).put("level",options.optString("level","normal"))
             .put("start",options.optString("start","home")).put("theme",options.optString("theme","dark"))
@@ -22,8 +23,19 @@ final class SoundSettings {
         JSONArray bands=args.getJSONArray("bands");
         if(bands.length()!=6||args.getInt("fade")<0||args.getInt("fade")>12)throw new JSONException("range");
         for(int i=0;i<6;i++)if(Math.abs(bands.getDouble(i))>12)throw new JSONException("band");
-        lib.prefs.edit().putString("options",args.toString()).apply();
+        SharedPreferences.Editor edit=lib.prefs.edit();
+        String source=args.optString("copySpeedFrom");
+        args.remove("copySpeedFrom");
+        if(args.optBoolean("sameSpeed") && !lib.options.optBoolean("sameSpeed") && lib.tracks.containsKey(source)){
+            // Copy the active track only when switching modes. Keep the individual values.
+            edit.putFloat(rateKey(args,"speed",source),lib.prefs.getFloat(rateKey(lib.options,"speed",source),1f));
+            edit.putBoolean(rateKey(args,"preserve",source),lib.prefs.getBoolean(rateKey(lib.options,"preserve",source),false));
+        }
+        edit.putString("options",args.toString()).apply();
         lib.options=args;
+    }
+    static String rateKey(JSONObject options,String property,String id){
+        return options.optBoolean("sameSpeed")?"shared:"+property:property+":"+id;
     }
     // Interpolate the six desktop controls onto the device's actual EQ bands.
     private double level(JSONArray values,double hz){

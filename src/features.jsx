@@ -209,7 +209,7 @@ export function useAlbumFilter(data, history, reset, enabled) {
 	);
 	return { ids, controls };
 }
-export function Lyrics({ track, elapsed, jump, openArtist }) {
+export function Lyrics({ track, elapsed, jump, openArtist, title }) {
 	const { ui } = useLocale();
 	const [state, setState] = useState({ loading: true });
 	const [retry, setRetry] = useState(0);
@@ -250,7 +250,7 @@ export function Lyrics({ track, elapsed, jump, openArtist }) {
 			<div className="lyricInfo">
 				<MicVocal size={20} />
 				<div className="meta">
-					<strong>{track.name}</strong>
+					{title}
 					<small>
 						<Credits track={track} open={openArtist} />
 					</small>

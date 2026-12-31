@@ -1,7 +1,7 @@
 import { useChart, PlayCount } from "./Charts";
-import { Credits, SongTarget } from "./Credits";
+import { AlbumLink, Credits, SongTarget } from "./Credits";
 import { ArtistImages, ArtistPortrait, ArtistProfile } from "./Artist";
-import { FavoriteTracks, Levels } from "./FavoriteTracks";
+import { FavoriteTracks, Levels, PlayIndicator } from "./FavoriteTracks";
 import { SidebarLayout } from "./SidebarLayout";
 import { Transition } from "./Transition";
 import { DownloadButton, DownloadedIcon } from "./DownloadButton";
@@ -15,6 +15,9 @@ import { playlistItems } from "./browse.js";
 import { useBrowse } from "./useBrowse";
 import { qualityLabel } from "./quality";
 import { useSound } from "./useSound";
+import { PlaylistDialog } from "./PlaylistDialog";
+import { duplicateName } from "./playlists.js";
+import { usePlaylistDrag } from "./usePlaylistDrag";
 import { transitionLength, remaining } from "./sound";
 import {
 	readSession,
@@ -35,6 +38,7 @@ import {
 import {
 	trackTime as time,
 	shouldRestartTrack,
+	playbackKey,
 	trackPlayback,
 	updateTrackPlayback,
 	playbackTiming,
@@ -45,7 +49,7 @@ import { Preferences, PlaybackSettings } from "./preferences";
 import { LocaleProvider, useLocale } from "./locale";
 import { Brand, Session } from "./session";
 import { useContext, createContext, useMemo } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
 	Moon,
@@ -85,7 +89,6 @@ import {
 	ListPlus,
 	MicVocal,
 	Gauge,
-	Check,
 	Menu,
 } from "lucide-react";
 import { Lyrics, useAlbumFilter } from "./features";
@@ -158,6 +161,7 @@ function Cover({ n, cls = "", loading = "lazy" }) {
 				<img
 					alt=""
 					loading={loading}
+					draggable={false}
 					decoding="async"
 					src={source}
 					onError={() => setFailed(n)}
@@ -304,6 +308,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 	const [failedList, setFailedList] = useState(null);
 	const [listAttempt, retryList] = useState(0);
 	const pending = useRef(new Set());
+	const [draft, setDraft] = useState(null);
 	const [editing, setEditing] = useState(false),
 		[sharing, setSharing] = useState(false);
 	const listRevision = useRef(0);
@@ -378,6 +383,11 @@ function App({ data: initialData, account, logout, setAccount }) {
 			},
 	);
 	const drag = useQueueDrag(playback, setPlayback, moveUpcoming);
+	const playlistDrag = usePlaylistDrag(
+		data,
+		!editing && !data.offline && !hidden.includes("playlists"),
+		(target, id) => changeList("add", target, { song: id }),
+	);
 	const { entries: queue, index, random } = playback;
 	const [playing, setPlaying] = useState(false),
 		[elapsed, setElapsed] = useState(saved?.elapsed ?? 0),
@@ -406,8 +416,8 @@ function App({ data: initialData, account, logout, setAccount }) {
 		setMuted(!value);
 		if (value) saveVolume(value);
 	}
-	const [picked, setPicked] = useState(null),
-		[trackRates, setTrackRates] = usePreference("trackRates", []),
+	const [trackRates, setTrackRates] = usePreference("trackRates", []),
+		[sameSpeed, setSameSpeed] = usePreference("sameSpeed." + sessionKey, false),
 		[dense, setDense] = usePreference("dense", false),
 		[duration, setDuration] = useState(0),
 		[mp3Fallback, setMp3Fallback] = useState(false);
@@ -441,17 +451,22 @@ function App({ data: initialData, account, logout, setAccount }) {
 		source ?? (mp3Fallback ? { limit: 320 } : null),
 		ui.kbps,
 	);
-	const rateKey = JSON.stringify([
-		account.server,
-		account.user,
-		current.remote,
-	]);
+	const rateKey = playbackKey(account, current.remote, sameSpeed);
 	const { speed, preservePitch } = useMemo(
 		() => trackPlayback(trackRates, rateKey, showSpeed),
 		[trackRates, rateKey, showSpeed],
 	);
 	function changePlayback(patch) {
 		setTrackRates((rates) => updateTrackPlayback(rates, rateKey, patch));
+	}
+	function shareSpeed(enabled) {
+		if (enabled) {
+			const key = playbackKey(account, current.remote, true);
+			setTrackRates((rates) =>
+				updateTrackPlayback(rates, key, { speed, preservePitch }),
+			);
+		}
+		setSameSpeed(enabled);
 	}
 	const sleep = useSleep(audio, sound, setPlaying);
 	const countdown =
@@ -674,6 +689,16 @@ function App({ data: initialData, account, logout, setAccount }) {
 	function openArtist(person) {
 		go("artist/" + person.artistKey);
 	}
+	function openAlbum(track) {
+		go("album/" + track.id);
+	}
+	function currentTitle(children) {
+		return (
+			<AlbumLink track={current} open={openAlbum} label={ui.goToAlbum}>
+				{children}
+			</AlbumLink>
+		);
+	}
 	function go(p) {
 		setLimit(100);
 		close();
@@ -853,7 +878,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 		if (!target || !playing || !sound.settings.fade) return 0;
 		const t = all[target.entries[target.index].id];
 		if (t.id === current.id) return 0;
-		const key = JSON.stringify([account.server, account.user, t.remote]);
+		const key = playbackKey(account, t.remote, sameSpeed);
 		return transitionLength(
 			sound.settings.fade,
 			audio.current,
@@ -1050,6 +1075,14 @@ function App({ data: initialData, account, logout, setAccount }) {
 		if (audio.current.hasAttribute("src") && total)
 			audio.current.currentTime = n;
 	}
+	const menuRef = useRef(null);
+	useLayoutEffect(() => {
+		if (!menu) return;
+		// Collaborations add a separate action per artist.
+		const el = menuRef.current;
+		const top = Math.min(menu.y, innerHeight - el.offsetHeight - 8);
+		el.style.top = Math.max(8, top) + "px";
+	}, [menu]);
 	function options(e, id, row = null) {
 		e.preventDefault();
 		e.stopPropagation();
@@ -1058,12 +1091,14 @@ function App({ data: initialData, account, logout, setAccount }) {
 			id,
 			row,
 			x: Math.max(6, Math.min(e.clientX, innerWidth - 246)),
-			y: Math.max(6, Math.min(e.clientY, innerHeight - (list ? 455 : 402))),
+			y: e.clientY,
 		});
 	}
-	function toggleList(id) {
-		setPicked(id);
-		togglePanel("add");
+	function openPlaylistDialog(initial) {
+		if (editing) return;
+		if (data.offline) return notify(ui.offlineError);
+		close();
+		setDraft(initial);
 	}
 	async function copyLink(id) {
 		if (sharing) return;
@@ -1077,19 +1112,12 @@ function App({ data: initialData, account, logout, setAccount }) {
 			setSharing(false);
 		}
 	}
-	async function changeList(action, target, song, name, position) {
+	async function changeList(action, target, options = {}) {
+		const { song, name, position, fromDialog } = options;
 		if (editing) return;
 		const title = name?.trim();
 		if ((action === "create" || action === "rename") && !title) return;
-		if (
-			title &&
-			lists.some(
-				(l) =>
-					!l.hidden &&
-					l.key !== target?.key &&
-					l.title.toLowerCase() === title.toLowerCase(),
-			)
-		)
+		if (title && duplicateName(lists, title, target?.key))
 			return notify(ui.duplicateList);
 		setEditing(true);
 		try {
@@ -1112,7 +1140,6 @@ function App({ data: initialData, account, logout, setAccount }) {
 					loaded: true,
 				};
 				setLists((prev) => [...prev, next]);
-				setPicked(null);
 				go("list/" + lists.length);
 				notify(ui.playlistCreated);
 				return;
@@ -1132,7 +1159,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 				}),
 			);
 			if (action === "delete") go("home");
-			else close();
+			else if (action !== "add") close();
 			notify(
 				action === "add"
 					? result.duplicate
@@ -1143,6 +1170,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 						: ui.playlistUpdated,
 			);
 		} catch (err) {
+			if (fromDialog) throw err;
 			if (err.message.endsWith("changed")) {
 				setLists((prev) =>
 					prev.map((l) => (l.key === target.key ? { ...l, loaded: false } : l)),
@@ -1189,11 +1217,13 @@ function App({ data: initialData, account, logout, setAccount }) {
 		// Chromium also emits native app commands for these buttons. Handle
 		// only the DOM events so one physical press moves exactly one page.
 		const mouseup = (e) => {
+			if (draft) return;
 			if (e.button !== 3 && e.button !== 4) return;
 			e.preventDefault();
 			move(e.button === 3 ? -1 : 1);
 		};
 		const keydown = (e) => {
+			if (draft) return;
 			if (e.key === "Escape") {
 				close();
 				setQuery("");
@@ -1258,6 +1288,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 		);
 	}
 	function trackRows(q, limit = q.length, mode = "normal", counts) {
+		const showPlay = mode === "top" || (mode === "normal" && page === "top");
 		return (
 			<div className={"tracks " + mode}>
 				{q.slice(0, limit).map((id, i) => {
@@ -1283,6 +1314,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 								)}
 							<div
 								className={"track " + (active ? "active" : "")}
+								{...playlistDrag.track(id)}
 								{...(mode === "queue" ? drag.row(index + i + 1) : {})}
 								onContextMenu={(e) => options(e, id, position)}
 							>
@@ -1309,13 +1341,20 @@ function App({ data: initialData, account, logout, setAccount }) {
 												: select(q, i, active)
 									}
 								>
-									<TrackLead
-										number={i + 1}
-										art={t.art}
-										running={active && playing}
-									/>
+									{showPlay ? (
+										<span className="trackLead">
+											<PlayIndicator running={active && playing} />
+											<Cover n={t.art} />
+										</span>
+									) : (
+										<TrackLead
+											number={i + 1}
+											art={t.art}
+											running={active && playing}
+										/>
+									)}
 									<span className="meta">
-										<strong>{t.name}</strong>
+										{mode === "mini" ? currentTitle() : <strong>{t.name}</strong>}
 										<small className="trackArtist">
 											{downloaded(t, 14)}
 											<Credits track={t} open={openArtist} />
@@ -1380,6 +1419,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 						badge={(t) => downloaded(t, 14)}
 						select={(id, i) => select(fav, i, current.id === id)}
 						menu={options}
+						dragSource={playlistDrag.track}
 						format={format}
 					/>
 				) : (
@@ -1429,7 +1469,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 		return (
 			<section>
 				<Title onOpen={() => go(section)}>{ui[section]}</Title>
-				{tracks.length ? trackRows(tracks, 6) : <p>{ui.topEmpty}</p>}
+				{tracks.length ? trackRows(tracks, 6, "top") : <p>{ui.topEmpty}</p>}
 			</section>
 		);
 	}
@@ -1593,8 +1633,10 @@ function App({ data: initialData, account, logout, setAccount }) {
 											label={ui.saveRadio}
 											disabled={station.loading}
 											onClick={() => {
-												setPicked(station);
-												togglePanel("saveRadio");
+												openPlaylistDialog({
+													ids: station.ids,
+													name: (ui.radio + " · " + all[station.seed].name).slice(0, 100),
+												});
 											}}
 										/>
 									</div>
@@ -1680,7 +1722,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 						{page === "search"
 							? ui.noResults
 							: list?.key
-								? ui.playlistEmpty
+								? list.readonly || list.count ? ui.playlistEmpty : ui.playlistHint
 								: page === "top"
 									? ui.topEmpty
 									: page === "recent"
@@ -1706,7 +1748,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 					<div className="speedTrack">
 						<Cover n={current.art} />
 						<div className="meta">
-							<strong>{current.name}</strong>
+							{currentTitle()}
 							<small>
 								<Credits track={current} open={openArtist} />
 							</small>
@@ -1726,11 +1768,8 @@ function App({ data: initialData, account, logout, setAccount }) {
 		}
 		const titles = {
 			sleep: ui.sleepTimer,
-			saveRadio: ui.saveRadio,
-			add: ui.add,
 			rename: ui.renameList,
 			delete: ui.deleteList,
-			create: ui.create,
 			queue: ui.queue,
 			now: ui.now,
 			settings: ui.settings,
@@ -1741,36 +1780,20 @@ function App({ data: initialData, account, logout, setAccount }) {
 			<form
 				onSubmit={(e) => {
 					e.preventDefault();
-					changeList(
-						panel === "rename" ? "rename" : "create",
-						panel === "rename" ? list : null,
-						panel === "saveRadio"
-							? picked.ids
-							: panel === "add"
-								? picked
-								: null,
-						e.target.titleInput.value,
-					);
+					changeList("rename", list, { name: e.target.titleInput.value });
 				}}
 			>
 				<small>{ui.serverPlaylist}</small>
 				<input
 					required
 					maxLength={100}
-					defaultValue={
-						panel === "saveRadio"
-							? (ui.radio + " · " + all[picked.seed].name).slice(0, 100)
-							: panel === "rename"
-								? list?.title
-								: ""
-					}
+					defaultValue={list?.title}
 					name="titleInput"
 					placeholder={ui.playlistName}
 					aria-label={ui.playlistName}
 				/>
 				<button className="primary" disabled={editing}>
-					{panel === "rename" ? <Pencil size={17} /> : <Plus size={18} />}
-					{panel === "rename" ? ui.saveList : ui.createButton}
+					<Pencil size={17} /> {ui.saveList}
 				</button>
 			</form>
 		);
@@ -1794,6 +1817,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 				{panel === "lyrics" && (
 					<Lyrics
 						openArtist={openArtist}
+						title={currentTitle()}
 						key={current.remote}
 						track={current}
 						elapsed={elapsed}
@@ -1854,12 +1878,12 @@ function App({ data: initialData, account, logout, setAccount }) {
 								</>
 							}
 						>
-							{current.name}
+							{currentTitle(current.name)}
 						</Title>
 						<p>
 							<Credits track={current} open={openArtist} />
 						</p>
-						<p>{current.album}</p>
+						<p>{currentTitle(current.album)}</p>
 						{quality && <small className="audioQuality">{quality}</small>}
 						<button className="link" onClick={() => togglePanel("lyrics")}>
 							<MicVocal />
@@ -1868,22 +1892,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 						<div className="row">{controls()}</div>
 					</>
 				)}
-				{panel === "add" &&
-					lists
-						.filter((l) => !l.hidden && !l.readonly)
-						.map((l) => (
-							<button
-								className="link"
-								key={l.key}
-								disabled={editing || l.ids.includes(picked)}
-								onClick={() => changeList("add", l, picked)}
-							>
-								<Cover n={l.cover || all[l.ids[0]]?.art} />
-								<strong>{l.title}</strong>
-								{l.ids.includes(picked) && <Check size={17} />}
-							</button>
-						))}
-				{["add", "create", "rename", "saveRadio"].includes(panel) && form}
+				{panel === "rename" && form}
 				{panel === "delete" && list && (
 					<>
 						<p>{format("confirmDelete", { name: list.title })}</p>
@@ -1930,7 +1939,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 							reportStats,
 							setReportStats,
 							files,
-							sound: sound.settings,
+							sound: { ...sound.settings, sameSpeed, setSameSpeed: shareSpeed },
 							sleep,
 							countdown,
 							startPage: initialPage,
@@ -2135,11 +2144,9 @@ function App({ data: initialData, account, logout, setAccount }) {
 								<b>{ui.playlists}</b>
 								<Icon
 									label={ui.createPlaylist}
+									disabled={editing}
 									icon={Plus}
-									onClick={() => {
-										setPicked(null);
-										togglePanel("create");
-									}}
+									onClick={() => openPlaylistDialog({})}
 								/>
 							</div>
 							<div className="playlists">
@@ -2148,6 +2155,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 										key={i}
 										hidden={l.hidden}
 										title={l.title}
+										{...playlistDrag.target(l)}
 										className={
 											"link " + (page === "list/" + i ? "selected" : "")
 										}
@@ -2240,6 +2248,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 					<div className="footLeft row">
 						<div
 							className="row current"
+							{...playlistDrag.track(current.id)}
 							onContextMenu={(e) => options(e, current.id)}
 						>
 							<button
@@ -2250,9 +2259,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 								<Cover n={current.art} />
 							</button>
 							<div className="meta">
-								<button onClick={() => togglePanel("now")}>
-									<strong>{current.name}</strong>
-								</button>
+								{currentTitle()}
 								<small>
 									<Credits track={current} open={openArtist} />
 								</small>
@@ -2356,7 +2363,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 				</footer>
 				<Transition>
 					{menu && (
-						<div className="context" style={{ left: menu.x, top: menu.y }}>
+						<div ref={menuRef} className="context" style={{ left: menu.x }}>
 							<strong>{all[menu.id].name}</strong>
 							<button onClick={() => play([menu.id])}>
 								<Play />
@@ -2401,7 +2408,10 @@ function App({ data: initialData, account, logout, setAccount }) {
 										? ui.removeDownload
 										: ui.download}
 							</button>
-							<button onClick={() => toggleList(menu.id)}>
+							<button
+								disabled={editing || all[menu.id].removed}
+								onClick={() => openPlaylistDialog({ ids: [menu.id], choose: true })}
+							>
 								<ListPlus />
 								{ui.add}
 							</button>
@@ -2409,22 +2419,52 @@ function App({ data: initialData, account, logout, setAccount }) {
 								<button
 									disabled={editing}
 									onClick={() =>
-										changeList("remove", list, menu.id, null, menu.row)
+										changeList("remove", list, { song: menu.id, position: menu.row })
 									}
 								>
 									<Trash2 />
 									{ui.removeFromList}
 								</button>
 							)}
-							{
-								<button onClick={() => go("album/" + menu.id)}>
+							{!all[menu.id].removed && (
+								<button onClick={() => openAlbum(all[menu.id])}>
 									<Disc3 />
 									{ui.goToAlbum}
 								</button>
-							}
+							)}
+							{!all[menu.id].removed &&
+								all[menu.id].credits.map((person) =>
+									person.artist && data.artistByKey.has(person.artistKey) && (
+										<button
+											key={person.artistKey}
+											onClick={() => openArtist(person)}
+										>
+											<UsersRound />
+											<span>
+												{ui.goToArtist}
+												<small>{person.artist}</small>
+											</span>
+										</button>
+									),
+								)}
 						</div>
 					)}
 				</Transition>
+				{draft && (
+					<PlaylistDialog
+						{...{ draft, lists, ui, quantity, format }}
+						db={data}
+						cover={(t) => <Cover n={t.cover} />}
+						close={() => setDraft(null)}
+						save={({ target, ids, name }) =>
+							changeList(target ? "add" : "create", target, {
+								song: target ? ids[0] : ids.length ? ids : undefined,
+								name: target ? undefined : name,
+								fromDialog: true,
+							})
+						}
+					/>
+				)}
 				{notice && (
 					<div className="toast" role="status">
 						{notice}

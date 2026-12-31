@@ -97,3 +97,37 @@ test("now playing and counted plays use distinct scrobble submissions", async ()
 	]);
 	await assert.rejects(reportPlay(client, "a", "false"));
 });
+
+test("playlist creation keeps selection order and supports empty lists", async () => {
+	const calls = [];
+	const client = {
+		account,
+		call: async (method, args) => {
+			calls.push([method, args]);
+			return { playlist: { id: "p", name: args.name } };
+		},
+	};
+	const create = (track) => playlistChange(client, { action: "create", name: "Mix", track });
+	await create();
+	await create(["b", "a"]);
+	await assert.rejects(create(Array(51).fill("a")));
+	assert.deepEqual(calls, [
+		["createPlaylist", { name: "Mix" }],
+		["createPlaylist", { name: "Mix", songId: ["b", "a"] }],
+	]);
+});
+
+test("adding a song checks current write access even if the cached playlist was writable", async () => {
+	for (const playlist of [{ owner: "other" }, { readOnly: true }, { readonly: true }]) {
+		const calls = [];
+		const client = {
+			account,
+			call: async (method) => {
+				calls.push(method);
+				return { playlist };
+			},
+		};
+		await assert.rejects(playlistChange(client, { action: "add", key: "p", track: "a" }));
+		assert.deepEqual(calls, ["getPlaylist"]);
+	}
+});
