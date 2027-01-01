@@ -1,11 +1,13 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Download, LoaderCircle } from "lucide-react";
 import { UpdateGroup } from "../src/SettingsGroup";
+import { WhatsNew } from "../src/ReleaseNotes";
 import { version } from "../package.json";
 import { selectRelease } from "../desktop/updates.mjs";
 import { useReleaseCheck } from "../src/useReleaseCheck";
 
-export function useMobileUpdate(checkLatest, install, ui, format) {
+export function useMobileUpdate(checkLatest, install, locale) {
+	const { ui, format } = locale;
 	const check = useReleaseCheck(checkLatest);
 	const [downloading, setDownloading] = useState(false);
 	const { result, automatic, dismissed, dismiss, setError } = check;
@@ -28,6 +30,7 @@ export function useMobileUpdate(checkLatest, install, ui, format) {
 		downloading,
 		update,
 		ui,
+		locale,
 		available:
 			tag && format("updateAvailable", { version: tag.replace(/^v/, "") }),
 		visible: automatic && tag && tag !== dismissed,
@@ -86,6 +89,7 @@ export function UpdateNotice({ state, children }) {
 				<h2 id="updateTitle" tabIndex={-1}>
 					{available}
 				</h2>
+				<WhatsNew result={state.result} locale={state.locale} />
 				<p id="updateMessage" role="status">
 					{error ? ui[error] : ui.installMobile}
 				</p>
@@ -112,7 +116,8 @@ export function UpdateSettings({ state, Switch }) {
 						: "");
 	return (
 		<UpdateGroup
-			ui={ui}
+			locale={state.locale}
+			result={result}
 			version={version}
 			check={check}
 			checking={checking}
@@ -120,6 +125,7 @@ export function UpdateSettings({ state, Switch }) {
 			compact
 		>
 			{message && <small role="status">{message}</small>}
+			{available && <WhatsNew result={result} locale={state.locale} />}
 			{available && <UpdateAction state={state} />}
 			<Switch
 				label={ui.autoCheck}

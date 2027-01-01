@@ -21,18 +21,44 @@ const repo = "shkregal/sawnic";
 const releases = "https://api.github.com/repos/" + repo + "/releases";
 const stable = /^v?(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})$/;
 
-function newer(tag, installed) {
+export function newer(tag, installed) {
 	const a = stable.exec(tag);
 	const b = stable.exec(installed);
+	if (!a || !b) return false;
 	for (let i = 1; i <= 3; i++) {
 		if (a[i] !== b[i]) return Number(a[i]) > Number(b[i]);
 	}
 	return false;
 }
 
+// Read only the short list for the in-app notice, never installation
+// instructions, attachments or HTML. The notes are rendered as plain text.
+function releaseSummary(body) {
+	if (typeof body !== "string") return;
+	const notes = {};
+	let language;
+	for (const source of body.slice(0, 16384).split("\n")) {
+		const line = source.trim();
+		if (!line) continue;
+		if (/^#{1,3} +what['’]s new$/i.test(line)) language = "en";
+		else if (line === "<!-- sawnic:ru" || /^#{1,3} +Что нового$/i.test(line))
+			language = "ru";
+		else if (language && /^[-*] +/.test(line)) {
+			if (line.length > 512) continue;
+			const text = line.slice(2)
+				.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+				.replace(/\*\*|`/g, "").trim();
+			if (!text || text.length > 240 || /[<>]/.test(text)) continue;
+			const items = notes[language] ??= [];
+			if (items.length < 4) items.push(text);
+		} else language = undefined;
+	}
+	if (notes.en || notes.ru) return notes;
+}
+
 export function selectRelease(items, installed) {
 	if (!Array.isArray(items) || !stable.test(installed)) throw new Error("api");
-	let tag = "";
+	let tag = "", body;
 	for (const item of items) {
 		const value = item?.tag_name;
 		if (
@@ -42,11 +68,15 @@ export function selectRelease(items, installed) {
 			!stable.test(value)
 		)
 			continue;
-		if (!tag || newer(value, tag)) tag = value;
+		if (!tag || newer(value, tag)) {
+			tag = value;
+			body = item.body;
+		}
 	}
 	if (!tag) return { status: "empty" };
 	if (!newer(tag, installed)) return { status: "current" };
-	return { status: "available", tag };
+	const notes = releaseSummary(body);
+	return notes ? { status: "available", tag, notes } : { status: "available", tag };
 }
 
 export function releaseChecker(installed, openExternal, request = fetch) {

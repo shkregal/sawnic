@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { RefreshCw } from "lucide-react";
+import { VersionHistory } from "./ReleaseNotes";
 
 export function SettingsGroup({
 	title,
@@ -26,7 +27,8 @@ export function SettingsGroup({
 }
 
 export function UpdateGroup({
-	ui,
+	locale,
+	result,
 	version,
 	checking,
 	busy,
@@ -34,6 +36,7 @@ export function UpdateGroup({
 	compact,
 	children,
 }) {
+	const { ui } = locale;
 	return (
 		<SettingsGroup
 			className={checking ? "updateSettings checking" : "updateSettings"}
@@ -53,6 +56,7 @@ export function UpdateGroup({
 			}
 		>
 			{children}
+			<VersionHistory version={version} result={result} locale={locale} />
 		</SettingsGroup>
 	);
 }

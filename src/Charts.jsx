@@ -6,7 +6,7 @@ import {
 } from "./charts.js";
 import { usePreference } from "./usePreference";
 
-function useChartData(load, db, ids, period, attempt) {
+function useChartData(load, db, ids, period, attempt, sharedCache) {
 	const [snapshot, setSnapshot] = useState(null);
 	const enabled = !!(db && !db.offline && load);
 	const library = db?.library;
@@ -17,8 +17,8 @@ function useChartData(load, db, ids, period, attempt) {
 	const catalog = db?.toIds;
 	// A catalog change also invalidates cached IDs from the previous account.
 	const cache = useMemo(
-		() => enabled ? topChartCache(load) : null,
-		[enabled, catalog, load],
+		() => enabled ? sharedCache ?? topChartCache(load) : null,
+		[enabled, catalog, load, sharedCache],
 	);
 	useEffect(() => {
 		if (!cache) return;
@@ -74,6 +74,7 @@ function useChartData(load, db, ids, period, attempt) {
 	const match = current?.period === period ? current : null;
 	const chart = useMemo(() => localChart(match?.entries, db), [match, db]);
 	return {
+		cache,
 		chart,
 		available: !!current?.available,
 		legacy: !!match?.legacy,
@@ -91,7 +92,14 @@ export function useTopChart(load, db) {
 	const [saved, save] = usePreference("chartPeriod", chartPeriod());
 	const period = chartPeriod(saved);
 	const [attempt, setAttempt] = useState(0);
-	const result = useChartData(load, db, null, period, attempt);
+	const { cache, ...result } = useChartData(load, db, null, period, attempt);
+	// Keep the banner on seven days, regardless of the period selected below.
+	// Wait for chart support and share both the cached and in-flight requests.
+	const week = useChartData(
+		result.available && !result.legacy ? load : null,
+		db, null, "7d", attempt, cache,
+	);
+	const weekly = !week.legacy && !week.failed ? week.chart : null;
 	const [swap, setSwap] = useState(null);
 	const staged = useRef(new Map());
 	// Keep the visible period and its playable rows together until the next
@@ -116,7 +124,11 @@ export function useTopChart(load, db) {
 		});
 	}, [swap, previous, result.chart]);
 	const shown = previous?.period ?? period;
-	const chart = previous?.chart ?? result.chart;
+	const chart = previous?.chart ?? result.chart ?? (period === "7d" && !result.failed ? weekly : null);
+	function openWeek() {
+		setSwap(null);
+		save("7d");
+	}
 	function select(next) {
 		if (next === period) return;
 		setSwap(chart?.ids.length ? { chart, period: shown, catalog: db.toIds } : null);
@@ -143,7 +155,7 @@ export function useTopChart(load, db) {
 	}
 	return {
 		...result, chart, period: shown, pending: shown === period ? null : period,
-		select, renderRows, retry: () => setAttempt((n) => n + 1),
+		weekly, openWeek, select, renderRows, retry: () => setAttempt((n) => n + 1),
 	};
 }
 

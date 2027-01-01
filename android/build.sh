@@ -15,7 +15,7 @@ cp -R android/res/. "$b/res/"
 cp assets/icon.png "$b/res/drawable-nodpi/icon.png"
 cp LICENSE NOTICE TRADEMARKS.md "$b/assets/"
 cp assets/*woff2 assets/disc.svg assets/*txt android/{index.html,mobile.css} "$b/assets/"
-cat src/select.css src/storage.css src/settings.css src/favoriteTracks.css src/artist.css src/playlist.css >> "$b/assets/mobile.css"
+cat src/select.css src/storage.css src/settings.css src/favoriteTracks.css src/artist.css src/playlist.css src/mixBanner.css >> "$b/assets/mobile.css"
 node_modules/.bin/esbuild android/mobile.jsx --bundle --target=chrome100 --minify --jsx=automatic --outfile="$b/assets/mobile.js"
 # Reuse the desktop logo so its accent and grooves follow the theme.
 node -e 'const fs=require("fs"),file=process.argv[1];fs.writeFileSync(file,fs.readFileSync(file,"utf8").replace("<body>", "<body><div hidden>"+fs.readFileSync("assets/disc.svg","utf8")+"</div>"))' "$b/assets/index.html"

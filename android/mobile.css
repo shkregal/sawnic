@@ -139,9 +139,12 @@ header {
 .brand {
 	width: 42px;
 }
-.hero .brand {
-	--color: var(--accent);
+.mixCarousel > .brand {
+	position: absolute;
+	left: 14px;
+	top: 9px;
 	width: 24px;
+	pointer-events: none;
 }
 main,
 .full {
@@ -241,21 +244,25 @@ main::-webkit-scrollbar,
 	display: none;
 }
 .hero {
-	border-radius: 18px;
+	border-radius: 15px;
 	flex: 0 0 100%;
 	min-width: 0;
 	scroll-snap-align: start;
 	scroll-snap-stop: always;
-	background:
-		radial-gradient(ellipse at 83% 85%, var(--tone), transparent 78%),
-		linear-gradient(112deg, #19131eab, #130d1699), var(--tone);
-	min-height: 194px;
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
+	height: 158px;
 	overflow: hidden;
 	position: relative;
-	padding: 17px 18px 34px;
+}
+.mixRail .mixPattern {
+	opacity: 0.57;
+	-webkit-mask-image: linear-gradient(90deg, transparent 9%, #0001 28%, #000d 61%, #0004);
+}
+.mixRail [data-mix="weeklyTop"] .mixPattern {
+	opacity: 0.24;
+	-webkit-mask-image: linear-gradient(to top, #0002, #000a 75%);
+}
+.mixRail .mixPattern :not([stroke-width]) {
+	vector-effect: non-scaling-stroke;
 }
 .hero h1 button {
 	font: inherit;
@@ -270,13 +277,13 @@ main::-webkit-scrollbar,
 	z-index: 2;
 }
 .mixDots button {
-	width: 27px;
-	height: 32px;
+	width: 22px;
+	height: 24px;
 }
 .mixDots button::after {
 	content: "";
-	width: 6px;
-	height: 6px;
+	width: 5px;
+	height: 5px;
 	border-radius: 10px;
 	background: #ffffff63;
 	transition: width 0.18s ease;
@@ -285,74 +292,122 @@ main::-webkit-scrollbar,
 	width: 18px;
 	background: white;
 }
-.hero h1 {
-	font-size: clamp(26px, 7vw, 34px);
-	letter-spacing: -1px;
-	margin: 6px 0 17px;
-	white-space: normal;
-	line-height: 1.12;
-}
-.hero small {
-	display: flex;
-	align-items: center;
-	color: #fff3ef;
-	gap: 6px;
-	font-weight: 600;
-	font-size: 12px;
-}
-.hero .primary {
-	color: #190d05;
-	padding: 11px 18px;
-	font-size: 14px;
-}
-.hero > div:first-child {
-	z-index: 1;
+.mixCopy {
+	position: absolute;
+	inset: 44px auto auto 16px;
 	max-width: 55%;
 }
-.collage {
-	position: absolute;
-	inset: 0 2.5% 0 auto;
-	width: 42%;
+.hero h1 {
+	font-size: clamp(20px, 6.5vw, 31px);
+	font-weight: 720;
+	letter-spacing: -0.043em;
+	line-height: 1.08;
+}
+.hero small {
+	color: #f6f3ffe3;
+	font-size: 12px;
+	font-weight: 440;
+	margin-top: 5px;
+}
+.mixActions {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	margin-top: 10px;
+}
+.mixActions .primary,
+.mixActions .icon {
+	height: 36px;
+}
+.mixActions .primary {
+	padding: 0 12px;
+	gap: 5px;
+	font-size: 13px;
+	font-weight: 650;
+}
+.mixActions .primary svg {
+	width: 14px;
+	height: 14px;
+}
+.mixActions .icon {
+	width: 36px;
+	color: white;
+	background: #ffffff19;
+}
+[data-mix="weeklyTop"] .mixCopy {
+	inset: 41px 16px auto;
+	display: flex;
+	align-items: center;
+	max-width: none;
+	justify-content: space-between;
+}
+[data-mix="weeklyTop"] .mixActions {
+	margin: 0;
+}
+[data-mix="weeklyTop"] .primary {
+	width: 38px;
+	height: 38px;
+}
+.mixRail .weeklyLeaders {
+	inset: 82px 14px auto;
+}
+.mixRail .weeklySong {
+	gap: 10px;
+	padding-inline: 3px;
+}
+.mixRail .weeklyTitle .creditLinks.multiple {
+	white-space: nowrap;
+	flex-wrap: nowrap;
+}
+.mixRail .weeklyTitle > span {
+	font-size: 12px;
+	height: 18px;
 }
 .collage {
+	position: absolute;
+	inset: 42px 3.3% auto auto;
+	width: 40%;
+	height: 100px;
 	display: grid;
 	place-items: center;
-	padding-top: 28px;
-}
-.collage::before {
-	content: "";
-	position: absolute;
-	width: 175%;
-	aspect-ratio: 1;
-	border-radius: 50%;
-	background: repeating-radial-gradient(
-		circle,
-		#fff1 0 1px,
-		transparent 1.5px 8px
-	);
-	-webkit-mask-image: radial-gradient(circle, black 10%, transparent 70%);
-	pointer-events: none;
 }
 .collage button {
 	position: absolute;
 	aspect-ratio: 1;
-	width: min(62%, 95px);
+	width: min(50%, 88px);
 	background: #352624;
-	border-radius: 9px;
-	box-shadow: 0 7px 20px #0006;
-	transform: translate(22%, 3%) rotate(16deg);
+	border-radius: 6%;
+	box-shadow: 0 7px 16px #10062152;
+	transform: translate(51%, 3%) rotate(9deg);
 }
 .collage button:nth-child(2) {
-	transform: translate(0, 7%) rotate(3deg);
-	background: #503126;
+	transform: translate(-51%, 3%) rotate(-9deg);
 }
-.collage button:last-child {
-	transform: translate(-23%, 12%) rotate(-12deg);
-	background: linear-gradient(145deg, #fa845c, #73200d);
-	color: white;
+.collage button:first-child {
+	z-index: 1;
+	width: min(55%, 94px);
+	transform: rotate(-1deg);
 }
-.collage button:only-child {
-	transform: translate(-4%, 9%) rotate(-5deg);
+.collage button:first-child:nth-last-child(2) {
+	transform: translate(30%, 0) rotate(5deg);
+}
+.collage button:nth-child(2):last-child {
+	transform: translate(-32%, 2%) rotate(-8deg);
+}
+@media (max-width: 355px) {
+	.mixCopy {
+		left: 12px;
+	}
+	.mixActions .primary {
+		font-size: 12px;
+		padding-inline: 9px;
+	}
+	.mixRail .weeklyLeaders {
+		inset-inline: 9px;
+	}
+	.mixRail .weeklySong {
+		gap: 7px;
+	}
 }
 .collage button .art {
 	width: 100%;
@@ -1007,17 +1062,18 @@ main > h2 {
 }
 .heroTools {
 	position: absolute;
-	z-index: 3;
-	top: 6px;
-	right: 6px;
+	top: 0;
+	right: 2px;
 	display: flex;
-	background: #140f10b8;
 	color: white;
-	border-radius: 24px;
 }
 .heroTools .icon {
-	width: 44px;
-	height: 44px;
+	width: 39px;
+	height: 42px;
+}
+.heroTools .icon svg {
+	width: 18px;
+	height: 18px;
 }
 .offlineBadge {
 	pointer-events: none;
@@ -1191,6 +1247,7 @@ main > h2 {
 }
 .mobileUpdateNotice {
 	color: inherit;
+	overflow-y: auto;
 	position: fixed;
 	inset: auto 0 0;
 	width: 100%;
@@ -1203,7 +1260,25 @@ main > h2 {
 	background: #000;
 	overscroll-behavior: contain;
 }
-[data-theme="light"] .mobileUpdateNotice {
+.mobileSettings .historyDialog {
+	inset: auto 0 0;
+	width: 100%;
+	max-width: none;
+	max-height: 85vh;
+	max-height: 85dvh;
+	margin: 0;
+	border: 0;
+	border-radius: 24px 24px 0 0;
+	background: #000;
+}
+.mobileSettings .historyHeading {
+	padding-left: var(--pad);
+}
+.mobileSettings .releaseTimeline {
+	padding-inline: var(--pad);
+}
+[data-theme="light"] .mobileUpdateNotice,
+[data-theme="light"] .mobileSettings .historyDialog {
 	background: var(--base);
 }
 .mobileUpdateNotice::backdrop {
@@ -1217,6 +1292,10 @@ main > h2 {
 .mobileUpdateNotice .brand {
 	width: 52px;
 	margin: 0 auto 12px;
+}
+.mobileUpdateNotice .whatsNew {
+	max-width: 440px;
+	margin-inline: auto;
 }
 .mobileUpdateNotice h2 {
 	font-size: clamp(18px, 5.85vw, 21px);
@@ -1678,23 +1757,6 @@ main > h2 {
 	color: var(--accent);
 }
 
-.mixActions {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-}
-.mixActions .icon {
-	color: white;
-	width: 40px;
-	height: 40px;
-	background: #ffffff19;
-	border: 1px solid #ffffff30;
-}
-@media (max-width: 374px) {
-	.mixActions .primary {
-		padding-inline: 12px;
-	}
-}
 @media (prefers-reduced-motion: no-preference) {
 	.collage {
 		animation: revealArtwork 260ms ease-out;

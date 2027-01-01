@@ -7,8 +7,8 @@ export function deviceName(p) {
 	return p.platform + " · " + p.device.slice(-4).toUpperCase();
 }
 
-// The Android service owns its independent queue throughout a connected session.
-// Incoming desktop snapshots only drive the visible player and its controls.
+// The Android service watches the computer even with the screen locked.
+// WebView mirrors that same session without starting a second long poll.
 export function useConnectedPlayer(call, local, notify, ui) {
 	const [selected, setSelected] = useState(null);
 	const [now, setNow] = useState(null);
@@ -18,70 +18,48 @@ export function useConnectedPlayer(call, local, notify, ui) {
 	const lost = useRef();
 	lost.current = () => notify(ui.remoteLost);
 
-	function select(player) {
+	function select(player, age = 0) {
 		clearTimeout(seekTimer.current);
 		seekTimer.current = null;
 		timeline.current = null;
 		session.current = player ? { device: player.device, chain: Promise.resolve() } : null;
 		setSelected(session.current);
-		setNow(player);
-		if (player) accept(player);
+		if (player) accept(player, age);
+		else setNow(null);
 	}
-	function accept(player) {
+	function accept(player, age = 0) {
 		if (!player || player.device !== session.current?.device ||
 			player.sequence < (timeline.current?.sequence || 0)) return;
-		timeline.current = { ...player, at: performance.now() };
-		if (!seekTimer.current) setNow(player);
+		timeline.current = { ...player, at: performance.now() - age };
+		if (!seekTimer.current)
+			setNow(age ? { ...player, position: playerPosition(player, age) } : player);
 	}
 	useEffect(() => {
-		if (!selected) return;
-		let timer, retries = 0, closed = false, watching = false;
-		const active = () => !closed && session.current === selected;
-		async function watch() {
-			if (!active() || document.hidden || watching) return;
-			watching = true;
-			try {
-				const { player } = await call("remote", {
-					device: selected.device, sequence: timeline.current.sequence,
-				});
-				if (!active()) return;
-				if (!player) {
+		window.updateRemote = (player, age) => {
+			if (!player) {
+				if (session.current) {
 					select(null);
 					lost.current();
-					return;
 				}
-				accept(player);
-				retries = 0;
-			} catch {
-				if (!active()) return;
-				if (++retries >= 3) {
-					select(null);
-					lost.current();
-					return;
-				}
-			} finally {
-				watching = false;
+				return;
 			}
-			if (active()) timer = setTimeout(watch, retries ? 1200 : 40);
-		}
-		function resume() {
-			clearTimeout(timer);
-			watch();
-		}
+			if (session.current?.device !== player.device) select(player, age);
+			else accept(player, age);
+		};
+		return () => { delete window.updateRemote; };
+	}, []);
+	useEffect(() => {
+		if (!selected) return;
 		const tick = setInterval(() => {
 			const source = timeline.current;
-			if (!active() || document.hidden || !source?.playing || !source.ready || seekTimer.current) return;
+			if (document.hidden || !source?.playing || !source.ready || seekTimer.current) return;
 			setNow({ ...source, position: playerPosition(source, performance.now() - source.at) });
 		}, 250);
-		document.addEventListener("visibilitychange", resume);
-		watch();
 		return () => {
-			closed = true;
 			clearInterval(tick);
-			clearTimeout(timer);
-			document.removeEventListener("visibilitychange", resume);
+			clearTimeout(seekTimer.current);
 		};
-	}, [selected, call]);
+	}, [selected]);
 
 	function command(action, args = {}) {
 		const target = selected;

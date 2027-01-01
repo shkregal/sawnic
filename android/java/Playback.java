@@ -11,7 +11,7 @@ import java.util.*;
 import org.json.*;
 
 public final class Playback extends Service {
-    private static final String CHANNEL="listening";
+    static final String CHANNEL="listening";
     static Playback instance;
     static final class Request {
         final Library source;
@@ -288,18 +288,21 @@ public final class Playback extends Service {
     private JSONObject track;
     private Bitmap art;
     private final ExecutorService pictures=Executors.newSingleThreadExecutor();
+    static Bitmap cover(Library current,JSONObject song)throws Exception{
+        byte[] bytes=current.cover(song.optString("cover"));
+        BitmapFactory.Options opts=new BitmapFactory.Options();
+        opts.inJustDecodeBounds=true;
+        BitmapFactory.decodeByteArray(bytes,0,bytes.length,opts);
+        if(opts.outWidth<=0||opts.outHeight<=0||opts.outWidth>2048||opts.outHeight>2048)return null;
+        opts.inJustDecodeBounds=false;
+        return BitmapFactory.decodeByteArray(bytes,0,bytes.length,opts);
+    }
     private void updateArt(JSONObject song){
         art=null;
         Library current=library;
         pictures.execute(()->{
             try{
-                byte[] bytes=current.cover(song.optString("cover"));
-                BitmapFactory.Options opts=new BitmapFactory.Options();
-                opts.inJustDecodeBounds=true;
-                BitmapFactory.decodeByteArray(bytes,0,bytes.length,opts);
-                if(opts.outWidth<=0||opts.outHeight<=0||opts.outWidth>2048||opts.outHeight>2048)return;
-                opts.inJustDecodeBounds=false;
-                Bitmap image=BitmapFactory.decodeByteArray(bytes,0,bytes.length,opts);
+                Bitmap image=cover(current,song);
                 handler.post(()->{if(instance==this&&track==song&&image!=null){art=image;publish();}});
             }catch(Exception ignored){}
         });
@@ -492,6 +495,7 @@ public final class Playback extends Service {
     }
     private void start(boolean fallback){start(fallback,1);}
     private void start(boolean fallback,int direction){
+        if(RemotePlayback.connected())return;
         waitingForFocus=resumeOnReturn=false;
         dormant=false;
         if(!session.isActive())session.setActive(true);
@@ -669,7 +673,7 @@ public final class Playback extends Service {
         getSystemService(NotificationManager.class).cancel(41);
     }
     void resume(){
-        if(track==null||playing||library!=Library.active)return;
+        if(RemotePlayback.connected()||track==null||playing||library!=Library.active)return;
         waitingForFocus=resumeOnReturn=false;
         if(player==null){start(false);return;}
         playing=true;publish();

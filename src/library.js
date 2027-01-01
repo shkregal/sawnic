@@ -136,6 +136,7 @@ const presets = [
 	["discover", "discoverDesc", "#7045a5", "#c7a6ff"],
 	["onRepeat", "onRepeatDesc", "#a53a5d", "#ff9bb5"],
 	["fresh", "freshDesc", "#176e68", "#70e1cf"],
+	["weeklyTop", "weeklyTopDesc", "#235ec4", "#8acaff"],
 ];
 // Retain the best 35 artists and, for smaller collections, the best
 // 35 tracks overall. Equal scores keep their original library order.
@@ -231,6 +232,14 @@ export function mixCard({ library }, kind, choices, description = null) {
 		ids: choices,
 		slots,
 	};
+}
+
+// Keep the persisted mix kinds independent of carousel position. A chart
+// is already ranked by the server, so don't run it through makeMix.
+export function withWeeklyChart(data, mixes, weekly) {
+	if (!weekly?.ids.length) return mixes;
+	const chart = { ...mixCard(data, 4, weekly.ids), counts: weekly.counts };
+	return [...mixes.slice(0, 2), chart, ...mixes.slice(2)];
 }
 
 export function homeMixes(data, previous = []) {

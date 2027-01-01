@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { ArrowUpCircle, ExternalLink, FolderOpen, X } from "lucide-react";
 import { UpdateGroup } from "./SettingsGroup";
+import { WhatsNew } from "./ReleaseNotes";
 import { sizeLabel } from "./Storage";
 import { useLocale } from "./locale";
 import { usePreference } from "./usePreference";
@@ -11,7 +12,8 @@ const Updates = createContext(null);
 const busy = (state) => state === "downloading" || state === "installing";
 
 export function UpdatesProvider({ children }) {
-	const { ui, format } = useLocale();
+	const locale = useLocale();
+	const { ui, format } = locale;
 	const {
 		automatic,
 		setAutomatic,
@@ -94,6 +96,7 @@ export function UpdatesProvider({ children }) {
 				setInstall,
 				installer,
 				version,
+				result,
 				available,
 				checking,
 				check,
@@ -107,28 +110,25 @@ export function UpdatesProvider({ children }) {
 			{children}
 			{automatic && tag && tag !== dismissed && (
 				<aside className="updateNotice" role="status">
-					<ArrowUpCircle size={23} aria-hidden="true" />
-					<div>
+					<div className="noticeHeading">
+						<ArrowUpCircle size={22} aria-hidden="true" />
 						<strong>{available}</strong>
-						<div className="updateActions">
-							<UpdateAction />
-							{installer.supported && !busy(installer.state) && (
-								<button className="releaseLink" onClick={() => dismiss(tag)}>
-									{ui.updateLater}
-								</button>
-							)}
-						</div>
-						{error && installer.state !== "failed" && (
-							<small>{ui[error]}</small>
+						<button className="icon" aria-label={ui.close} onClick={() => dismiss(tag)}>
+							<X size={18} />
+						</button>
+					</div>
+					<WhatsNew result={result} locale={locale} />
+					<div className="updateActions">
+						<UpdateAction />
+						{installer.supported && !busy(installer.state) && (
+							<button className="releaseLink" onClick={() => dismiss(tag)}>
+								{ui.updateLater}
+							</button>
 						)}
 					</div>
-					<button
-						className="icon"
-						aria-label={ui.close}
-						onClick={() => dismiss(tag)}
-					>
-						<X size={18} />
-					</button>
+					{error && installer.state !== "failed" && (
+						<small>{ui[error]}</small>
+					)}
 				</aside>
 			)}
 		</Updates.Provider>
@@ -202,9 +202,11 @@ function UpdateAction() {
 }
 
 export function UpdateSettings({ Toggle }) {
-	const { ui } = useLocale();
+	const locale = useLocale();
+	const { ui } = locale;
 	const {
 		version,
+		result,
 		automatic,
 		setAutomatic,
 		install,
@@ -228,13 +230,15 @@ export function UpdateSettings({ Toggle }) {
 						: "");
 	return (
 		<UpdateGroup
-			ui={ui}
+			locale={locale}
+			result={result}
 			version={version}
 			check={check}
 			checking={checking}
 			busy={busy(installer.state)}
 		>
 			{message && <small role="status">{message}</small>}
+			{available && <WhatsNew result={result} locale={locale} />}
 			{available && (
 				<div className="updateActions">
 					<UpdateAction />

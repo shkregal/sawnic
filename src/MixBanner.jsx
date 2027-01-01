@@ -1,16 +1,29 @@
 import { useEffect, useRef, useState } from "react";
 import {
+	ArrowUpRight,
 	AudioLines,
+	ChartNoAxesColumnIncreasing,
 	ChevronLeft,
 	ChevronRight,
 	Pause,
 	Play,
 	RefreshCw,
+	Repeat2,
 	Shuffle,
+	Sparkles,
 } from "lucide-react";
 import { Credits } from "./Credits";
+import { MixArtwork, WeeklyLeaders } from "./MixArtwork";
 import { prepareMix } from "./mixRefresh";
 import { useLocale } from "./locale";
+
+const mixIcons = {
+	discover: AudioLines,
+	yourMix: Shuffle,
+	weeklyTop: ChartNoAxesColumnIncreasing,
+	onRepeat: Repeat2,
+	fresh: Sparkles,
+};
 
 // Decode the actual incoming images. Reusing these DOM nodes after the
 // swap avoids a second fetch for uncached artwork on the cover protocol.
@@ -106,7 +119,9 @@ export function MixBanner({
 	toggle,
 	play,
 }) {
-	const { ui, format } = useLocale();
+	const locale = useLocale();
+	const { ui, format } = locale;
+	const Icon = mixIcons[mix.nameKey];
 	const [preview, setPreview] = useState(null);
 	const { start, busy, layers } = useRefresh(mix, library, refresh, commit);
 	const previous = layers[0].mix;
@@ -158,6 +173,7 @@ export function MixBanner({
 	return (
 		<div
 			className="hero"
+			data-mix={mix.nameKey}
 			style={mix.palette}
 			onPointerDown={down}
 			onPointerMove={move}
@@ -181,14 +197,10 @@ export function MixBanner({
 				}
 			}}
 		>
-			<div className="grain" />
+			<MixArtwork name={mix.nameKey} />
 			<div className="copy">
-				<div className="kicker">
-					<AudioLines size={21} />
-					{ui.madeForYou}
-				</div>
 				<h1>
-					<button onClick={open}>{ui[mix.nameKey]}</button>
+					<button onClick={open}><Icon aria-hidden="true" />{ui[mix.nameKey]}</button>
 				</h1>
 				<p className="mixDescription">
 					<span className={track ? "hiddenCopy" : ""}>{ui[mix.descKey]}</span>
@@ -203,14 +215,16 @@ export function MixBanner({
 						<Action size={18} fill="currentColor" />
 						{playing ? ui.pause : ui.play}
 					</button>
-					<button
-						className="icon glass"
-						title={ui.shuffleMix}
-						aria-label={ui.shuffleMix}
-						onClick={() => play(null)}
-					>
-						<Shuffle size={18} />
-					</button>
+					{mix.counts ? (
+						<button className="icon glass" title={ui.charts} aria-label={ui.charts} onClick={open}>
+							<ArrowUpRight size={18} />
+						</button>
+					) : (
+						<button className="icon glass" title={ui.shuffleMix}
+							aria-label={ui.shuffleMix} onClick={() => play(null)}>
+							<Shuffle size={18} />
+						</button>
+					)}
 					{mix.kind < 2 && (
 						<button
 							className="icon glass"
@@ -225,50 +239,56 @@ export function MixBanner({
 					)}
 				</div>
 			</div>
-			<div className="visual" key={mix.kind}>
-				{layers.map(({ mix: layer, key, state, ref }) => (
-					<div
-						className={"bundle " + state}
-						key={key}
-						ref={ref}
-						data-count={layer.slots.length}
-						inert={layer === mix ? undefined : ""}
-					>
-						{layer.slots.map((slot, i) => {
-							const t = library[layer.ids[slot]];
-							const unchanged =
-								state === "entering" &&
-								layer.slots.length === previous.slots.length &&
-								t.art === library[previous.ids[previous.slots[i]]].art;
-							const focus = () => setPreview({ mix, slot });
-							return (
-								<button
-									type="button"
-									className={
-										"record r" + [1, 0, 2][i] + (unchanged ? " stationary" : "")
-									}
-									key={slot}
-									aria-label={format("playItem", {
-										name: t.name + " · " + t.artist,
-									})}
-									onPointerEnter={(e) => {
-										if (e.pointerType === "mouse" && !drag.current) focus();
-									}}
-									onFocus={(e) => {
-										if (e.currentTarget.matches(":focus-visible")) focus();
-									}}
-									onClick={() => play(slot)}
-								>
-									<Cover n={t.art} loading="eager" />
-									<span className="previewPlay">
-										<Play size={22} fill="currentColor" />
-									</span>
-								</button>
-							);
-						})}
-					</div>
-				))}
-			</div>
+			{mix.counts ? (
+				<WeeklyLeaders mix={mix} tracks={library} locale={locale}
+					cover={(t) => <Cover n={t.art} loading="eager" />}
+					play={play} openArtist={openArtist} />
+			) : (
+				<div className="visual" key={mix.kind}>
+					{layers.map(({ mix: layer, key, state, ref }) => (
+						<div
+							className={"bundle " + state}
+							key={key}
+							ref={ref}
+							data-count={layer.slots.length}
+							inert={layer === mix ? undefined : ""}
+						>
+							{layer.slots.map((slot, i) => {
+								const t = library[layer.ids[slot]];
+								const unchanged =
+									state === "entering" &&
+									layer.slots.length === previous.slots.length &&
+									t.art === library[previous.ids[previous.slots[i]]].art;
+								const focus = () => setPreview({ mix, slot });
+								return (
+									<button
+										type="button"
+										className={
+											"record r" + [1, 0, 2][i] + (unchanged ? " stationary" : "")
+										}
+										key={slot}
+										aria-label={format("playItem", {
+											name: t.name + " · " + t.artist,
+										})}
+										onPointerEnter={(e) => {
+											if (e.pointerType === "mouse" && !drag.current) focus();
+										}}
+										onFocus={(e) => {
+											if (e.currentTarget.matches(":focus-visible")) focus();
+										}}
+										onClick={() => play(slot)}
+									>
+										<Cover n={t.art} loading="eager" />
+										<span className="previewPlay">
+											<Play size={22} fill="currentColor" />
+										</span>
+									</button>
+								);
+							})}
+						</div>
+					))}
+				</div>
+			)}
 			{mixes.length > 1 && (
 				<>
 					<div className="dots">

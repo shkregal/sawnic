@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { catalog, makeMix, homeMixes, mixCard } from "./library.js";
+import { catalog, makeMix, homeMixes, mixCard, withWeeklyChart } from "./library.js";
 const tracks = [
 	{
 		remote: "one",
@@ -124,6 +124,20 @@ test("Discover appears and disappears across syncs without duplicating Your Mix"
 		homeMixes(played, available).map((m) => m.kind),
 		[0, 2, 3],
 	);
+});
+
+test("Weekly chart is third, keeps server order, and requires playable entries", () => {
+	const db = catalog({ tracks });
+	const mixes = homeMixes(db);
+	const weekly = { ids: [1, 0, 2], counts: new Map([[1, 22], [0, 18], [2, 11]]) };
+	const cards = withWeeklyChart(db, mixes, weekly);
+	assert.deepEqual(cards.map((m) => m.kind), [1, 0, 4, 2, 3]);
+	assert.equal(cards[2].nameKey, "weeklyTop");
+	assert.equal(cards[2].ids, weekly.ids);
+	assert.equal(cards[2].counts, weekly.counts);
+	assert.equal(cards[3], mixes[2]);
+	assert.equal(withWeeklyChart(db, mixes, null), mixes);
+	assert.equal(withWeeklyChart(db, mixes, { ids: [] }), mixes);
 });
 
 test("Banner covers always point to playable slots from distinct albums", () => {

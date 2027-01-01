@@ -78,10 +78,11 @@ public final class AppUpdate extends ContentProvider {
     }
 
     static final class Release {
-        final String tag,version,digest,name;
+        final String tag,version,digest,name,body;
         final long size;
-        Release(String tag,JSONObject asset)throws Exception{
+        Release(String tag,JSONObject asset,String body)throws Exception{
             this.tag=tag;
+            this.body=body.substring(0,Math.min(body.length(),16384));
             version=tag.substring(1);
             name="Sawnic-"+version+"-Android.apk";
             digest=asset.getString("digest");
@@ -123,7 +124,7 @@ public final class AppUpdate extends ContentProvider {
         for(int i=0;i<assets.length();i++){
             JSONObject asset=assets.getJSONObject(i);
             if(("Sawnic-"+tag.substring(1)+"-Android.apk").equals(asset.getString("name")))
-                return new Release(tag,asset);
+                return new Release(tag,asset,release.optString("body",""));
         }
         return null;
     }

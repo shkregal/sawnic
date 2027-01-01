@@ -103,6 +103,7 @@ import { MixBanner } from "./MixBanner";
 import {
 	catalog,
 	homeMixes,
+	withWeeklyChart,
 	makeMix,
 	recentAlbums,
 	recentTracks,
@@ -467,8 +468,8 @@ function App({ data: initialData, account, logout, setAccount }) {
 	);
 	const discovery = useDiscover(data, window.sawnic.discover, fav, recentSongs);
 	const mixList = useMemo(
-		() => withDiscover(localMixes, discovery.mix),
-		[localMixes, discovery.mix],
+		() => withWeeklyChart(data, withDiscover(localMixes, discovery.mix), charts.weekly),
+		[data, localMixes, discovery.mix, charts.weekly],
 	);
 	const [reportStats, setReportStats] = usePreference("reportStats", true);
 	const [playback, setPlayback] = useState(
@@ -1595,7 +1596,11 @@ function App({ data: initialData, account, logout, setAccount }) {
 					select={selectMix}
 					library={all}
 					Cover={Cover}
-					open={() => go("mix/" + mix.kind)}
+					open={() => {
+						if (!mix.counts) return go("mix/" + mix.kind);
+						charts.openWeek();
+						go("charts");
+					}}
 					openArtist={openArtist}
 					refresh={refreshMix}
 					commit={commitMix}

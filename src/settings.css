@@ -64,3 +64,155 @@ section.settingsGroup {
 	line-height: 1.45;
 	white-space: normal;
 }
+
+.whatsNew {
+	margin: 14px 0 16px;
+	text-align: left;
+}
+.whatsNew h3 {
+	font-size: 15px;
+	font-weight: 650;
+	margin: 0 0 8px;
+}
+.changeList {
+	display: grid;
+	gap: 7px;
+	padding: 0 0 0 17px;
+	margin: 0;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	list-style: disc;
+	font-size: 14px;
+	line-height: 1.42;
+	color: color-mix(in srgb, currentColor 86%, transparent);
+}
+.changeList li::marker {
+	color: var(--active, var(--accent));
+}
+.versionHistory {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	width: 100%;
+	min-height: 44px;
+	font-size: 14px;
+	font-weight: 550;
+}
+.versionHistory > svg:first-child {
+	color: var(--active, var(--accent));
+}
+.versionHistory > svg:last-child {
+	margin-left: auto;
+	color: var(--muted);
+}
+.versionHistory:hover:enabled {
+	color: var(--active, var(--accent));
+}
+.historyDialog {
+	padding: 0;
+	border-radius: 20px;
+	border: 1px solid var(--line);
+	color: inherit;
+	background: var(--base);
+	box-shadow: 0 12px 64px #0004;
+	width: min(460px, calc(100vw - 32px));
+	max-height: min(76vh, 660px);
+	overflow: hidden;
+}
+.historyDialog[open] {
+	display: flex;
+	flex-direction: column;
+}
+.historyDialog::backdrop {
+	background: #000a;
+}
+.historyHeading {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	border-bottom: 1px solid var(--line);
+	padding: 14px 14px 14px 24px;
+	gap: 8px;
+}
+.historyDialog .historyHeading h2 {
+	font-size: 22px;
+	font-weight: 700;
+	letter-spacing: -0.035em;
+	margin: 0;
+}
+.historyHeading button {
+	width: 40px;
+	height: 40px;
+	display: grid;
+	place-items: center;
+	color: var(--muted);
+	border-radius: 50%;
+	flex-shrink: 0;
+}
+.historyHeading button:hover {
+	background: var(--card);
+}
+.releaseTimeline {
+	padding: 20px 24px calc(24px + env(safe-area-inset-bottom));
+	margin: 0;
+	min-height: 0;
+	overflow: auto;
+	overscroll-behavior: contain;
+	list-style: none;
+	text-align: left;
+	outline-offset: -3px;
+}
+.releaseTimeline > li {
+	position: relative;
+	padding: 0 0 23px 24px;
+}
+.releaseTimeline > li:last-child {
+	padding-bottom: 0;
+}
+.releaseTimeline > li::before {
+	content: "";
+	position: absolute;
+	left: 1px;
+	top: 8px;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--muted);
+}
+.releaseTimeline > li:first-child::before {
+	background: var(--active, var(--accent));
+}
+.releaseTimeline > li:not(:last-child)::after {
+	content: "";
+	position: absolute;
+	background: var(--line);
+	inset: 20px auto -4px 4px;
+	width: 2px;
+}
+.releaseTimeline h3 {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	margin: 0 0 7px;
+	font-size: 18px;
+	line-height: 24px;
+	font-variant-numeric: tabular-nums;
+}
+.releaseTimeline h3 span {
+	font-size: 12px;
+	line-height: 20px;
+	padding: 1px 9px;
+	font-weight: 550;
+	color: var(--muted);
+	background: var(--card);
+	border-radius: 12px;
+}
+.releaseTimeline > li:first-child h3 span {
+	color: var(--active, var(--accent));
+	background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.releaseTimeline .changeList {
+	list-style: none;
+	padding: 0;
+	gap: 5px;
+}

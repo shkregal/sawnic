@@ -1,0 +1,120 @@
+/* Home artwork is shared by the desktop and Android renderers. */
+.hero[data-mix] {
+	isolation: isolate;
+	color: white;
+	background: var(--tone);
+}
+.hero[data-mix]::before,
+.mixPattern {
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	pointer-events: none;
+}
+.hero[data-mix]::before {
+	content: "";
+	background: var(--mix-background);
+}
+.mixPattern {
+	width: 100%;
+	height: 100%;
+	stroke-width: 0.87;
+	color: var(--pattern-color, var(--accent));
+	opacity: 0.7;
+	-webkit-mask-image: linear-gradient(90deg, transparent, #0001 16%, #000 44%, #000b 86%, #0005);
+}
+[data-mix="discover"] {
+	--mix-background:
+		radial-gradient(ellipse 42% 140% at 73% 80%, #9953e3ad, transparent 94%),
+		radial-gradient(ellipse 50% 140% at 48% -4%, #7137bd9c, transparent 95%),
+		linear-gradient(100deg, #221a31, #492970);
+}
+[data-mix="yourMix"] {
+	--pattern-color: #ffbe7b;
+	--mix-background:
+		radial-gradient(ellipse 52% 154% at 67% 117%, #ff631eab, transparent 95%),
+		conic-gradient(from -90deg at 67% 131%, #492012, #a04117 13%, #572013 22%, #bb5324 30%, #411910 49%, #652711);
+}
+[data-mix="weeklyTop"] {
+	--mix-background:
+		radial-gradient(ellipse 53% 162% at 29% 111%, #195aceab, transparent 88%),
+		linear-gradient(125deg, #152342, #1b4179 45%, #102750 65%, #102046);
+}
+[data-mix="weeklyTop"] .mixPattern {
+	opacity: 0.4;
+	-webkit-mask-image: linear-gradient(to top, #0002, #000 58%, #0006),
+		linear-gradient(to right, #0002, #0001 20%, #000 42%, #0002 51%, #0001 74%, #0008);
+	-webkit-mask-composite: source-in;
+}
+[data-mix="onRepeat"] {
+	--pattern-color: #ff95be;
+	--mix-background:
+		radial-gradient(ellipse 31% 179% at 42% 84%, #dd3a6e60, transparent 90%),
+		radial-gradient(ellipse 44% 175% at 87% 14%, #ce3267ae, transparent 91%),
+		linear-gradient(118deg, #2c1423, #65122e 70%, #561335);
+}
+[data-mix="fresh"] {
+	--pattern-color: #7bffdd;
+	--mix-background:
+		radial-gradient(ellipse 32% 220% at 46% -34%, #26c8b090, transparent 85%),
+		radial-gradient(ellipse 33% 123% at 78% 104%, #11b98492, transparent 90%),
+		linear-gradient(130deg, #0d2529, #0d4c50 52%, #0b433e);
+}
+.weeklyLeaders {
+	position: absolute;
+}
+.weeklySong {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-height: 48px;
+	padding: 4px 10px;
+	border-radius: 8px;
+	line-height: 1.25;
+}
+.weeklySong:is(:focus-within, :hover) {
+	background: #ffffff14;
+}
+.weeklyRank {
+	flex: none;
+	width: 20px;
+	font-size: 16px;
+	font-weight: 630;
+	text-align: center;
+	color: var(--accent);
+}
+.weeklySong .art {
+	width: 40px;
+	border-radius: 5px;
+}
+.weeklyTitle {
+	min-width: 0;
+	flex: 1;
+}
+.weeklyTitle strong,
+.weeklyTitle > span {
+	display: block;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	font-size: 14px;
+	font-weight: 620;
+}
+.weeklyTitle > span {
+	color: #e5e2efc9;
+	font-weight: 440;
+	font-size: 13px;
+	margin-top: 2px;
+}
+.weeklyTitle .creditName:is(:hover, :focus-visible) {
+	color: white;
+}
+.weeklyCount {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	white-space: nowrap;
+	font: 480 13px Zalando, sans-serif;
+	font-variant-numeric: tabular-nums;
+	color: #eeeaf2d6;
+}

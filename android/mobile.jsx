@@ -4,6 +4,7 @@ import { TrackWindow } from "../src/TrackWindow";
 import { trackBatch } from "../src/trackRange.js";
 import { qualityLabel } from "../src/quality";
 import { ChartPeriods, ChartStatus, PlayCount, useTopChart } from "../src/Charts";
+import { MixArtwork, WeeklyLeaders } from "../src/MixArtwork";
 import { AlbumLink, Credits, SongTarget } from "../src/Credits";
 import { ArtistImages, ArtistPortrait } from "../src/Artist";
 import { DeletePlaylistDialog, PlaylistDialog, PlaylistName } from "../src/PlaylistDialog";
@@ -73,6 +74,7 @@ import { RecentSwitch } from "../src/RecentSwitch";
 import {
 	catalog,
 	homeMixes,
+	withWeeklyChart,
 	makeMix,
 	recentAlbums,
 	recentTracks,
@@ -192,13 +194,16 @@ function MixCarousel({
 	refreshing,
 	now,
 	toggle,
-	ui,
+	locale,
+	openArtist,
+	openWeek,
 	tracks,
 	play,
 	open,
 	settings,
 	offline,
 }) {
+	const { ui } = locale;
 	const [active, setActive] = useState(0);
 	const rail = useRef(null);
 	const count = mixes.length;
@@ -236,6 +241,7 @@ function MixCarousel({
 					const Action = playing ? Pause : Play;
 					const view = () => {
 						selectedMix.current = mix.kind;
+						if (mix.counts) return openWeek();
 						open("group", {
 							title,
 							ids: mix.ids,
@@ -246,7 +252,8 @@ function MixCarousel({
 					return (
 						<div
 							className="hero"
-							key={slot}
+							data-mix={mix.nameKey}
+							key={copy ? "copy" + slot : mix.kind}
 							inert={copy ? "" : undefined}
 							aria-hidden={copy || undefined}
 							style={mix.palette}
@@ -254,23 +261,22 @@ function MixCarousel({
 								if (!e.target.closest("button")) view();
 							}}
 						>
-							<div>
-								<small>
-									<Brand />
-									{ui.madeForYou}
-								</small>
+							<MixArtwork name={mix.nameKey} mobile />
+							<div className="mixCopy">
 								<h1>
 									<button onClick={view}>{title}</button>
 								</h1>
+								{!mix.counts && <small>{ui[mix.nameKey + "Short"]}</small>}
 								<div className="mixActions">
 									<button
 										className="primary"
+										aria-label={playing ? ui.pause : ui.play}
 										onClick={() =>
 											current ? toggle() : play(mix.ids, 0, mix.kind)
 										}
 									>
 										<Action size={17} fill="currentColor" />
-										{playing ? ui.pause : ui.play}
+										{!mix.counts && (playing ? ui.pause : ui.play)}
 									</button>
 									{mix.kind < 2 && (
 										<button
@@ -284,11 +290,13 @@ function MixCarousel({
 									)}
 								</div>
 							</div>
-							<div className="collage" key={mix.slots.map((slot) => mix.ids[slot]).join("-")}>
-								{mix.slots
-									.slice()
-									.reverse()
-									.map((slot) => {
+							{mix.counts ? (
+								<WeeklyLeaders mix={mix} tracks={tracks} limit={1} locale={locale}
+									cover={(t) => <Cover t={t} />} openArtist={openArtist}
+									play={(slot) => play(mix.ids, slot, mix.kind)} />
+							) : (
+								<div className="collage" key={mix.slots.map((slot) => mix.ids[slot]).join("-")}>
+									{mix.slots.map((slot) => {
 										const t = tracks[mix.ids[slot]];
 										return (
 											<button
@@ -300,11 +308,13 @@ function MixCarousel({
 											</button>
 										);
 									})}
-							</div>
+								</div>
+							)}
 						</div>
 					);
 				})}
 			</div>
+			<Brand />
 			{settings}
 			{offline && <span className="offlineBadge">{offline}</span>}
 			{mixes.length > 1 && (
@@ -336,7 +346,8 @@ function App() {
 	const [lang, setLang] = useState(
 		localStorage.getItem("language") === "ru" ? "ru" : "en",
 	);
-	const { ui, quantity, number, format } = useMemo(() => createLocale(lang), [lang]);
+	const locale = useMemo(() => createLocale(lang), [lang]);
+	const { ui, quantity, number, format } = locale;
 	const w = words[lang];
 	const [busy, setBusy] = useState(true),
 		[error, setError] = useState(""),
@@ -367,7 +378,7 @@ function App() {
 	const db = account?.db;
 	const charts = useTopChart(account?.offline ? null : loadChart, db);
 	const { chart } = charts;
-	const updates = useMobileUpdate(checkLatest, call, ui, format);
+	const updates = useMobileUpdate(checkLatest, call, locale);
 	const revision = useRef(0),
 		listRevision = useRef(0),
 		session = useRef(0),
@@ -480,11 +491,11 @@ function App() {
 		recentSongs,
 	);
 	const mixes = useMemo(
-		() => withDiscover(
+		() => withWeeklyChart(db, withDiscover(
 			localMixes.map((m) => (overrides.db === db && overrides[m.kind]) || m),
 			discovery.mix,
-		),
-		[localMixes, discovery.mix, overrides, db],
+		), charts.weekly),
+		[localMixes, discovery.mix, overrides, db, charts.weekly],
 	);
 	async function refreshMix(mix) {
 		setRefreshing(mix.kind);
@@ -624,6 +635,11 @@ function App() {
 		setTrail((old) => [...(root ? [] : old), { key, ...details }]);
 	}
 	function back() {
+		const historyDialog = document.querySelector(".historyDialog[open]");
+		if (historyDialog) {
+			historyDialog.close();
+			return true;
+		}
 		if (remoteOpen) {
 			setRemoteOpen(false);
 			return true;
@@ -902,10 +918,10 @@ function App() {
 		return icon(MonitorSmartphone, ui.remoteTitle, () => setRemoteOpen(true), selected ? "casting" : "");
 	}
 	async function choosePlayer(player) {
-		if (player && player.device !== selected?.device) {
+		if (player?.device !== selected?.device) {
 			try {
-				await call("suspendLocal");
-				setNow((state) => ({ ...state, playing: false }));
+				await call("selectRemote", { player });
+				if (player) setNow((state) => ({ ...state, playing: false }));
 			} catch {
 				notify(ui.playFailed);
 				return;
@@ -1221,7 +1237,12 @@ function App() {
 					now={now}
 					toggle={toggle}
 					mixes={mixes}
-					ui={ui}
+					locale={locale}
+					openArtist={openArtist}
+					openWeek={() => {
+						charts.openWeek();
+						go("charts");
+					}}
 					tracks={tracks}
 					play={play}
 					open={go}

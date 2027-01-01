@@ -45,12 +45,16 @@ public final class MainActivity extends Activity {
         @Override protected int sizeOf(String key,byte[] buffer){return buffer.length;}
     };
     private final Handler handler=new Handler(Looper.getMainLooper());
+    private JSONObject lastRemote;
     private final Runnable tick=new Runnable(){
         public void run(){
             try{
                 Playback service=Playback.instance;
                 String state=(service==null?"{}":service.state().toString());
-                web.evaluateJavascript("window.updatePlayer && window.updatePlayer("+state+")",null);
+                JSONObject remote=RemotePlayback.snapshot();
+                String update=remote==lastRemote?"":";window.updateRemote?.("+remote+","+RemotePlayback.age()+")";
+                lastRemote=remote;
+                web.evaluateJavascript("window.updatePlayer?.("+state+")"+update,null);
             }catch(Exception ignored){}
             handler.postDelayed(this,450);
         }
@@ -83,6 +87,7 @@ public final class MainActivity extends Activity {
         settings.setDomStorageEnabled(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         web.setWebViewClient(new WebViewClient(){
+            @Override public void onPageFinished(WebView w,String url){lastRemote=null;}
             @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){return true;}
             @Override public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest r){
                 return resource(r.getUrl());
@@ -231,7 +236,8 @@ public final class MainActivity extends Activity {
                         if("checkUpdates".equals(action)){
                             offered=AppUpdate.latest();
                             JSONArray list=new JSONArray();
-                            if(offered!=null)list.put(new JSONObject().put("tag_name",offered.tag));
+                            if(offered!=null)list.put(new JSONObject().put("tag_name",offered.tag)
+                                .put("body",offered.body));
                             reply(seq,"",list);
                         }else{
                             if(offered==null||!offered.tag.equals(new JSONObject(body).getString("tag")))throw new IOException();
@@ -242,7 +248,7 @@ public final class MainActivity extends Activity {
                 });
                 return;
             }
-            if("suspendLocal".equals(action)||"output".equals(action)||"skipped".equals(action)||"queueIds".equals(action)||"playAt".equals(action)||"editQueue".equals(action)){
+            if("selectRemote".equals(action)||"output".equals(action)||"skipped".equals(action)||"queueIds".equals(action)||"playAt".equals(action)||"editQueue".equals(action)){
                 runOnUiThread(()->{
                     Playback p=Playback.instance;
                     if(lib==null||lib!=Library.active||isFinishing()||isDestroyed()){
@@ -251,7 +257,7 @@ public final class MainActivity extends Activity {
                     }
                     try{
                         JSONObject args=new JSONObject(body);
-                        if("suspendLocal".equals(action)){if(p!=null)p.suspendLocal();}
+                        if("selectRemote".equals(action))RemotePlayback.select(MainActivity.this,lib,args.optJSONObject("player"));
                         else if("output".equals(action))lib.output.choose(MainActivity.this,lib,args);
                         else if("skipped".equals(action)){
                             reply(seq,"",p==null?new JSONArray():p.skippedIds());
@@ -316,6 +322,7 @@ public final class MainActivity extends Activity {
                 if(lib!=null)lib.downloads.clear();
             }
             if(lib!=null)lib.cache.forget();
+            stopService(new Intent(this,RemotePlayback.class));
             stopService(new Intent(this,Playback.class));
             cache.evictAll();
             return null;
@@ -374,16 +381,8 @@ public final class MainActivity extends Activity {
                 break;
             case "remote":
                 if(!args.has("device"))return lib.api("sawnicConnect","op","list").getJSONObject("remote");
-                String device=args.getString("device");
-                if(!device.matches("[0-9a-f]{32}"))throw new IOException();
-                if(!args.has("command"))
-                    return lib.api("sawnicConnect","op","watch","device",device,
-                        "sequence",String.valueOf(args.getLong("sequence"))).getJSONObject("remote");
-                String command=args.getString("command");
-                if(!Arrays.asList("play","pause","next","prev","seek","repeat","shuffle","queue",
-                    "queueIds","editQueue","playAt").contains(command))throw new IOException();
-                return lib.api("sawnicConnect","op","send","device",device,"command",command,
-                    "args",args.getJSONObject("args").toString()).getJSONObject("remote");
+                return RemotePlayback.send(lib,args.getString("device"),args.getString("command"),
+                    args.getJSONObject("args"));
             case "charts":return lib.charts(args.getJSONArray("ids"),args.optString("period",""));
             case "artistImages":return lib.artistImages();
             case "discover":return new JSONArray(lib.discover(id,args.optBoolean("radio")));
@@ -430,7 +429,7 @@ public final class MainActivity extends Activity {
                         if(lib.tracks.containsKey(song))favorites.add(song);
                     }
                 runOnUiThread(()->{
-                    if(lib!=Library.active)return;
+                    if(lib!=Library.active||RemotePlayback.connected())return;
                     Playback.upcoming=new Playback.Request(lib,order,index,mixKind,shuffle,favorites,args.optString("radio"));
                     startForegroundService(new Intent(this,Playback.class).setAction("queue"));
                 });

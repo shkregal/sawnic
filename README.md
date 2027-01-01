@@ -17,12 +17,12 @@ Under **Assets**, choose **one file** for your device. Each package includes eve
 
 The Windows installer is unsigned. The Android package is signed. The `.yml` and `.blockmap` files are for automatic updates. To verify a download, compare its SHA-256 hash with the entry in `SHA256SUMS.txt`.
 
-## What’s new in 0.6.9
+## What’s new in 0.7.0
 
-- **Top Charts starts with 7 days** on desktop and Android. If you already chose a period, Sawnic keeps it.
-- **Smoother chart changes.** The current list stays visible while Sawnic loads the next ranking and prepares its covers. A small line under the requested period shows when it’s loading.
-- **Clearer labels.** The period buttons have centered text, and play counts line up even when some tracks have thousands of plays.
-- **Artist details.** Desktop artist pages have cleaner rounded corners. In the Android player, the underline now sits directly below the artist’s name when you tap it.
+- **Home** has more compact banners with a different background for each mix.
+- **Top This Week** is the third banner when the server has a seven-day chart. Play one of the leaders or open the full ranking.
+- **Sawnic Connect** shows the track playing on your computer in Android’s media controls. Pause, resume, seek or skip from the notification shade or lock screen.
+- **Version history** lists the changes in each release, even offline. Open **Settings → General → Updates → Version history** on desktop or Android.
 
 ## Navidrome plugins
 
@@ -120,12 +120,12 @@ Artist profiles still show all-time server counts. **Most played** always reflec
 - **Settings → General** shows the server connection status and lets you change **Remember me on this device**, language, start page, automatic favorite downloads and listening history. You can start on **Genres**, **Recently added** or **Most played**. **Appearance** controls the theme, accent and compact layout.
 - **Settings → Sound** includes autoplay, ReplayGain normalization, crossfade for automatic and manual track changes and a six-band equalizer with five presets. **Previous button** offers **Auto** (restart after three seconds of playback), **Previous track** and **Restart track**. The equalizer uses the device’s audio effects. Band frequencies and availability vary by device.
 - Tap the speedometer in **Now playing** to choose a speed from 0.5× to 2× and optionally preserve pitch.
-- **Home** shows up to four mixes. Swipe in either direction or tap a dot to switch. Tap a cover to play its track or the background to open the mix. Refresh **My Wave** or **Your Mix** with the circular arrow. Open an album to see its tracks and more releases by the artist.
+- **Home** shows up to five banners, including **Top This Week** when weekly rankings are available. Swipe in either direction or tap a dot to switch. Tap a cover to play its track or the background to open the mix. Refresh **My Wave** or **Your Mix** with the circular arrow. Open an album to see its tracks and more releases by the artist.
 - **Now playing** opens when you tap the mini player. Use the microphone for lyrics and the list icon for the queue. Tap a timed lyric to seek or choose a song in the queue. Open **… → Sleep timer** to stop after a set duration or at the end of the track. The timer runs in the playback service, including when the screen is locked.
 - **Queue** remembers the track, position, order, shuffle and repeat for each account. After a restart, playback stays paused. Tap **… → Play next** on a song. In the queue, drag the grip to reorder upcoming tracks, tap **×** to remove one or **Clear** to remove all upcoming songs and stop autoplay for this queue.
 - **Track radio** uses server suggestions when available and ranks tracks in your library. Refresh the selection without restarting the current track or save it as a playlist.
 - **Copy link** in a track’s **…** menu creates a public link valid for seven days. Anyone with the link can listen. Your Navidrome account needs sharing permission.
-- **Sawnic Connect** lets you choose between independent playback and a shared player. Once your administrator has set up the [plugin and relay](server/REMOTE.md), sign in on both devices with the same account and enable **Settings → Integrations → Sync with phone** on the computer. Open **Devices** next to Cast on Android and choose the computer. The regular player shows the desktop track, position and queue. Playback, seeking, shuffle, repeat and queue edits apply to that computer. Audio stays there. Select **This phone** to return to the phone’s previous queue and position, paused. The desktop continues independently.
+- **Sawnic Connect** lets you choose between independent playback and a shared player. Once your administrator has set up the [plugin and relay](server/REMOTE.md), sign in on both devices with the same account and enable **Settings → Integrations → Sync with phone** on the computer. Open **Devices** next to Cast on Android and choose the computer. The regular player shows the desktop track, position and queue. Playback, seeking, shuffle, repeat and queue edits apply to that computer. Audio stays there. The Android media notification and lock screen also control that computer while Sawnic is in the background. Select **This phone** to return to the phone’s previous queue and position, paused. The desktop continues independently.
 - **Audio output** opens from the Cast icon at the top of Home or in the full player. It selects Android audio devices such as your phone or connected headphones. Chromecast streaming is not included.
 - **Background playback** works with the screen locked. Use the media notification or headset controls. The app pauses when it loses audio focus or headphones disconnect.
 - **Downloads** use Wi-Fi or Ethernet by default. To allow offline music downloads over cellular, turn on **Settings → General → Download over mobile data**. This applies to individual songs, full collections and auto-downloads. Streaming uses its own quality settings.
@@ -193,6 +193,8 @@ Start the Discord desktop app, allow activity sharing in Discord and enable **Se
 
 ## Updates
 
+Starting with 0.7.0, the update prompt shows a short list of changes when release notes are available. You can also read them when checking for updates manually. **Settings → General → Updates → Version history** marks the installed version and any available update with notes. Past entries are stored on your device.
+
 Sawnic checks GitHub Releases shortly after launch and every 12 hours. On desktop and Android, select **Update** in the notification to download a new stable version. Choosing **Later** hides the notification for that version. You can disable automatic checks or select **Check for updates** in **Settings → General**.
 
 **Android** checks the APK size, SHA-256 digest, package name, version and signing certificate before handing it to the Android installer. The first update may ask you to allow Sawnic to install apps. Confirm the system prompt to finish. A build signed with a different key needs updates from its own publisher.
@@ -226,6 +228,8 @@ To build local x64 packages in `release/`, run `npm run package:win` on Windows 
 To build the APK on Linux, install the desktop dependencies with `npm ci`, set `JAVA_HOME` to JDK 21 and `ANDROID_HOME` to an SDK with Android 35 and Build Tools 35.0.0. Run `bash android/build.sh` with zip and OpenSSL installed. The APK goes into `release/`. The first build creates a signing key and a passphrase in `~/.local/share/sawnic-signing` or `SAWNIC_KEY_DIR`. Keep both files private and backed up to sign future updates.
 
 ### Publishing a release
+
+Add up to four short changes in English and Russian to [the version history](src/releaseHistory.js) before building. Run `node scripts/release-notes.mjs` and paste its full output at the start of the GitHub release description. The update prompt reads these notes in the app language. Settings keeps the bundled history available offline.
 
 Use the tag `v` followed by the version in `package.json`. Upload all four packages, the Windows block map and the generated `latest.yml` and `latest-linux.yml` files from the same build. Verify the file hashes and attach `SHA256SUMS.txt`. Mark the release as latest when publishing. Keep the original filenames. Link to the corresponding source code and build instructions for that tag next to the downloads.
 
