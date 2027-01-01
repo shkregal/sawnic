@@ -1390,7 +1390,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 		const showPlay = mode === "top" || (mode === "normal" && page === "top");
 		return (
 			<div className={"tracks " + mode}>
-				{q.slice(start, end).map((id, offset) => {
+				{charts.renderRows(q.slice(start, end), counts, page === "charts", (id, offset, staging) => {
 					const i = start + offset;
 					const row = browse.rows?.[i]?.position ?? i;
 					const position =
@@ -1403,7 +1403,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 								queue[index].slot === null ||
 								queue[index].slot === i);
 					return (
-						<Fragment key={i + "-" + id}>
+						<Fragment key={counts ? id : i + "-" + id}>
 							{mode === "queue" &&
 								queue[index + i + 1]?.auto &&
 								(i === 0 || !queue[index + i]?.auto) && (
@@ -1413,6 +1413,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 									</h4>
 								)}
 							<div
+								{...staging}
 								className={"track " + (active ? "active" : "")}
 								{...playlistDrag.track(id)}
 								{...(mode === "queue" ? drag.row(index + i + 1) : {})}
@@ -1468,8 +1469,13 @@ function App({ data: initialData, account, logout, setAccount }) {
 								>
 									{t.album}
 								</button>
-								{counts?.has(id) && (
-									<PlayCount count={counts.get(id)} number={number} quantity={quantity} />
+								{!staging?.hidden && counts?.has(id) && (
+									<PlayCount
+										count={counts.get(id)}
+										topCount={counts.get(q[0])}
+										number={number}
+										quantity={quantity}
+									/>
 								)}
 								{page === "top" && mode === "normal" && (
 									<small>{quantity("playCount", t.plays)}</small>

@@ -1128,14 +1128,15 @@ function App() {
 				if (activeIndex < 0) break;
 			}
 		}
-		return visible.map((id, offset) => {
+		return charts.renderRows(visible, counts, key === "charts", (id, offset, staging) => {
 			const i = start + offset;
 			const t = tracks[id], active = i === activeIndex;
 			const badge = downloadBadge(t);
 			const collection = key === "fav" || !!page.listKey;
 			return (
 				<div
-					key={i + "-" + id}
+					key={counts ? id : i + "-" + id}
+					{...staging}
 					className={"row track" + (active ? " active" : "")}
 				>
 					<SongTarget
@@ -1152,8 +1153,13 @@ function App() {
 						{!record && <Cover t={t} />}
 						{text(t, (collection || counts) && badge, true)}
 					</SongTarget>
-					{counts?.has(id) && (
-						<PlayCount count={counts.get(id)} number={number} quantity={quantity} />
+					{!staging?.hidden && counts?.has(id) && (
+						<PlayCount
+							count={counts.get(id)}
+							topCount={counts.get(ids[0])}
+							number={number}
+							quantity={quantity}
+						/>
 					)}
 					{!collection && !counts && badge}
 					{(record || collection) && like(t)}

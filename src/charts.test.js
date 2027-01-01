@@ -1,8 +1,49 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { catalog } from "./library.js";
-import { chartPeriods, chartTTL, fetchChart, localChart, serverName, topChartCache } from "./charts.js";
+import { chartPeriod, chartPeriods, chartTTL, fetchChart, incomingChartIds, localChart, prepareChartCovers, serverName, topChartCache } from "./charts.js";
 import { createLocale } from "./i18n.js";
+
+test("Top Charts defaults to a week and respects valid saved periods", () => {
+	for (const value of [undefined, null, "", "obsolete"]) assert.equal(chartPeriod(value), "7d");
+	for (const value of ["7d", "30d", "all"]) assert.equal(chartPeriod(value), value);
+});
+
+test("Chart switches reuse ranked rows and only stage new visible tracks", () => {
+	assert.deepEqual(incomingChartIds([2, 1, 4], [1, 3, 2, 5]), [3, 5]);
+	assert.deepEqual(incomingChartIds([2, 1], [1, 2]), []);
+});
+
+test("Switching waits for staged covers and tolerates missing artwork", async () => {
+	const ready = Promise.withResolvers();
+	const cover = { loading: "lazy", decode: () => ready.promise };
+	const broken = { decode: async () => { throw Error("missing artwork"); } };
+	let commits = 0;
+	prepareChartCovers([cover, broken], () => commits++);
+	await new Promise(setImmediate);
+	assert.equal(cover.loading, "eager");
+	assert.equal(commits, 0);
+	ready.resolve();
+	await new Promise(setImmediate);
+	assert.equal(commits, 1);
+});
+
+test("Slow artwork cannot block a chart or commit a superseded period", async () => {
+	const late = Promise.withResolvers();
+	const cover = { decode: () => late.promise };
+	const commits = [];
+	const cancel = prepareChartCovers([cover], () => commits.push("stale"), 5);
+	cancel();
+	await new Promise((resolve) => {
+		prepareChartCovers([cover], () => {
+			commits.push("current");
+			resolve();
+		}, 5);
+	});
+	late.resolve();
+	await new Promise(setImmediate);
+	assert.deepEqual(commits, ["current"]);
+});
 
 test("Artist headlines use only the hostname of the connected server", () => {
 	const host = serverName("https://listener:example@music.example.org:4533/base/?secret=hidden#test");

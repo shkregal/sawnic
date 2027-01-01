@@ -17,11 +17,12 @@ Under **Assets**, choose **one file** for your device. Each package includes eve
 
 The Windows installer is unsigned. The Android package is signed. The `.yml` and `.blockmap` files are for automatic updates. To verify a download, compare its SHA-256 hash with the entry in `SHA256SUMS.txt`.
 
-## What’s new in 0.6.8
+## What’s new in 0.6.9
 
-- **Compare three charts.** See which tracks led your server over the last **7 days**, **30 days** or **All time**. The first view opens on 30 days. Sawnic remembers your choice on each device.
-- **Open Top Charts directly.** Look below **Genres** in the desktop sidebar or in **Library** on Android. The same period buttons are available on Home and in the full chart.
-- **Switch periods without interrupting playback.** Each period has its own ten-minute cache. Your queue, personal Most played list and all-time artist totals stay unchanged.
+- **Top Charts starts with 7 days** on desktop and Android. If you already chose a period, Sawnic keeps it.
+- **Smoother chart changes.** The current list stays visible while Sawnic loads the next ranking and prepares its covers. A small line under the requested period shows when it’s loading.
+- **Clearer labels.** The period buttons have centered text, and play counts line up even when some tracks have thousands of plays.
+- **Artist details.** Desktop artist pages have cleaner rounded corners. In the Android player, the underline now sits directly below the artist’s name when you tap it.
 
 ## Navidrome plugins
 
@@ -106,7 +107,7 @@ Sawnic uses stream information and the original track metadata when available. F
 
 ## Shared charts
 
-With [Sawnic Charts](https://github.com/shkregal/sawnic-charts) enabled for your account, **Home → Top Charts** ranks up to 50 tracks by plays across accounts in libraries you can access. On desktop and Android, select **7 days**, **30 days** or **All time** on Home or in the full chart. Home and the full chart share the same selection.
+With [Sawnic Charts](https://github.com/shkregal/sawnic-charts) enabled for your account, **Home → Top Charts** ranks up to 50 tracks by plays across accounts in libraries you can access. On desktop and Android, the chart opens on **7 days** unless you have a saved period. Select **7 days**, **30 days** or **All time** on Home or in the full chart. Both views share your selection.
 
 Find **Top Charts** directly below **Genres** in the desktop sidebar and in **Library** on Android. On desktop, you can hide the shortcut in **Settings → Sidebar** and still open the chart from Home.
 

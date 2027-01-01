@@ -1,6 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Headphones } from "lucide-react";
-import { chartPeriods, chartTTL, fetchChart, localChart, topChartCache } from "./charts.js";
+import {
+	chartPeriod, chartPeriods, chartTTL, fetchChart, incomingChartIds,
+	localChart, prepareChartCovers, topChartCache,
+} from "./charts.js";
 import { usePreference } from "./usePreference";
 
 function useChartData(load, db, ids, period, attempt) {
@@ -85,11 +88,63 @@ export function useChart(load, db, ids) {
 }
 
 export function useTopChart(load, db) {
-	const [saved, select] = usePreference("chartPeriod", "30d");
-	const period = chartPeriods.includes(saved) ? saved : "30d";
+	const [saved, save] = usePreference("chartPeriod", chartPeriod());
+	const period = chartPeriod(saved);
 	const [attempt, setAttempt] = useState(0);
 	const result = useChartData(load, db, null, period, attempt);
-	return { ...result, period, select, retry: () => setAttempt((n) => n + 1) };
+	const [swap, setSwap] = useState(null);
+	const staged = useRef(new Map());
+	// Keep the visible period and its playable rows together until the next
+	// ranking is ready. Never carry them across a catalog change or an error.
+	const previous =
+		swap && swap.catalog === db?.toIds && result.available &&
+		!result.failed && !result.legacy && result.chart?.ids.length !== 0
+			? swap
+			: null;
+	useEffect(() => {
+		if (!swap) return;
+		if (!previous) {
+			setSwap(null);
+			return;
+		}
+		if (!result.chart) return;
+		const images = [...staged.current.values()]
+			.map((row) => row.querySelector(".art img"))
+			.filter(Boolean);
+		return prepareChartCovers(images, () => {
+			setSwap((active) => active === swap ? null : active);
+		});
+	}, [swap, previous, result.chart]);
+	const shown = previous?.period ?? period;
+	const chart = previous?.chart ?? result.chart;
+	function select(next) {
+		if (next === period) return;
+		setSwap(chart?.ids.length ? { chart, period: shown, catalog: db.toIds } : null);
+		save(next);
+	}
+	function renderRows(visible, counts, full, render) {
+		if (!previous || !result.chart || counts !== previous.chart.counts)
+			return visible.map((id, i) => render(id, i));
+
+		// Promote existing rows (including lazy covers further down the chart)
+		// and mount only the missing ones, without adding them to the queue.
+		const next = result.chart.ids.slice(0, full ? 12 : 5);
+		const rows = visible.concat(incomingChartIds(visible, next));
+		return rows.map((id, i) => {
+			if (!next.includes(id)) return render(id, i);
+			return render(id, i, {
+				hidden: i >= visible.length,
+				ref: (node) => {
+					if (node) staged.current.set(id, node);
+					else staged.current.delete(id);
+				},
+			});
+		});
+	}
+	return {
+		...result, chart, period: shown, pending: shown === period ? null : period,
+		select, renderRows, retry: () => setAttempt((n) => n + 1),
+	};
 }
 
 const labels = { "7d": "chartWeek", "30d": "chartMonth", all: "chartAll" };
@@ -103,6 +158,7 @@ export function ChartPeriods({ state, ui }) {
 					key={period}
 					type="button"
 					aria-pressed={period === state.period}
+					aria-busy={period === state.pending || undefined}
 					onClick={() => state.select(period)}
 				>
 					{ui[labels[period]]}
@@ -123,12 +179,14 @@ export function ChartStatus({ state, ui }) {
 	);
 }
 
-export function PlayCount({ count, quantity, number }) {
+export function PlayCount({ count, topCount, quantity, number }) {
 	const label = quantity("playCount", count);
+	// Reserve room for 9,999, or the largest formatted count in a bigger chart.
+	const width = Math.max(5, number(topCount).length);
 	return (
 		<small className="serverPlays" title={label} aria-label={label}>
 			<Headphones size={14} aria-hidden="true" />
-			{number(count)}
+			<span style={{ minWidth: `${width}ch` }}>{number(count)}</span>
 		</small>
 	);
 }

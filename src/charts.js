@@ -1,6 +1,36 @@
 export const chartPeriods = ["7d", "30d", "all"];
 export const chartTTL = 10 * 60 * 1000;
 
+export function chartPeriod(saved) {
+	return chartPeriods.includes(saved) ? saved : "7d";
+}
+
+// Keep the incoming rows in the same keyed list. Only stage new tracks that
+// may be on screen, never a full second chart or entries already mounted.
+export function incomingChartIds(visible, incoming) {
+	return incoming.filter((id) => !visible.includes(id));
+}
+
+// Decode the actual row images. A failed or slow cover must not block a ranking.
+export function prepareChartCovers(images, commit, timeout = 350) {
+	let active = true;
+	const timer = setTimeout(finish, timeout);
+	function cancel() {
+		active = false;
+		clearTimeout(timer);
+	}
+	function finish() {
+		if (!active) return;
+		cancel();
+		commit();
+	}
+	Promise.allSettled(images.map(async (image) => {
+		image.loading = "eager";
+		await image.decode();
+	})).then(finish);
+	return cancel;
+}
+
 function readSongs(songs, limit, entries, scope) {
 	if (!Array.isArray(songs) || songs.length > limit) return false;
 	for (const item of songs) {
