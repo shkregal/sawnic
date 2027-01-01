@@ -10,6 +10,8 @@ import {
 	ChevronDown,
 	ListFilter,
 	Play,
+	RefreshCw,
+	ListPlus,
 	Search,
 	Shuffle,
 	X,
@@ -17,6 +19,7 @@ import {
 import {
 	browseIndex,
 	browseResults,
+	browseRows,
 	descending,
 	orders,
 } from "../src/browse.js";
@@ -51,6 +54,9 @@ export function Collection({
 	server,
 	counts,
 	source,
+	refreshRadio,
+	radioBusy,
+	saveRadio,
 	grid,
 	db,
 	likedAlbums,
@@ -98,7 +104,14 @@ export function Collection({
 				: null,
 		[source, order, seed],
 	);
+	// Keep the occurrence of each duplicate through every filter and sort.
+	const listRows = useMemo(() => {
+		if (section !== "list") return null;
+		const rows = browseRows(index, { order, reverse, search, days, genre });
+		return downloaded ? rows.filter(({ id }) => files.saved.has(db.library[id].remote)) : rows;
+	}, [section, index, order, reverse, search, days, genre, downloaded, db, files.saved]);
 	const sorted = useMemo(() => {
+		if (listRows) return listRows.map((row) => row.id);
 		if (albums) {
 			const result = albumResults(
 				{ ...db, starredAlbums: likedAlbums },
@@ -134,14 +147,15 @@ export function Collection({
 		recent,
 		random,
 		likedAlbums,
+		listRows,
 	]);
 
 	const ids = useMemo(
 		() =>
-			downloaded && !grid
+			downloaded && !grid && !listRows
 				? sorted.filter((id) => files.saved.has(db.library[id].remote))
 				: sorted,
-		[sorted, downloaded, grid, db, files.saved],
+		[sorted, downloaded, grid, db, files.saved, listRows],
 	);
 	function toggleDownloaded() {
 		setDownloaded(!downloaded);
@@ -150,7 +164,7 @@ export function Collection({
 	// The play queue follows search and sort. The offline snapshot always uses
 	// the original, complete collection, including duplicate playlist entries.
 	let batch;
-	if (!grid && source.length) {
+	if (!grid && (source.length || page.listKey || section === "fav")) {
 		if (page.listKey)
 			batch = files.playlist({
 				ids: source,
@@ -201,7 +215,7 @@ export function Collection({
 					notify={notify}
 				/>
 			)}
-			{batch?.working && (
+			{batch?.working && !batch.syncable && (
 				<small role="status">{files.waiting || batch.label}</small>
 			)}
 		</>
@@ -249,11 +263,22 @@ export function Collection({
 				/>
 			) : (
 				!grid &&
-				!!source.length &&
+				(!!source.length || batch?.syncable) &&
 				section !== "search" && (
 					<div className="collectionInfo">
 						<small>{count}</small>
 						{download}
+						{page.kind === "radio" && (
+							<>
+								<button className="icon radioRefresh" aria-label={ui.refreshRadio}
+									disabled={radioBusy} onClick={refreshRadio}>
+									<RefreshCw size={19} className={radioBusy ? "spin" : ""} />
+								</button>
+								<button className="icon" aria-label={ui.saveRadio} onClick={saveRadio}>
+									<ListPlus size={22} />
+								</button>
+							</>
+						)}
 					</div>
 				)
 			)}
@@ -372,7 +397,7 @@ export function Collection({
 				</div>
 			) : (
 				<TrackWindow count={ids.length}>
-					{(start, end) => rows(ids, end, false, counts, start)}
+					{(start, end) => rows(ids, end, false, counts, start, listRows)}
 				</TrackWindow>
 			)}
 			{grid && ids.length > limit && (

@@ -1,0 +1,38 @@
+services:
+  sawnic-charts:
+    image: sawnic-charts:0.6.4
+    pull_policy: never
+    restart: unless-stopped
+    user: "${SAWNIC_UID:-10001}:${SAWNIC_GID:-10001}"
+    environment:
+      NAVIDROME_URL: "${NAVIDROME_URL:-http://navidrome:4533}"
+      SAWNIC_CHARTS_API_KEY_FILE: /run/secrets/charts_api_key
+    secrets:
+      - charts_api_key
+    ports:
+      - "127.0.0.1:8547:8547"
+    volumes:
+      - type: bind
+        source: "${NAVIDROME_DATA_DIR:?Set the host path to the Navidrome data directory}"
+        target: /navidrome-data
+        read_only: true
+        bind:
+          create_host_path: false
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - navidrome
+
+networks:
+  navidrome:
+    external: true
+    name: "${NAVIDROME_NETWORK:?Set the existing Docker network of Navidrome}"
+
+secrets:
+  charts_api_key:
+    file: "${SAWNIC_CHARTS_API_KEY_FILE:?Set the host path to the API key file}"

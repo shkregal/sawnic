@@ -210,29 +210,6 @@ main::-webkit-scrollbar,
 	font-size: clamp(18px, 5vw, 20px);
 	text-wrap: balance;
 }
-.playlistActionDialog input {
-	width: 100%;
-	height: 48px;
-	margin-top: 16px;
-	padding: 0 13px;
-	border: 1px solid var(--line);
-	border-radius: 12px;
-	background: var(--base);
-	font-size: 16px;
-	user-select: text;
-	caret-color: var(--accent);
-}
-.playlistActionDialog input:focus {
-	outline: none;
-	border-color: var(--accent);
-}
-.playlistActionDialog input[aria-invalid="true"] {
-	border-color: var(--danger);
-}
-.screen .playlistDialogActions .confirmRename {
-	background: var(--color);
-	color: #110904;
-}
 .screen .playlistDialogActions button {
 	height: 46px;
 	flex: 1;
@@ -992,6 +969,19 @@ main > h2 {
 .collectionSearch input {
 	height: 44px;
 	font-size: 14px;
+	text-overflow: ellipsis;
+}
+.collectionSearch input:placeholder-shown::-webkit-search-cancel-button {
+	display: none;
+}
+@media (max-width: 374px) {
+	.collectionFind .collectionSearch {
+		padding-inline: 10px;
+		gap: 8px;
+	}
+	.collectionSearch input::placeholder {
+		font-size: 13px;
+	}
 }
 .collectionSearch input::placeholder {
 	color: var(--muted);
@@ -1686,4 +1676,119 @@ main > h2 {
 }
 .collectionFind .downloadedFilter[aria-pressed="true"] {
 	color: var(--accent);
+}
+
+.mixActions {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.mixActions .icon {
+	color: white;
+	width: 40px;
+	height: 40px;
+	background: #ffffff19;
+	border: 1px solid #ffffff30;
+}
+@media (max-width: 374px) {
+	.mixActions .primary {
+		padding-inline: 12px;
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	.collage {
+		animation: revealArtwork 260ms ease-out;
+	}
+	@keyframes revealArtwork {
+		from { opacity: 0.25; transform: translateY(4px); }
+	}
+}
+.queuePanel {
+	height: 100%;
+	display: flex;
+	flex-direction: column;
+}
+.queueHeading {
+	min-height: 40px;
+	padding-left: 7px;
+}
+.queueHeading button {
+	color: var(--accent);
+	font-weight: 600;
+	padding: 10px 6px;
+}
+.queuePanel .queueLines {
+	min-height: 0;
+	flex: 1;
+}
+.queueItem {
+	display: flex;
+	align-items: center;
+}
+.queueItem .icon {
+	color: var(--muted);
+}
+.queueGrip {
+	touch-action: none;
+	user-select: none;
+}
+.queueItem[data-dragging] {
+	opacity: 0.55;
+}
+.queueItem[data-drop="above"] {
+	box-shadow: inset 0 2px var(--accent);
+}
+.queueItem[data-drop="below"] {
+	box-shadow: inset 0 -2px var(--accent);
+}
+.radioRefresh {
+	margin-left: auto;
+}
+.previousSetting small,
+.link strong small {
+	white-space: normal;
+	line-height: 1.4;
+	font-size: 13px;
+	font-weight: 400;
+	text-align: left;
+}
+.previousSetting {
+	padding-bottom: 12px;
+}
+.serverStatus::before {
+	content: "";
+	display: inline-block;
+	border-radius: 50%;
+	margin: 0 7px 1px 0;
+	width: 7px;
+	height: 7px;
+	background: currentColor;
+}
+.serverStatus[data-state="online"]::before {
+	background: #42bf83;
+}
+.serverStatus[data-state="unauthorized"]::before,
+.serverStatus[data-state="offline"]::before {
+	background: #ef725f;
+}
+
+.remoteSheet .link {
+	min-height: 76px;
+	text-align: left;
+}
+.remoteSheet .link[aria-pressed="true"],
+.connectLabel {
+	color: var(--accent);
+}
+.remoteSheet .meta {
+	display: block;
+}
+.remoteSheet p {
+	margin: 16px 0;
+	font-size: 14px;
+}
+.full .connectLabel {
+	font-size: 14px;
+	min-height: 44px;
+	gap: 6px;
 }

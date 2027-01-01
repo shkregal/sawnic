@@ -1124,11 +1124,6 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 .jumbo {
 	width: 100%;
 }
-.drawer form {
-	display: grid;
-	gap: 14px;
-	margin-top: 15px;
-}
 .drawer input {
 	padding: 12px 15px;
 	background: #ffffff0a;
@@ -2853,9 +2848,6 @@ body:has(.drawer) .updateNotice {
 }
 .queue .track[data-drop="after"] {
 	box-shadow: inset 0 -2px var(--active);
-}
-.drawer form small {
-	white-space: normal;
 }
 .toast {
 	max-width: min(460px, 85vw);

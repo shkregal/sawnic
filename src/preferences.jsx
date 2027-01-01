@@ -140,6 +140,7 @@ const tabs = [
 	["integrations", Plug],
 ];
 export function Preferences({
+	remote,
 	focusTray,
 	setFocusTray,
 	account,
@@ -315,11 +316,7 @@ export function Preferences({
 								checked={files.auto}
 								disabled={!files.ready}
 								onChange={files.enable}
-								description={
-									files.jobs.size
-										? ui.downloading + " " + files.jobs.size
-										: ui.autoDownloadHint
-								}
+								description={ui.autoDownloadHint}
 							/>
 							<Storage {...{ files, ui, quantity, language }} />
 						</SettingsGroup>
@@ -389,6 +386,14 @@ export function Preferences({
 				)}
 				{tab === "integrations" && prefs && (
 					<>
+						<Toggle
+							label={ui.remoteEnable}
+							checked={remote.enabled}
+							description={remote.enabled
+								? ui[remote.status] + " · " + remote.code
+								: ui.remoteHint}
+							onChange={remote.setEnabled}
+						/>
 						<Toggle
 							label="Discord Rich Presence"
 							checked={prefs.discord}

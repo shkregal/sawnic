@@ -16,6 +16,8 @@ final class CatalogCache {
         this.enabled=enabled;
     }
 
+    synchronized void enable(){enabled=true;}
+
     synchronized void forget(){
         enabled=false;
         file.delete();

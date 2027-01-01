@@ -1,3 +1,4 @@
+import { playlistItems } from "../src/browse.js";
 import { SelectField } from "../src/SelectField";
 import { TrackWindow } from "../src/TrackWindow";
 import { trackBatch } from "../src/trackRange.js";
@@ -5,22 +6,25 @@ import { qualityLabel } from "../src/quality";
 import { useChart, PlayCount } from "../src/Charts";
 import { AlbumLink, Credits, SongTarget } from "../src/Credits";
 import { ArtistImages, ArtistPortrait } from "../src/Artist";
-import { PlaylistActionDialog, PlaylistDialog } from "../src/PlaylistDialog";
+import { DeletePlaylistDialog, PlaylistDialog, PlaylistName } from "../src/PlaylistDialog";
 import { FavoriteTracks, PlayIndicator } from "../src/FavoriteTracks";
 import { usePlayerSwipe } from "./usePlayerSwipe";
 import { Storage } from "../src/Storage";
+import { PlaylistToast, usePlaylistDeletion } from "../src/PlaylistToast";
 import { useMobileUpdate, UpdateNotice, mobileRelease } from "./Updates";
 import { shouldRestartTrack } from "../src/playback.js";
 import { Transition } from "../src/Transition";
 import { palette } from "../src/appearance.js";
 import { Settings as MobileSettings, SpeedPanel } from "./Settings";
 import { LyricsPanel, QueuePanel } from "./PlayerPanels";
+import { Remote, deviceName, useConnectedPlayer } from "./Remote";
 import { Collection } from "./Collection";
 import { DownloadedIcon } from "../src/DownloadButton";
 import { useDownloads, offlineLibrary } from "../src/useDownloads";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
+	MonitorSmartphone,
 	Cast,
 	MicVocal,
 	Shuffle,
@@ -56,6 +60,10 @@ import {
 	LoaderCircle,
 	ListMusic,
 	ListPlus,
+	ListMinus,
+	ListEnd,
+	Link2,
+	Tags,
 	Plus,
 	X,
 } from "lucide-react";
@@ -64,6 +72,7 @@ import { RecentSwitch } from "../src/RecentSwitch";
 import {
 	catalog,
 	homeMixes,
+	makeMix,
 	recentAlbums,
 	recentTracks,
 } from "../src/library.js";
@@ -85,6 +94,8 @@ function call(action, args = {}) {
 		window.Device.send(seq, action, JSON.stringify(args));
 	});
 }
+const ping = () => call("ping");
+const recentSkips = async (db) => db.toIds(await call("skipped").catch(() => []));
 const loadChart = (ids) => call("charts", { ids });
 const loadArtistImages = () => call("artistImages");
 const stamp = (ms) =>
@@ -176,6 +187,8 @@ function slideStep(rail) {
 function MixCarousel({
 	mixes,
 	selectedMix,
+	refreshMix,
+	refreshing,
 	now,
 	toggle,
 	ui,
@@ -217,7 +230,7 @@ function MixCarousel({
 				{slides.map((mix, slot) => {
 					const copy = count > 1 && (slot === 0 || slot === slides.length - 1);
 					const title = ui[mix.nameKey];
-					const current = now.mixKind === mix.kind;
+					const current = now.mixKind === mix.kind && mix.ids.some((id) => tracks[id].remote === now.id);
 					const playing = current && now.playing;
 					const Action = playing ? Pause : Play;
 					const view = () => {
@@ -248,17 +261,29 @@ function MixCarousel({
 								<h1>
 									<button onClick={view}>{title}</button>
 								</h1>
-								<button
-									className="primary"
-									onClick={() =>
-										current ? toggle() : play(mix.ids, 0, mix.kind)
-									}
-								>
-									<Action size={17} fill="currentColor" />
-									{playing ? ui.pause : ui.play}
-								</button>
+								<div className="mixActions">
+									<button
+										className="primary"
+										onClick={() =>
+											current ? toggle() : play(mix.ids, 0, mix.kind)
+										}
+									>
+										<Action size={17} fill="currentColor" />
+										{playing ? ui.pause : ui.play}
+									</button>
+									{mix.kind < 2 && (
+										<button
+											className="icon"
+											aria-label={ui.refreshMix}
+											disabled={refreshing !== null}
+											onClick={() => refreshMix(mix)}
+										>
+											<RefreshCw size={17} className={refreshing === mix.kind ? "spin" : ""} />
+										</button>
+									)}
+								</div>
 							</div>
-							<div className="collage">
+							<div className="collage" key={mix.slots.map((slot) => mix.ids[slot]).join("-")}>
 								{mix.slots
 									.slice()
 									.reverse()
@@ -318,10 +343,12 @@ function App() {
 	const [trail, setTrail] = useState([{ key: "home" }]),
 		[sorting, setSorting] = useState(false),
 		[limit, setLimit] = useState(trackBatch);
-	const [now, setNow] = useState({}),
+	const [remoteOpen, setRemoteOpen] = useState(false);
+	const [localNow, setNow] = useState({}),
 		[expanded, expand] = useState(false),
 		[panel, setPanel] = useState(null),
 		[menu, setMenu] = useState(null),
+		[renaming, setRenaming] = useState(false),
 		[draft, setDraft] = useState(null);
 	function minimize() {
 		setPanel(null);
@@ -334,6 +361,8 @@ function App() {
 	const [message, setMessage] = useState(""),
 		toast = useRef(),
 		scroll = useRef();
+	const connected = useConnectedPlayer(call, localNow, notify, ui);
+	const { now, selected } = connected;
 	const db = account?.db;
 	const chart = useChart(account?.offline ? null : loadChart, db);
 	const updates = useMobileUpdate(checkLatest, call, ui, format);
@@ -419,6 +448,16 @@ function App() {
 		};
 	}, [account?.user, account?.server]);
 	const selectedMix = useRef(null);
+	const [refreshing, setRefreshing] = useState(null);
+	const [overrides, setOverrides] = useState({});
+	const activeDb = useRef();
+	activeDb.current = db;
+	const radioRequest = useRef(0);
+	const [radioBusy, setRadioBusy] = useState(false);
+	useEffect(() => {
+		setOverrides({});
+		setRefreshing(null);
+	}, [db]);
 	const favoritePage = useRef(0);
 	const localMixes = useMemo(() => (db ? homeMixes(db) : []), [db]);
 	const tracks = db?.library;
@@ -439,15 +478,51 @@ function App() {
 		recentSongs,
 	);
 	const mixes = useMemo(
-		() => withDiscover(localMixes, discovery.mix),
-		[localMixes, discovery.mix],
+		() => withDiscover(
+			localMixes.map((m) => (overrides.db === db && overrides[m.kind]) || m),
+			discovery.mix,
+		),
+		[localMixes, discovery.mix, overrides, db],
 	);
+	async function refreshMix(mix) {
+		setRefreshing(mix.kind);
+		try {
+			const suggested = mix.kind === 1 && !account.offline && navigator.onLine
+				? await discovery.refresh({
+					skipped: await recentSkips(db),
+					exclude: mix.ids.slice(0, Math.min(3, Math.floor(db.ids.length / 4))),
+				})
+				: null;
+			if (activeDb.current !== db) return;
+			const next = suggested || (!mix.serverMix && makeMix(db, mix.kind, likes, recentSongs));
+			if (!next) return notify(ui.noMix);
+			// Give the new artwork a head start without blocking on an offline cover.
+			await Promise.race([
+				Promise.all(next.slots.map((slot) => {
+					const cover = tracks[next.ids[slot]].cover;
+					if (!cover) return;
+					const image = new Image();
+					image.src = "/cover?id=" + encodeURIComponent(cover);
+					return image.decode().catch(() => {});
+				})),
+				new Promise((done) => setTimeout(done, 900)),
+			]);
+			if (activeDb.current !== db) return;
+			if (suggested) discovery.commit(next);
+			else setOverrides((old) => ({ ...old, db, [mix.kind]: next }));
+			notify(ui.mixUpdated);
+		} catch {
+			if (activeDb.current === db) notify(ui.noMix);
+		} finally {
+			if (activeDb.current === db) setRefreshing(null);
+		}
+	}
 	const recent = useMemo(
 		() => (db ? recentAlbums(db, history) : []),
 		[db, history],
 	);
 	useEffect(() => {
-		if (!account || !now.playing || !now.ready) return;
+		if (!account || selected || !now.playing || !now.ready) return;
 		let active = true;
 		call("history")
 			.then((ids) => {
@@ -457,7 +532,7 @@ function App() {
 		return () => {
 			active = false;
 		};
-	}, [account, now.playing, now.ready, now.id]);
+	}, [account, selected, now.playing, now.ready, now.id]);
 	const [canDownload, setCanDownload] = useState(false);
 	useEffect(() => {
 		setCanDownload(false);
@@ -476,21 +551,45 @@ function App() {
 	}, [account?.user, account?.server, options?.mobileDownloads]);
 	const files = useDownloads(account, tracks, likes, ui, notify, {
 		blocked: !canDownload,
+		playlists: db?.initialLists,
+		toIds: db?.toIds,
+		fetchPlaylist: (id) => call("playlist", { id }),
+		onPlaylist: (list, items) => {
+			setTrail((pages) => pages.map((p) => p.listKey === list.key
+				? { ...p, title: list.title, ...playlistItems(db, items), entries: items, readonly: list.readonly }
+				: p));
+		},
 		mobileDownloads: options?.mobileDownloads,
 		background: (batch) => call("download", batch),
 		bytes: () => call("downloadBytes"),
 		offline: account?.offline,
 	});
 	const { saved, jobs } = files;
+	const deletion = usePlaylistDeletion({
+		session: session.current,
+		submit: (change) => call("playlistChange", change),
+		notify,
+		ui,
+		onDeleted(key) {
+			listRevision.current++;
+			files.forgetPlaylist(key);
+			setAccount((prev) => ({
+				...prev,
+				playlists: prev.playlists.filter((l) => l.key !== key),
+			}));
+		},
+	});
 	// Sync can fail before the download index is ready. Derive the offline
 	// lists from the current index, including any later removals.
 	const playlists = useMemo(() => {
-		if (!account?.offline) return account?.playlists || [];
-		return offlineLibrary(account, {
-			offline: true,
-			tracks: Array.from(saved, (remote) => ({ remote })),
-		}).playlists;
-	}, [account, saved]);
+		const lists = account?.offline
+			? offlineLibrary(account, {
+					offline: true,
+					tracks: Array.from(saved, (remote) => ({ remote })),
+				}).playlists
+			: account?.playlists || [];
+		return lists.filter((list) => !deletion.hidden.has(list.key));
+	}, [account, saved, deletion.hidden]);
 	const current = useMemo(
 		() => playingTrack(db, now.id, now.retained),
 		[db, now.id, now.retained],
@@ -507,7 +606,10 @@ function App() {
 		toast.current = setTimeout(() => setMessage(""), 2300);
 	}
 	function reset() {
+		radioRequest.current++;
+		setRadioBusy(false);
 		document.activeElement?.blur();
+		setRenaming(false);
 		setSorting(false);
 		setLimit(trackBatch);
 		if (scroll.current) scroll.current.scrollTop = 0;
@@ -520,9 +622,22 @@ function App() {
 		setTrail((old) => [...(root ? [] : old), { key, ...details }]);
 	}
 	function back() {
+		if (remoteOpen) {
+			setRemoteOpen(false);
+			return true;
+		}
+		const downloadDialog = document.querySelector(".downloadDialog[open]");
+		if (downloadDialog) {
+			downloadDialog.close();
+			return true;
+		}
 		if (draft || menu?.playlistAction) {
 			document.querySelector(".playlistDialog, .playlistActionDialog")
 				?.dispatchEvent(new Event("cancel", { cancelable: true }));
+			return true;
+		}
+		if (renaming) {
+			setRenaming(false);
 			return true;
 		}
 		if (sorting) {
@@ -554,6 +669,7 @@ function App() {
 			old.queueIndex === state.queueIndex &&
 			old.occurrence === state.occurrence &&
 			old.mixKind === state.mixKind &&
+			old.radio === state.radio &&
 			old.queueVersion === state.queueVersion &&
 			old.position === state.position &&
 			old.playing === state.playing &&
@@ -599,6 +715,9 @@ function App() {
 		}
 	}
 	async function logout() {
+		deletion.undo();
+		connected.select(null);
+		setRemoteOpen(false);
 		await call("logout");
 		session.current++;
 		syncing.current = false;
@@ -699,20 +818,46 @@ function App() {
 			</main>
 		);
 	function send(action, params) {
-		return call(action, params).catch(() => notify(ui.playFailed));
+		if (selected && action === "seek") return connected.seek(params.ms);
+		return connected.command(action, params).catch(() => notify(selected ? ui.remoteFailed : ui.playFailed));
+	}
+	async function editQueue(edit, from, to, id) {
+		try {
+			const state = await connected.command("editQueue", {
+				edit, from, to, id, index: now.queueIndex, version: now.queueVersion,
+			});
+			if (!selected && state) window.updatePlayer(state);
+			if (edit === "next") notify(ui.nextAdded);
+		} catch {
+			notify(ui.playFailed);
+		}
+	}
+	async function remember(enabled) {
+		const token = session.current;
+		try {
+			await call("remember", { enabled });
+			if (token === session.current) setAccount((old) => ({ ...old, remember: enabled }));
+		} catch {
+			if (token === session.current) notify(ui.storageError);
+		}
 	}
 	function toggle() {
+		radioRequest.current++;
+		setRadioBusy(false);
 		send(now.playing ? "pause" : "play");
 	}
 	function play(
 		ids,
 		index = 0,
 		mixKind = page.kind === "mix" ? page.groupId : -1,
+		radio = page.kind === "radio" ? page.groupId : "",
 	) {
 		if (!ids.length) return;
+		radioRequest.current++;
+		setRadioBusy(false);
 		const order = ids.map((i) => tracks[i].remote);
 		if (
-			(account.offline || !navigator.onLine) &&
+			!selected && (account.offline || !navigator.onLine) &&
 			!order.some((id) => saved.has(id))
 		)
 			return notify(ui.noOfflineTracks);
@@ -721,9 +866,8 @@ function App() {
 			shuffle: index === null,
 			index: index ?? 0,
 			mixKind,
-			...(mixKind === 1
-				? { favorites: likes.slice(0, 200).map((i) => tracks[i].remote) }
-				: {}),
+			radio,
+			favorites: selected ? undefined : likes.map((i) => tracks[i].remote),
 		});
 	}
 	async function favorite(t) {
@@ -752,7 +896,28 @@ function App() {
 			</button>
 		);
 	}
+	function remoteButton() {
+		return icon(MonitorSmartphone, ui.remoteTitle, () => setRemoteOpen(true), selected ? "casting" : "");
+	}
+	async function choosePlayer(player) {
+		if (player && player.device !== selected?.device) {
+			try {
+				await call("suspendLocal");
+				setNow((state) => ({ ...state, playing: false }));
+			} catch {
+				notify(ui.playFailed);
+				return;
+			}
+		}
+		radioRequest.current++;
+		setRadioBusy(false);
+		setPanel(null);
+		connected.select(player);
+		setRemoteOpen(false);
+		if (!player && !localNow.id) minimize();
+	}
 	function castButton() {
+		if (selected) return null;
 		const label = now.deviceName || w.outputs[now.output];
 		const connected =
 			now.output && now.output !== "phone" && now.output !== "output";
@@ -768,10 +933,11 @@ function App() {
 	function playerActions() {
 		return (
 			<div className="row playerActions">
+				{remoteButton()}
 				{castButton()}
 				{[
 					[MicVocal, "lyrics"],
-					...(options.showSpeed && !current.removed
+					...(!selected && options.showSpeed && !current.removed
 						? [[Gauge, "playbackSpeed"]]
 						: []),
 					[ListMusic, "queue"],
@@ -817,7 +983,7 @@ function App() {
 			<>
 				{icon(
 					SkipBack,
-					shouldRestartTrack(now.playing, now.position / 1000)
+					shouldRestartTrack(now.playing, now.position / 1000, selected ? now.previousMode : options.previousMode)
 						? ui.restartTrack
 						: ui.previousTrack,
 					() => send("prev"),
@@ -860,16 +1026,54 @@ function App() {
 				}}
 				onChange={(e) => {
 					const ms = +e.target.value;
-					setNow({ ...now, position: ms });
+					if (!selected) setNow({ ...now, position: ms });
 					send("seek", { ms });
 				}}
 			/>
 		);
 	}
-	function openRadio(seed) {
-		const ids = [seed.id, ...recommend(db, seed.id, { fav: likes })];
-		play(ids);
-		go("group", { title: ui.radio, ids, kind: "radio", groupId: seed.remote });
+	async function openRadio(seed, refresh = false) {
+		if (!seed || seed.removed) return;
+		const request = ++radioRequest.current;
+		setMenu(null);
+		setRadioBusy(true);
+		try {
+			const [remote, skipped] = await Promise.all([
+				account.offline ? [] : Promise.race([
+					call("discover", { id: seed.remote, radio: true }).catch(() => []),
+					new Promise((done) => setTimeout(() => done([]), 1600)),
+				]),
+				recentSkips(db),
+			]);
+			if (request !== radioRequest.current || activeDb.current !== db) return;
+			const replace = refresh && now.radio === seed.remote && current && !current.removed;
+			const first = replace && current.id !== seed.id ? [seed.id, current.id] : [seed.id];
+			const ids = [...first, ...recommend(db, seed.id, {
+				fav: likes,
+				history: recentSongs,
+				similar: db.toIds(remote),
+				skipped,
+				exclude: first,
+				count: 40 - first.length,
+			})];
+			if (!refresh) {
+				go("group", { title: ui.radio, ids, kind: "radio", groupId: seed.remote });
+				play(ids, 0, -1, seed.remote);
+				return;
+			}
+			if (replace) {
+				await call("editQueue", {
+					edit: "radio", id: seed.remote, version: now.queueVersion, index: now.queueIndex,
+					ids: ids.map((id) => tracks[id].remote), start: first.length - 1,
+				});
+			}
+			if (request === radioRequest.current)
+				setTrail((old) => old.map((p) => p === page ? { ...p, ids } : p));
+		} catch {
+			if (request === radioRequest.current) notify(ui.noMix);
+		} finally {
+			if (request === radioRequest.current) setRadioBusy(false);
+		}
 	}
 	function openArtist(t) {
 		if (page.kind === "artist" && page.groupId === t.artistKey) {
@@ -911,7 +1115,7 @@ function App() {
 			<DownloadedIcon className="saved" role="img" aria-label={ui.downloaded} />
 		) : null;
 	}
-	function rows(ids, end, record = false, counts, start = 0) {
+	function rows(ids, end, record = false, counts, start = 0, listRows) {
 		const showPlay = key === "top" || (key === "home" && ids === db.top);
 		// Duplicate entries in a playlist keep their absolute occurrence.
 		const visible = ids.slice(start, end);
@@ -951,7 +1155,9 @@ function App() {
 					)}
 					{!collection && !counts && badge}
 					{(record || collection) && like(t)}
-					{icon(record ? EllipsisVertical : Ellipsis, w.more, () => setMenu(t))}
+					{icon(record ? EllipsisVertical : Ellipsis, w.more, () => setMenu(
+						listRows ? { ...t, listPosition: page.positions[listRows[i].position] } : t,
+					))}
 				</div>
 			);
 		});
@@ -1002,6 +1208,8 @@ function App() {
 			<>
 				<MixCarousel
 					selectedMix={selectedMix}
+					refreshMix={refreshMix}
+					refreshing={refreshing}
 					now={now}
 					toggle={toggle}
 					mixes={mixes}
@@ -1011,6 +1219,7 @@ function App() {
 					open={go}
 					settings={
 						<div className="heroTools">
+							{remoteButton()}
 							{castButton()}
 							{icon(Settings, ui.settings, () => go("settings"))}
 						</div>
@@ -1093,10 +1302,12 @@ function App() {
 		if (account.offline) return notify(ui.offlineError);
 		setDraft(initial);
 	}
-	async function savePlaylist({ target, ids, name }) {
+	async function savePlaylist({ target, ids, name, position }) {
 		const token = session.current;
 		const { items, duplicate, ...list } = await call("playlistChange", {
-			action: target ? "add" : "create",
+			action: position != null ? "remove" : target ? "add" : "create",
+			position,
+			expectedCount: position != null ? page.entries.length : undefined,
 			key: target?.key,
 			name,
 			ids: ids.map((id) => tracks[id].remote),
@@ -1113,7 +1324,8 @@ function App() {
 					: [...old, list],
 			};
 		});
-		const details = { title: list.title, ids: db.toIds(items), listKey: list.key };
+		files.updatePlaylist(list.key, list.title, items);
+		const details = { title: list.title, ...playlistItems(db, items), entries: items, listKey: list.key };
 		if (!target) {
 			go("group", details);
 			notify(ui.playlistCreated);
@@ -1121,7 +1333,7 @@ function App() {
 			setTrail((old) =>
 				old.map((p) => p.listKey === list.key ? { ...p, ...details } : p),
 			);
-			notify(duplicate ? ui.alreadyAdded : format("addedTo", { name: list.title }));
+			notify(position != null ? ui.playlistUpdated : duplicate ? ui.alreadyAdded : format("addedTo", { name: list.title }));
 		}
 	}
 	async function renamePlaylist(list, name) {
@@ -1142,30 +1354,17 @@ function App() {
 		setTrail((old) =>
 			old.map((p) => p.listKey === list.key ? { ...p, title: updated.title } : p),
 		);
-		setMenu(null);
 		notify(ui.playlistUpdated);
 	}
-	async function deletePlaylist(list) {
-		const token = session.current;
-		await call("playlistChange", {
-			action: "delete",
-			key: list.key,
-			name: list.title,
-		});
-		if (token !== session.current) return;
-		listRevision.current++;
-		files.forgetPlaylist(list.key);
-		setAccount((prev) => ({
-			...prev,
-			playlists: prev.playlists.filter((l) => l.key !== list.key),
-		}));
+	function deletePlaylist(list) {
+		deletion.schedule(list);
 		go("library", {}, true);
-		notify(ui.playlistDeleted);
 	}
 	async function openPlaylist(l) {
 		try {
 			const items = l.items ?? (await call("playlist", { id: l.key }));
-			go("group", { title: l.title, ids: db.toIds(items), listKey: l.key, readonly: l.readonly });
+			if (!account.offline) files.updatePlaylist(l.key, l.title, items);
+			go("group", { title: l.title, ...playlistItems(db, items), entries: items, listKey: l.key, readonly: l.readonly });
 		} catch {
 			const local = offlineLibrary(account, {
 				offline: true,
@@ -1174,7 +1373,8 @@ function App() {
 			if (!local) return notify(ui.playlistFailed);
 			go("group", {
 				title: l.title,
-				ids: db.toIds(local.items),
+				...playlistItems(db, local.items),
+				entries: local.items,
 				listKey: l.key,
 				readonly: true,
 			});
@@ -1289,6 +1489,8 @@ function App() {
 					ui={ui}
 					account={account}
 					change={settings}
+					ping={ping}
+					remember={remember}
 					langSelect={langSelect}
 					quality={quality}
 					words={w}
@@ -1305,6 +1507,14 @@ function App() {
 					</button>
 				</MobileSettings>
 			);
+		if (key === "genres")
+			return db.genres.map((t) => {
+				const title = t.genre || ui.unknownGenre;
+				return link(Tags, title, () => go("group", {
+					kind: "genre", groupId: t.genre, title,
+					ids: db.ids.filter((id) => tracks[id].genre === t.genre),
+				}));
+			});
 		if (key === "library")
 			return (
 				<>
@@ -1313,6 +1523,7 @@ function App() {
 						[Disc3, "albums"],
 						[Users, "artists"],
 						[Music2, "songs"],
+						[Tags, "genres"],
 						[AudioLines, "recent"],
 					].map(([I, k]) => link(I, ui[k], () => go(k)))}
 					<div className="mobilePlaylists">
@@ -1366,6 +1577,11 @@ function App() {
 					counts={key === "charts" ? chart?.counts : undefined}
 					artistBack={artistPage && icon(ArrowLeft, ui.back, back, "roundBack")}
 					source={source}
+					radioBusy={radioBusy}
+					refreshRadio={() => openRadio(tracks[db.toIds([page.groupId])[0]], true)}
+					saveRadio={() => openPlaylistDialog({
+						ids: page.ids, name: (ui.radio + " · " + tracks[page.ids[0]].name).slice(0, 100),
+					})}
 					grid={grid}
 					db={db}
 					likedAlbums={likedAlbums}
@@ -1405,7 +1621,17 @@ function App() {
 				<header className="row">
 					<div className="title">
 						{trail.length > 1 && icon(ChevronLeft, ui.back, back)}
-						<h1>{page.title || ui[key]}</h1>
+						{editableList ? (
+							<PlaylistName
+								key={editableList.key}
+								list={editableList}
+								lists={playlists}
+								{...{ ui, notify, renaming, setRenaming }}
+								save={(name) => renamePlaylist(editableList, name)}
+							/>
+						) : (
+							<h1>{page.title || ui[key]}</h1>
+						)}
 					</div>
 					{account.offline && <small>{w.offline}</small>}
 					{editableList && (
@@ -1437,7 +1663,7 @@ function App() {
 				<div className="mini row">
 					<button className="main" onClick={() => expand(true)}>
 						<Cover t={current} />
-						{text(current)}
+						{text(current, selected && <span className="connectLabel">{deviceName(now)} · </span>)}
 					</button>
 					{transport()}
 					<div
@@ -1462,7 +1688,11 @@ function App() {
 					<div className="full" ref={full}>
 						<div className="row playerHeading">
 							{icon(ChevronDown, ui.close, minimize)}
-							<b>{panel ? ui[panel] : ui.now}</b>
+							{selected ? (
+								<button className="connectLabel" onClick={() => setRemoteOpen(true)}>
+									<MonitorSmartphone size={17} /> {deviceName(now)}
+								</button>
+							) : <b>{panel ? ui[panel] : ui.now}</b>}
 							<div className="nowMenu">
 								{timerLabel && (
 									<button
@@ -1503,8 +1733,10 @@ function App() {
 									/>
 								) : (
 									<QueuePanel
+										key={selected?.device || "phone"}
+										remote={selected ? connected.command : null}
 										current={current}
-										key={now.queueVersion}
+										editQueue={editQueue}
 										now={now}
 										ui={ui}
 										call={call}
@@ -1538,7 +1770,7 @@ function App() {
 							{progress()}
 							<div className="row">
 								<small>{stamp(now.position)}</small>
-								{options.showQuality && now.ready && (
+								{!selected && options.showQuality && now.ready && (
 									<small className="audioQuality">
 										{qualityLabel(current, now.audio, ui.kbps)}
 									</small>
@@ -1571,17 +1803,11 @@ function App() {
 					</div>
 				)}
 			</Transition>
-			{(menu?.playlistAction === "rename" || menu?.playlistAction === "delete") && (
-				<PlaylistActionDialog
-					action={menu.playlistAction}
+			{menu?.playlistAction === "delete" && (
+				<DeletePlaylistDialog
 					list={menu.playlist}
-					lists={playlists}
 					{...{ ui, format }}
-					submit={
-						menu.playlistAction === "delete"
-							? () => deletePlaylist(menu.playlist)
-							: (name) => renamePlaylist(menu.playlist, name)
-					}
+					submit={() => deletePlaylist(menu.playlist)}
 					close={() => setMenu(null)}
 				/>
 			)}
@@ -1593,8 +1819,10 @@ function App() {
 						onClick={(event) => event.stopPropagation()}
 					>
 						<button
-							aria-haspopup="dialog"
-							onClick={() => setMenu({ ...menu, playlistAction: "rename" })}
+							onClick={() => {
+								setMenu(null);
+								setRenaming(true);
+							}}
 						>
 							<Pencil size={19} /> {ui.renameList}
 						</button>
@@ -1677,7 +1905,7 @@ function App() {
 								</>
 							) : (
 								<>
-									{expanded &&
+									{expanded && !selected &&
 										current &&
 										link(
 											Moon,
@@ -1696,6 +1924,15 @@ function App() {
 											person.artistKey,
 										),
 									)}
+									{!menu.removed && link(ListEnd, ui.playNext, () => {
+										setMenu(null);
+										editQueue("next", undefined, undefined, menu.remote);
+									})}
+									{editableList && menu.listPosition != null && link(ListMinus, ui.removeFromList, () => {
+										setMenu(null);
+										savePlaylist({ target: editableList, ids: [menu.id], position: menu.listPosition })
+											.catch((err) => notify(err === "changed" ? ui.listChanged : ui.listSaveFailed));
+									})}
 									{!menu.removed && link(ListPlus, ui.add, () =>
 										openPlaylistDialog({ ids: [menu.id], choose: true }),
 									)}
@@ -1708,10 +1945,26 @@ function App() {
 										},
 									)}
 									{link(Radio, ui.startRadio, () => openRadio(menu))}
+									{!menu.removed && !account.offline && link(Link2,
+										<>{ui.copyLink}<small>{ui.shareScope}</small></>,
+										() => {
+											setMenu(null);
+											call("share", { id: menu.remote })
+												.then(() => notify(ui.copiedLink))
+												.catch(() => notify(ui.linkFailed));
+										}, false, "share",
+									)}
 									{downloadLink(menu)}
 								</>
 							)}
 						</section>
+					</div>
+				)}
+			</Transition>
+			<Transition>
+				{remoteOpen && (
+					<div className="shade" onClick={back}>
+						<Remote {...{ ui, call, db, selected }} close={back} choose={choosePlayer} />
 					</div>
 				)}
 			</Transition>
@@ -1724,7 +1977,7 @@ function App() {
 					close={() => setDraft(null)}
 				/>
 			)}
-			{updates.visible &&
+			{updates.visible && !remoteOpen &&
 				!draft &&
 				!expanded &&
 				!menu &&
@@ -1734,11 +1987,7 @@ function App() {
 						<Brand />
 					</UpdateNotice>
 				)}
-			{(message || busy) && (
-				<div className="toast" role="status">
-					{busy ? ui.loadingMusic : message}
-				</div>
-			)}
+			<PlaylistToast message={busy ? ui.loadingMusic : message} {...{ deletion, ui, quantity }} />
 		</div>
 	);
 }

@@ -89,3 +89,26 @@ test("A server removal keeps the playing song reachable without restoring it to 
 		],
 	);
 });
+
+test("Mobile playlist removals address the right duplicate after a sync, search and reverse sort", async () => {
+	const { refreshPages } = await import("../android/albums.js");
+	const { browseIndex, browseRows } = await import("./browse.js");
+	const first = catalog({ tracks: [
+		{ remote: "a", name: "One", genre: "Indie" },
+		{ remote: "b", name: "Two", genre: "Jazz" },
+	] });
+	const db = catalog({ tracks: [
+		{ remote: "a", name: "One", genre: "Indie" },
+		{ remote: "c", name: "Three", genre: "Indie" },
+	] }, first);
+	const [list, genre, radio] = refreshPages([
+		{ listKey: "list", entries: ["a", "missing", "b", "c", "a"] },
+		{ kind: "genre", groupId: "Indie" },
+		{ kind: "radio", groupId: "b" },
+	], db);
+	const index = browseIndex(db, "list", list.ids);
+	const rows = browseRows(index, { order: "playlistOrder", search: "one", reverse: true });
+	assert.deepEqual(rows.map((row) => list.positions[row.position]), [4, 0]);
+	assert.deepEqual(genre.ids, [0, 2]);
+	assert.deepEqual(radio, { key: "library" });
+});

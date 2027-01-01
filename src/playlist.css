@@ -339,6 +339,45 @@
 	}
 }
 
+.playlistName button,
+.playlistName input {
+	display: block;
+	max-width: 100%;
+	font: inherit;
+	letter-spacing: inherit;
+	white-space: inherit;
+	overflow-wrap: inherit;
+	text-overflow: inherit;
+	overflow: hidden;
+}
+.playlistName button {
+	cursor: text;
+}
+.playlistName button:disabled {
+	opacity: 1;
+	cursor: default;
+}
+.playlistName button:focus-visible,
+.playlistName input {
+	outline: none;
+	box-shadow: inset 0 -2px var(--active, var(--accent));
+}
+.playlistName input {
+	field-sizing: content;
+	min-width: min(5ch, 100%);
+	caret-color: var(--active, var(--accent));
+	user-select: text;
+}
+.playlistName input::selection {
+	background: color-mix(in srgb, var(--active, var(--accent)) 32%, transparent);
+	color: inherit;
+}
+@media (hover: hover) {
+	.playlistName button:hover:not(:disabled) {
+		box-shadow: inset 0 -1px var(--muted);
+	}
+}
+
 .playlistTitle .playlistMenu .deleteOption,
 .playlistPopup .deleteOption,
 .playlistActionDialog [role="alert"] {
@@ -391,4 +430,46 @@
 }
 .playlistDialogActions button:hover:not(:disabled) {
 	box-shadow: inset 0 0 0 24px #ffffff12;
+}
+
+.toast.playlistUndo {
+	width: max-content;
+	max-width: min(460px, calc(100vw - 24px));
+	padding: 0 6px 0 18px;
+	font-size: 14px;
+	font-weight: 500;
+}
+.playlistUndo > div:first-child:not(.undoRow) {
+	padding: 10px 12px 0 0;
+}
+.playlistUndo .undoRow {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+.playlistUndo button {
+	flex: none;
+	padding: 0 12px;
+	min-height: 44px;
+	border-radius: 24px;
+	font-weight: 700;
+	color: var(--accent);
+}
+.toast.playlistUndo .undoRow button:hover {
+	color: var(--accent);
+	background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.playlistUndo button:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: -4px;
+}
+.screen .playlistUndo {
+	background: var(--card);
+	color: inherit;
+	box-shadow: 0 4px 20px #0003;
+	border: 1px solid var(--line);
+}
+.screen .playlistUndo button {
+	min-height: 48px;
 }

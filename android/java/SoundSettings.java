@@ -26,6 +26,7 @@ final class SoundSettings {
         }
         for(String key:new String[]{"showSpeed","showQuality","normalize","equalizer","compact","mobileDownloads","autoplay","reportStats"})
             options.put(key,options.optBoolean(key,key.equals("autoplay")||key.equals("reportStats")));
+        options.put("previousMode",options.optString("previousMode","auto"));
         options.put("fade",options.optInt("fade",0)).put("level",options.optString("level","normal"))
             .put("start",options.optString("start","home")).put("theme",options.optString("theme","dark"))
             .put("accent",options.optString("accent","orange"));

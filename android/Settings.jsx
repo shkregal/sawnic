@@ -12,12 +12,12 @@ import {
 import { SettingsGroup } from "../src/SettingsGroup";
 import { SelectField } from "../src/SelectField";
 import { accents, themes } from "../src/appearance.js";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { UpdateSettings } from "./Updates";
 import { bands, presets } from "../src/sound.js";
 import { pitchShift, shiftSpeed } from "../src/playback.js";
 
-function Switch({ label, hint, value, change }) {
+function Switch({ label, hint, value, change, disabled }) {
 	return (
 		<label className="row setting autoSave">
 			<div>
@@ -29,6 +29,7 @@ function Switch({ label, hint, value, change }) {
 				role="switch"
 				aria-label={label}
 				checked={value}
+				disabled={disabled}
 				onChange={(e) => change(e.target.checked)}
 			/>
 		</label>
@@ -125,7 +126,64 @@ export function SpeedPanel({ now, ui, quantity, change }) {
 	);
 }
 
+function AccountStatus({ account, ping, remember, ui }) {
+	const [state, setState] = useState("checking");
+	const [saving, setSaving] = useState(false);
+	useEffect(() => {
+		let open = true, busy = false;
+		async function check() {
+			if (document.hidden || busy) return;
+			busy = true;
+			try {
+				await ping();
+				if (open) setState("online");
+			} catch (error) {
+				if (open) setState(error === "login" ? "unauthorized" : "offline");
+			} finally {
+				busy = false;
+			}
+		}
+		check();
+		const interval = setInterval(check, 30000);
+		document.addEventListener("visibilitychange", check);
+		window.addEventListener("online", check);
+		window.addEventListener("offline", check);
+		return () => {
+			open = false;
+			clearInterval(interval);
+			document.removeEventListener("visibilitychange", check);
+			window.removeEventListener("online", check);
+			window.removeEventListener("offline", check);
+		};
+	}, [ping]);
+	return (
+		<>
+			<div className="settingsAccount">
+				<strong>{account.user}</strong>
+				<small>{account.server}</small>
+				<small role="status" className="serverStatus" data-state={state}>
+					{ui["server_" + state]}
+				</small>
+			</div>
+			<Switch label={ui.remember} value={!!account.remember} disabled={saving}
+				change={async (enabled) => {
+					setSaving(true);
+					try { await remember(enabled); } finally { setSaving(false); }
+				}}
+			/>
+		</>
+	);
+}
+
+const previousLabels = {
+	auto: "previousAuto",
+	previous: "previousTrack",
+	restart: "previousRestart",
+};
+
 export function Settings({
+	ping,
+	remember,
 	updates,
 	ui,
 	account,
@@ -190,6 +248,9 @@ export function Settings({
 									"artists",
 									"songs",
 									"recent",
+									"genres",
+									"new",
+									"top",
 								].map((k) => (
 									<option key={k} value={k}>
 										{ui[k]}
@@ -201,22 +262,16 @@ export function Settings({
 					<SettingsGroup title={ui.downloadSettings} icon={HardDriveDownload}>
 						<Switch
 							label={ui.autoDownload}
-							hint={
-								files.jobs.size
-									? (files.waiting || ui.downloading) + " · " + files.jobs.size
-									: ui.autoDownloadHint
-							}
+							hint={ui.autoDownloadHint}
 							value={files.auto}
+							disabled={!files.ready}
 							change={files.enable}
 						/>
 						{toggle("mobileDownloads", ui.mobileDownloadsHint)}
 						{storage}
 					</SettingsGroup>
 					<SettingsGroup title={ui.accountSettings} icon={UserRound}>
-						<div className="settingsAccount">
-							<strong>{account.user}</strong>
-							<small>{account.server}</small>
-						</div>
+						<AccountStatus {...{ account, ping, remember, ui }} />
 						{toggle("reportStats", ui.statsHint)}
 						{children}
 					</SettingsGroup>
@@ -226,6 +281,18 @@ export function Settings({
 				<>
 					<SettingsGroup title={ui.playbackSettings} icon={ListMusic}>
 						{toggle("autoplay", ui.autoplayHint)}
+						<div className="previousSetting">
+							<label className="row setting">
+								{ui.previousButton}
+								<SelectField value={options.previousMode || "auto"}
+									onChange={(e) => change({ previousMode: e.target.value })}>
+									{Object.entries(previousLabels).map(([mode, label]) => (
+										<option key={mode} value={mode}>{ui[label]}</option>
+									))}
+								</SelectField>
+							</label>
+							<small>{ui[(previousLabels[options.previousMode] || "previousAuto") + "Hint"]}</small>
+						</div>
 						<div className="fadeSetting">
 							<Slider
 								label={ui.crossfade}

@@ -1,0 +1,11 @@
+{
+  "name": "Sawnic Connect",
+  "version": "1.0.0",
+  "author": "Sawnic",
+  "description": "Choose who can sync playback and queues between Android and desktop players through the Sawnic Connect relay.",
+  "permissions": {
+    "users": { "reason": "Read only the users assigned to Sawnic Connect." },
+    "storage": { "reason": "Share the current list of permitted users with the local relay." },
+    "scheduler": { "reason": "Renew access every 15 seconds while this plugin is enabled." }
+  }
+}

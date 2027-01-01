@@ -37,6 +37,7 @@ public final class MainActivity extends Activity {
     private int waitingInstall=-1;
     private static final ExecutorService syncRequests=Executors.newSingleThreadExecutor();
     private static final ExecutorService requests=Executors.newSingleThreadExecutor();
+    private static final ExecutorService connectRequests=Executors.newFixedThreadPool(3);
     private static final ExecutorService mixes=Executors.newFixedThreadPool(3);
     private static final ExecutorService lyricRequests=Executors.newSingleThreadExecutor();
     private static final ExecutorService transfers=Executors.newSingleThreadExecutor();
@@ -114,15 +115,28 @@ public final class MainActivity extends Activity {
             return new WebResourceResponse("text/plain","UTF-8",404,"Not found",Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
         }
     }
+    private boolean visible;
+    private void restoreQueue(Library lib){
+        if(!visible||lib==null||lib!=Library.active||lib.tracks.isEmpty()||Playback.instance!=null)return;
+        lib.queueStore.load(lib.tracks::containsKey,state->{
+            if(state!=null)runOnUiThread(()->{
+                if(visible && lib==Library.active && Playback.instance==null && Playback.upcoming==null)
+                    Playback.park(this,lib,state);
+            });
+        });
+    }
     private final Runnable resumeAudio=()->{
         Playback p=Playback.instance;
         if(p!=null&&hasWindowFocus())p.returnedToPlayer();
     };
     @Override protected void onResume(){
-        super.onResume();web.onResume();handler.post(tick);
+        super.onResume();visible=true;web.onResume();handler.post(tick);
+        restoreQueue(Library.active);
         handler.postDelayed(resumeAudio,500);
     }
     @Override protected void onPause(){
+        visible=false;
+        if(Playback.instance!=null)Playback.instance.checkpoint();
         handler.removeCallbacks(resumeAudio);handler.removeCallbacks(tick);
         web.onPause();super.onPause();
     }
@@ -228,7 +242,7 @@ public final class MainActivity extends Activity {
                 });
                 return;
             }
-            if("output".equals(action)||"queueIds".equals(action)||"playAt".equals(action)){
+            if("suspendLocal".equals(action)||"output".equals(action)||"skipped".equals(action)||"queueIds".equals(action)||"playAt".equals(action)||"editQueue".equals(action)){
                 runOnUiThread(()->{
                     Playback p=Playback.instance;
                     if(lib==null||lib!=Library.active||isFinishing()||isDestroyed()){
@@ -237,8 +251,22 @@ public final class MainActivity extends Activity {
                     }
                     try{
                         JSONObject args=new JSONObject(body);
-                        if("output".equals(action))lib.output.choose(MainActivity.this,lib,args);
-                        else if(p==null)throw new IOException();
+                        if("suspendLocal".equals(action)){if(p!=null)p.suspendLocal();}
+                        else if("output".equals(action))lib.output.choose(MainActivity.this,lib,args);
+                        else if("skipped".equals(action)){
+                            reply(seq,"",p==null?new JSONArray():p.skippedIds());
+                            return;
+                        }else if("editQueue".equals(action)){
+                            if(p!=null){
+                                p.editQueue(lib,args);
+                                reply(seq,"",p.state());
+                                return;
+                            }
+                            else if("next".equals(args.getString("edit"))&&lib.tracks.containsKey(args.getString("id"))){
+                                PlaybackQueue queue=new PlaybackQueue(Collections.singletonList(args.getString("id")));
+                                Playback.park(MainActivity.this,lib,new QueueStore.State(queue,0,-1,0,0,false));
+                            }else throw new IOException();
+                        }else if(p==null)throw new IOException();
                         else if("queueIds".equals(action)){reply(seq,"",p.queueIds());return;}
                         else p.playAt(args.getInt("version"),args.getInt("index"));
                         reply(seq,"",null);
@@ -246,7 +274,7 @@ public final class MainActivity extends Activity {
                 });
                 return;
             }
-            ("discover".equals(action)?mixes:("sync".equals(action)||"artistImages".equals(action)||"charts".equals(action))?syncRequests:"download".equals(action)?transfers:"lyrics".equals(action)?lyricRequests:requests).execute(()->{
+            ("remote".equals(action)?connectRequests:("discover".equals(action)||"ping".equals(action))?mixes:("sync".equals(action)||"artistImages".equals(action)||"charts".equals(action))?syncRequests:"download".equals(action)?transfers:"lyrics".equals(action)?lyricRequests:requests).execute(()->{
                 try{
                     JSONObject value=new JSONObject(body);
                     Object result;
@@ -278,6 +306,7 @@ public final class MainActivity extends Activity {
                 }
                 next.downloads.schedule(false,false);
             }
+            runOnUiThread(()->restoreQueue(next));
             return data;
         }
         if("logout".equals(action)){
@@ -336,9 +365,28 @@ public final class MainActivity extends Activity {
                 if(!Arrays.asList(0,96,128,192,256,320).contains(rate))throw new IOException();
                 lib.prefs.edit().putInt(args.getBoolean("wifi")?"wifi":"cell",rate).apply();
                 break;
+            case "remember":lib.rememberLogin(args.getBoolean("enabled"));break;
+            case "ping":lib.api("ping");return true;
+            case "share":
+                String link=lib.share(id);
+                if(lib!=Library.active)throw new IOException();
+                getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Sawnic",link));
+                break;
+            case "remote":
+                if(!args.has("device"))return lib.api("sawnicConnect","op","list").getJSONObject("remote");
+                String device=args.getString("device");
+                if(!device.matches("[0-9a-f]{32}"))throw new IOException();
+                if(!args.has("command"))
+                    return lib.api("sawnicConnect","op","watch","device",device,
+                        "sequence",String.valueOf(args.getLong("sequence"))).getJSONObject("remote");
+                String command=args.getString("command");
+                if(!Arrays.asList("play","pause","next","prev","seek","repeat","shuffle","queue",
+                    "queueIds","editQueue","playAt").contains(command))throw new IOException();
+                return lib.api("sawnicConnect","op","send","device",device,"command",command,
+                    "args",args.getJSONObject("args").toString()).getJSONObject("remote");
             case "charts":return lib.charts(args.getJSONArray("ids"));
             case "artistImages":return lib.artistImages();
-            case "discover":return new JSONArray(lib.discover(id));
+            case "discover":return new JSONArray(lib.discover(id,args.optBoolean("radio")));
             case "history":return lib.history();
             case "lyrics":return lib.lyrics(id);
             case "starAlbum":lib.api(args.getBoolean("save")?"star":"unstar","albumId",id);break;
@@ -355,7 +403,9 @@ public final class MainActivity extends Activity {
                 break;
             case "playlistChange":return lib.playlistChange(args);
             case "playlist":
-                JSONArray list=lib.api("getPlaylist","id",id).getJSONObject("playlist").optJSONArray("entry");
+                JSONObject playlist=lib.api("getPlaylist","id",id).getJSONObject("playlist");
+                JSONArray list=playlist.optJSONArray("entry");
+                if(list==null&&playlist.optInt("songCount")>0)throw new IOException("api");
                 JSONArray ids=new JSONArray();
                 if(list!=null)for(int i=0;i<list.length();i++)ids.put(list.getJSONObject(i).getString("id"));
                 return ids;
@@ -374,15 +424,15 @@ public final class MainActivity extends Activity {
                 boolean shuffle=args.optBoolean("shuffle",false);
                 ArrayList<String> favorites=new ArrayList<>();
                 JSONArray likedIds=args.optJSONArray("favorites");
-                if(mixKind==1 && likedIds!=null)
-                    for(int i=0;i<Math.min(200,likedIds.length());i++){
+                if(likedIds!=null)
+                    for(int i=0;i<likedIds.length();i++){
                         String song=likedIds.optString(i);
                         if(lib.tracks.containsKey(song))favorites.add(song);
                     }
                 runOnUiThread(()->{
                     if(lib!=Library.active)return;
-                    Playback.upcoming=order;
-                    startForegroundService(new Intent(this,Playback.class).setAction("queue").putExtra("index",index).putExtra("shuffle",shuffle).putExtra("mixKind",mixKind).putStringArrayListExtra("favorites",favorites));
+                    Playback.upcoming=new Playback.Request(lib,order,index,mixKind,shuffle,favorites,args.optString("radio"));
+                    startForegroundService(new Intent(this,Playback.class).setAction("queue"));
                 });
                 break;
             case "play":case "pause":case "prev":case "next":case "seek":case "shuffle":case "repeat":

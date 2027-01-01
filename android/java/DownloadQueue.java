@@ -81,7 +81,7 @@ final class DownloadQueue {
                     saved.remove(id);
                 }
             }else if("auto".equals(kind)||"manual".equals(kind)){
-                // Reconcile automatic likes without canceling a manual batch.
+                // Reconcile favorites and followed playlists together without canceling a manual batch.
                 if("auto".equals(kind))waiting.entrySet().removeIf(e->
                     "auto".equals(e.getValue())&&!requested.contains(e.getKey()));
                 for(String id:requested)if(!saved.contains(id)){
@@ -91,7 +91,7 @@ final class DownloadQueue {
             }else throw new IOException();
             revision++;
             persist();
-            schedule("manual".equals(kind),false);
+            schedule("manual".equals(kind)||args.optBoolean("userInitiated"),false);
         }
         JSONObject state=new JSONObject().put("revision",revision).put("saved",new JSONArray(saved))
             .put("pending",new JSONArray(waiting.keySet())).put("failed",failed);

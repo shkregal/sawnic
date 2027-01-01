@@ -21,6 +21,8 @@ final class Library {
     private final String password;
     final File folder;
     final SharedPreferences prefs;
+    final QueueStore queueStore;
+    private volatile boolean remembered;
     final DownloadQueue downloads=new DownloadQueue(this);
     final AudioOutput output=new AudioOutput();
     volatile Map<String,JSONObject> tracks = Collections.emptyMap();
@@ -44,7 +46,9 @@ final class Library {
         String profile = digest("SHA-256",server+"\n"+user);
         folder = new File(context.getFilesDir(),profile);
         prefs = context.getSharedPreferences(profile,0);
-        cache=new CatalogCache(folder,login.optBoolean("remember"));
+        remembered=login.optBoolean("remember");
+        cache=new CatalogCache(folder,remembered);
+        queueStore=new QueueStore(folder);
         options=SoundSettings.load(this);
         if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException();
     }
@@ -67,6 +71,16 @@ final class Library {
             edit.putString("iv",Base64.encodeToString(c.getIV(),Base64.NO_WRAP));
         }
         if(!edit.commit())throw new IOException();
+    }
+    synchronized void rememberLogin(boolean enabled)throws Exception{
+        synchronized(Library.class){
+            if(active!=this)throw new IOException();
+            remember(context,enabled?new JSONObject().put("server",server).put("user",user)
+                .put("password",password).put("remember",true):null);
+            remembered=enabled;
+        }
+        if(enabled){cache.enable();cache.write(catalog,metadata,revision,savedAt);}
+        else cache.forget();
     }
     static synchronized Library current(Context context)throws Exception{
         if(active==null)active=restore(context);
@@ -119,6 +133,7 @@ final class Library {
     }
     JSONObject api(String route,String... args)throws Exception{
         HttpURLConnection c=open(endpoint(route));
+        if("sawnicConnect".equals(route)){c.setConnectTimeout(3500);c.setReadTimeout(6500);}
         if("ping".equals(route)||"getSawnicCharts".equals(route)||"getSonicSimilarTracks".equals(route)||"getSimilarSongs2".equals(route)){c.setConnectTimeout(3500);c.setReadTimeout(3500);}
         try{
             byte[] body=params(args).getBytes(UTF_8);
@@ -167,6 +182,9 @@ final class Library {
     }
     // Use the song ID for AudioMuse, including the older Instant Mix route.
     List<String> discover(String id) throws Exception {
+        return discover(id,false);
+    }
+    List<String> discover(String id,boolean radio) throws Exception {
         Map<String,JSONObject> catalog=tracks;
         if(!connected()||!catalog.containsKey(id))return Collections.emptyList();
         List<String> matches=new ArrayList<>();
@@ -175,7 +193,9 @@ final class Library {
             boolean sonic=route.equals("getSonicSimilarTracks");
             if(sonic&&noSonic)continue;
             try{
-                JSONObject response=api(route,"id",id,"count","60");
+                // Track radio can also use artist matches on a server without AudioMuse.
+                String seed=radio&&!sonic?catalog.get(id).optString("artistKey",id):id;
+                JSONObject response=api(route,"id",seed,"count","60");
                 JSONObject group=sonic?response:response.optJSONObject("similarSongs2");
                 JSONArray songs=group==null?null:group.optJSONArray(sonic?"sonicMatch":"song");
                 if(songs==null)continue;
@@ -192,6 +212,25 @@ final class Library {
             }
         }
         return matches;
+    }
+    String share(String id)throws Exception{
+        if(!tracks.containsKey(id)||offline)throw new IOException();
+        JSONObject item=api("createShare","id",id,"expires",String.valueOf(System.currentTimeMillis()+7L*86400000),
+            "downloadable","false").getJSONObject("shares").getJSONArray("share").getJSONObject(0);
+        URI url=new URI(item.getString("url")),base=new URI(server);
+        String key=item.getString("id");
+        boolean local="http".equals(url.getScheme())&&url.getScheme().equals(base.getScheme())
+            &&Objects.equals(url.getRawAuthority(),base.getRawAuthority());
+        if((!local&&!"https".equals(url.getScheme()))||url.getHost()==null||url.getRawUserInfo()!=null
+            ||url.getRawQuery()!=null||url.getFragment()!=null||key.isEmpty()||key.contains("/")
+            ||!url.getRawPath().endsWith("/"+key))throw new IOException();
+        return url.toASCIIString();
+    }
+    List<String> favorites(){
+        JSONArray ids=metadata.optJSONArray("favIds");
+        List<String> result=new ArrayList<>();
+        if(ids!=null)for(int i=0;i<ids.length();i++)result.add(ids.optString(i));
+        return result;
     }
     JSONArray lyrics(String id)throws Exception{
         JSONObject song=tracks.get(id);
@@ -258,7 +297,7 @@ final class Library {
     }
     final CatalogCache cache;
     private Map<String,JSONObject> catalog=Collections.emptyMap();
-    private JSONObject metadata=new JSONObject();
+    private volatile JSONObject metadata=new JSONObject();
     private String revision;
     private long savedAt;
 
@@ -312,6 +351,7 @@ final class Library {
             (!owner.isEmpty()&&!owner.equalsIgnoreCase(user));
         return new JSONObject().put("key",list.getString("id")).put("title",list.getString("name"))
             .put("count",list.optInt("songCount")).put("cover",list.optString("coverArt"))
+            .put("changed",list.optString("changed"))
             .put("readonly",readonly);
     }
 
@@ -389,7 +429,7 @@ final class Library {
             JSONArray items=entries==null?songs:ids(entries);
             return playlistInfo(created).put("items",items).put("count",items.length());
         }
-        if(!"add".equals(action)||songs.length()!=1)throw new IOException();
+        if((!"add".equals(action)&&!"remove".equals(action))||songs.length()!=1)throw new IOException();
         String key=change.getString("key"),song=songs.getString(0);
         if(key.isEmpty()||key.length()>512)throw new IOException();
         JSONObject list=api("getPlaylist","id",key).getJSONObject("playlist");
@@ -397,11 +437,22 @@ final class Library {
         if(info.getBoolean("readonly")||!key.equals(info.getString("key")))throw new IOException();
         JSONArray items=ids(list.optJSONArray("entry"));
         info.put("items",items).put("count",items.length());
+        if("remove".equals(action)){
+            int at=change.getInt("position");
+            if(change.optInt("expectedCount")!=items.length()||at<0||at>=items.length()
+                ||!song.equals(items.getString(at)))throw new IOException("changed");
+            api("updatePlaylist","playlistId",key,"songIndexToRemove",String.valueOf(at));
+            items.remove(at);
+            info.put("count",items.length());
+            updateCachedPlaylist(key,playlistInfo(list).put("count",items.length()));
+            return info;
+        }
         for(int i=0;i<items.length();i++){
             if(song.equals(items.getString(i)))return info.put("duplicate",true);
         }
         api("updatePlaylist","playlistId",key,"songIdToAdd",song);
         items.put(song);
+        updateCachedPlaylist(key,playlistInfo(list).put("count",items.length()));
         return info.put("count",items.length());
     }
 
@@ -492,7 +543,7 @@ final class Library {
         if(result.isEmpty())throw new IOException(disconnected?"offline":"empty");
         downloads.initialize(saved);
         tracks=result;offline=disconnected;
-        return new JSONObject(metadata.toString()).put("user",user).put("server",server)
+        return new JSONObject(metadata.toString()).put("user",user).put("server",server).put("remember",remembered)
             .put("downloads",saved).put("offline",offline).put("localHistory",history())
             .put("tracks",new JSONArray(result.values()))
             .put("options",options)

@@ -9,6 +9,8 @@ from urllib.parse import urlencode
 
 from charts import Counts, PATH, create_app
 
+API_KEY = "3" * 64
+
 
 class Charts(unittest.TestCase):
     def setUp(self):
@@ -26,15 +28,26 @@ class Charts(unittest.TestCase):
                 ('media_file','user2','b',7),('media_file','user1','hidden',999),
                 ('media_file','user1','gone',99),('album','user2','a',23);
         """)
-        self.app = create_app(self.path, "http://localhost:4533")
+        self.app = create_app(self.path, "http://localhost:4533", api_key=API_KEY)
 
-    def request(self, **args):
+    def request(self, *, api_key=API_KEY, **args):
         body = urlencode(dict(u="test", s="1"*32, t="2"*32, **args), doseq=True).encode()
         env = dict(PATH_INFO=PATH, REQUEST_METHOD="POST", CONTENT_LENGTH=str(len(body)),
                    CONTENT_TYPE="application/x-www-form-urlencoded", **{"wsgi.input": io.BytesIO(body)})
+        if api_key is not None:
+            env["HTTP_X_SAWNIC_API_KEY"] = api_key
         status = []
         response = self.app(env, lambda s, h: status.append(s))
         return status[0], json.loads(response[0])["subsonic-response"]
+
+    @patch("charts.accessible_libraries")
+    def test_api_key_required_before_contacting_upstream(self, auth):
+        for key in (None, "", "4" * 64, "é" * 64):
+            with self.subTest(key=key):
+                self.assertEqual(self.request(api_key=key)[0], "401 Unauthorized")
+        auth.assert_not_called()
+        with self.assertRaises(ValueError):
+            create_app(self.path, "http://localhost", api_key="")
 
     @patch("charts.accessible_libraries")
     def test_scope_and_totals(self, auth):
@@ -64,7 +77,7 @@ class Charts(unittest.TestCase):
     @patch("charts.accessible_libraries", return_value={1})
     def test_missing_database_does_not_create_new_file(self, auth):
         missing = self.path.parent / "missing.db"
-        self.app = create_app(missing, "http://localhost")
+        self.app = create_app(missing, "http://localhost", api_key=API_KEY)
         self.assertEqual(self.request()[0], "503 Service Unavailable")
         self.assertFalse(missing.exists())
 

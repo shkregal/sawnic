@@ -8,6 +8,7 @@ import sqlite3
 import threading
 import time
 from contextlib import closing
+from hmac import compare_digest
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
 from wsgiref.simple_server import make_server
@@ -79,7 +80,10 @@ class Counts:
         return result
 
 
-def create_app(database, upstream):
+def create_app(database, upstream, *, api_key):
+    if not re.fullmatch("[0-9a-f]{64}", api_key):
+        raise ValueError("The chart API key must be 64 lowercase hex characters")
+    expected_key = api_key.encode("ascii")
     counts = Counts(database)
 
     def app(env, start_response):
@@ -96,6 +100,9 @@ def create_app(database, upstream):
 
         if env["PATH_INFO"] != PATH or env["REQUEST_METHOD"] != "POST" or env.get("QUERY_STRING"):
             return reply("404 Not Found")
+        supplied_key = env.get("HTTP_X_SAWNIC_API_KEY", "").encode("utf-8")
+        if not compare_digest(supplied_key, expected_key):
+            return reply("401 Unauthorized")
         if env.get("CONTENT_TYPE", "").split(";")[0] != "application/x-www-form-urlencoded":
             return reply("415 Unsupported Media Type")
         try:
@@ -125,7 +132,9 @@ def create_app(database, upstream):
 
 
 def from_env():
-    return create_app(os.environ["NAVIDROME_DB"], os.environ["NAVIDROME_URL"])
+    key_path = Path(os.environ["SAWNIC_CHARTS_API_KEY_FILE"])
+    api_key = key_path.read_text(encoding="ascii").strip()
+    return create_app(os.environ["NAVIDROME_DB"], os.environ["NAVIDROME_URL"], api_key=api_key)
 
 
 if __name__ == "__main__":

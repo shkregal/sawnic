@@ -1,3 +1,5 @@
+import { playlistItems } from "../src/browse.js";
+
 export function moreAlbums(db, record) {
 	const artist = record.albumArtist || record.artist;
 	return db.albums.filter((id) => {
@@ -40,6 +42,12 @@ export function playingTrack(db, remote, retained) {
 export function refreshPages(pages, db) {
 	const active = new Set(db.ids);
 	return pages.map((page) => {
+		if (page.listKey && page.entries)
+			return { ...page, ...playlistItems(db, page.entries) };
+		if (page.kind === "genre")
+			return { ...page, ids: db.ids.filter((i) => db.library[i].genre === page.groupId) };
+		if (page.kind === "radio" && !db.toIds([page.groupId]).length)
+			return { key: "library" };
 		if (page.kind === "artist") {
 			const ids = db.artistTracks(page.groupId);
 			return ids.length ? { ...page, ids } : { key: "artists" };

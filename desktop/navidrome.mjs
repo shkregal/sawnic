@@ -89,6 +89,23 @@ export class Navidrome {
 	clearPortraits() {
 		this.portraits = new Map();
 	}
+	async remote({ device, op, sequence, state, ack = "", result = {} }) {
+		if (typeof device !== "string" || !/^[0-9a-f]{32}$/.test(device) ||
+			!["poll", "publish", "leave"].includes(op)) throw Error("api");
+		const args = { device, op };
+		if (op !== "leave") {
+			if (!Number.isSafeInteger(sequence) || sequence < 1 ||
+				typeof state?.id !== "string" || !state.id || state.id.length > 512 ||
+				typeof state.playing !== "boolean" || typeof ack !== "string" ||
+				(ack && !/^[0-9a-f]{24}$/.test(ack))) throw Error("api");
+			const platform = { win32: "Windows", darwin: "macOS" }[process.platform] || "Linux";
+			Object.assign(args, { platform, sequence, state: JSON.stringify(state) });
+			if (ack && op === "poll") Object.assign(args, { ack, result: JSON.stringify(result) });
+		}
+		const { remote } = await this.call("sawnicConnect", args, 11000);
+		if (!remote || typeof remote !== "object" || Array.isArray(remote)) throw Error("api");
+		return remote;
+	}
 	async charts(ids) {
 		if (!Array.isArray(ids) || ids.length > 250 ||
 			ids.some(id => typeof id !== "string" || !id || id.length > 512)) return null;

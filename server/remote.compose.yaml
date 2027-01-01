@@ -1,0 +1,28 @@
+services:
+  sawnic-connect:
+    image: sawnic-connect:1.0.0
+    pull_policy: never
+    restart: unless-stopped
+    user: "${SAWNIC_UID:?Set Navidrome UID}:${SAWNIC_GID:?Set Navidrome GID}"
+    environment:
+      NAVIDROME_URL: "${NAVIDROME_URL:-http://navidrome:4533}"
+    ports:
+      - "127.0.0.1:8548:8548"
+    volumes:
+      - type: bind
+        source: "${NAVIDROME_DATA_DIR:?Set the host data directory}/plugins/sawnic-connect/storage"
+        target: /access
+        read_only: true
+        bind:
+          create_host_path: false
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    networks: [navidrome]
+
+networks:
+  navidrome:
+    external: true
+    name: "${NAVIDROME_NETWORK:?Set the existing Navidrome network}"

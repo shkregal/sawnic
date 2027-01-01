@@ -42,6 +42,9 @@ export function Storage({ files, ui, quantity, language }) {
 					<small>
 						{[quantity("trackCount", count), size].filter(Boolean).join(" · ")}
 					</small>
+					{pending > 0 && (
+						<small role="status">{files.waiting || ui.downloading} · {pending}</small>
+					)}
 				</div>
 				{!confirm && (
 					<button

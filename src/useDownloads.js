@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
+import {
+	automaticTracks, favoritesKey, refreshSubscriptions, setAutomatic, updatedPlaylist,
+} from "./offlineSync.js";
 
 function storageKey(account) {
 	return account
@@ -93,13 +96,13 @@ export function renamedPlaylist(settings, key, title) {
 }
 
 export function clearedSettings(settings) {
-	// Keep automatic download preferences, but never requeue existing likes after a wipe.
+	// Only future additions should be queued after an explicit wipe.
 	return {
 		...settings,
-		lists: [],
+		lists: (settings.lists || []).filter((list) => list.auto && !list.kind),
 		individual: [],
 		ignored: [
-			...new Set([...(settings.ignored || []), ...(settings.likes || [])]),
+			...new Set([...(settings.ignored || []), ...automaticTracks(settings)]),
 		],
 	};
 }
@@ -111,7 +114,8 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 	const [saved, setSaved] = useState(new Set());
 	const [jobs, setJobs] = useState(new Set());
 	const [transfer, setTransfer] = useState(null);
-	const [auto, setAuto] = useState(false);
+	const [revision, changed] = useReducer((n) => n + 1, 0);
+	const auto = queue.current?.key === key && !!queue.current?.settings.auto;
 	const [ready, setReady] = useState(false);
 	const [clearing, setClearing] = useState(false);
 	const blocked = useRef(false);
@@ -127,18 +131,21 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 	}
 	function updateSnapshot(update, ...args) {
 		const state = queue.current;
-		if (!state) return;
+		if (!state || state.key !== key || state.clearing) return false;
 		const next = update(state.settings, ...args);
-		if (next === state.settings) return;
+		if (next === state.settings) return false;
+		if (!persist({ ...state, settings: next })) return false;
 		state.settings = next;
-		persist(state);
+		changed();
+		return true;
 	}
 	// Native jobs own their queue across WebView pauses and process restarts.
 	// Only read progress while a batch is pending and the UI is visible.
-	async function background(state, kind, ids) {
+	async function background(state, kind, ids, userInitiated = false) {
 		const result = await api.background({
 			kind,
 			ids,
+			userInitiated,
 			revision: state.revision,
 		});
 		if (queue.current !== state || !result || result.revision < state.revision)
@@ -181,13 +188,13 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 		const state = {
 			key,
 			settings,
+			checked: new Map(),
 			waiting: new Map(),
 			active: new Set(),
 			saved: new Set(),
 			failed: false,
 		};
 		queue.current = state;
-		setAuto(!!settings.auto);
 		const initial = api.background
 			? background(state, "status")
 			: api.list().then((ids) => {
@@ -196,6 +203,7 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 		initial
 			.then(() => {
 				if (queue.current !== state) return;
+				state.initialized = true;
 				setSaved(state.saved);
 				setReady(true);
 			})
@@ -240,16 +248,20 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 		if (queue.current === state && state.failed) notify(ui.downloadFailed);
 		state.failed = false;
 	}
-	function enqueue(ids, kind) {
+	function enqueue(ids, kind, userInitiated = false) {
 		const state = queue.current;
 		if (!state || !ready || state.clearing) return;
 		if (api.background) {
-			background(state, kind, ids).catch(() => notify(ui.downloadFailed));
+			background(state, kind, ids, userInitiated).catch(() => notify(ui.downloadFailed));
 			return;
 		}
 		for (const id of ids) {
-			if (state.active.has(id) || state.saved.has(id) === (kind !== "remove"))
+			if (state.active.has(id)) {
+				// Stop-and-remove can be requested while a desktop transfer finishes.
+				if (kind === "remove") state.waiting.set(id, "remove");
 				continue;
+			}
+			if (state.saved.has(id) === (kind !== "remove")) continue;
 			if (kind === "auto" && state.waiting.has(id)) continue;
 			state.waiting.set(id, kind);
 		}
@@ -258,31 +270,69 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 	}
 	useEffect(() => {
 		const state = queue.current;
-		if (!state || !ready || !key || state.clearing) return;
-		if (api.offline) {
-			if (!auto && state.settings.auto && api.background) enqueue([], "auto");
-			state.settings.auto = auto;
-			persist(state);
-			return;
-		}
-		const likes = fav.map((i) => library[i].remote);
-		const liked = new Set(likes);
-		const ignored = (state.settings.ignored || []).filter((id) =>
-			liked.has(id),
-		);
-		state.settings = { ...state.settings, auto, likes, ignored };
+		if (!ready || !state?.initialized || state.key !== key || state.clearing) return;
+		const settings = state.settings;
+		// The offline view contains only available files, never the full membership.
+		if (!api.offline) settings.likes = fav.map((i) => library[i].remote);
+		const wanted = automaticTracks(settings);
+		settings.ignored = (settings.ignored || []).filter((id) => wanted.has(id));
 		persist(state);
+		// A playlist may contain tracks not available in this user's catalog.
+		// Keep their IDs in the snapshot until a later library sync adds them.
+		const missing = automaticDownloads([...wanted], settings.ignored, state.saved);
+		const ids = api.toIds(missing).map((id) => library[id].remote);
+		const desired = new Set(ids);
 		for (const [id, kind] of state.waiting)
-			if (kind === "auto" && (!auto || !liked.has(id)))
-				state.waiting.delete(id);
-		// Native jobs can wait for Wi-Fi even after the WebView has gone away.
-		enqueue(
-			auto && (api.background || !api.blocked)
-				? automaticDownloads(likes, ignored, state.saved)
-				: [],
-			"auto",
-		);
-	}, [ready, key, auto, fav, library, api.offline, api.blocked, clearing]);
+			if (kind === "auto" && !desired.has(id)) state.waiting.delete(id);
+		// Android reconciles the entire automatic queue in one command, even
+		// while waiting for Wi-Fi. Manual downloads are managed separately.
+		if (!api.offline || state.reconcileOffline) {
+			enqueue(ids, "auto", state.userInitiated);
+			state.userInitiated = state.reconcileOffline = false;
+		}
+	}, [ready, key, revision, fav, library, api.toIds, api.offline, api.blocked, clearing]);
+
+	useEffect(() => {
+		const state = queue.current;
+		if (!ready || !state?.initialized || state.key !== key || api.offline || !api.playlists) return;
+		let live = true;
+		let running = false;
+		const current = () => live && queue.current === state && !state.clearing;
+		async function refresh() {
+			if (!current() || running) return;
+			running = true;
+			try {
+				await refreshSubscriptions(state, api.playlists, api.fetchPlaylist, (list, items) => {
+					updateSnapshot(updatedPlaylist, list.key, list.title, items);
+					api.onPlaylist?.(list, items);
+				}, current);
+			} finally {
+				running = false;
+			}
+		}
+		refresh();
+		const interval = setInterval(refresh, 900000);
+		window.addEventListener("online", refresh);
+		return () => {
+			live = false;
+			clearInterval(interval);
+			window.removeEventListener("online", refresh);
+		};
+	}, [ready, key, api.offline, api.playlists]);
+
+	function follow(list, enabled) {
+		const state = queue.current;
+		if (!ready || !state || state.clearing) return false;
+		if (!updateSnapshot(setAutomatic, list, enabled)) return false;
+		state.userInitiated = enabled;
+		state.reconcileOffline = true;
+		return true;
+	}
+
+	function enable(value) {
+		const likes = queue.current?.settings.likes || [];
+		return follow({ kind: "fav", key: favoritesKey, items: likes }, value);
+	}
 
 	async function clearDownloads() {
 		const state = queue.current;
@@ -338,7 +388,7 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 		else individual.add(t.remote);
 		state.settings.individual = [...individual];
 		const ignored = new Set(state.settings.ignored);
-		if (remove && auto) ignored.add(t.remote);
+		if (remove && automaticTracks(state.settings).has(t.remote)) ignored.add(t.remote);
 		else ignored.delete(t.remote);
 		state.settings.ignored = [...ignored];
 		persist(state);
@@ -368,45 +418,51 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 			progress,
 			done: savedBatch,
 		} = batchStatus(list, library, saved, jobs, previous, transfer);
-		const autoFavorites = list.kind === "fav" && auto;
-		const done = savedBatch || (autoFavorites && count === unique.length);
-		// A single song may be transferring without its entire album being queued.
-		const working =
-			busy &&
-			(!!previous || autoFavorites) &&
+		const syncable = list.kind === "fav" || (!list.kind && !!list.key);
+		const following = list.kind === "fav" ? auto : !!previous?.auto;
+		const done = following ? count === unique.length : savedBatch;
+		const working = busy && (!!previous || following) &&
 			unique.some((id) => jobs.has(id) && !saved.has(id));
-		// Auto favorites stay marked as saved while every song is available.
-		// Don't offer removal if all of them belong to other downloads.
-		const protectedFavorites =
-			autoFavorites &&
-			done &&
-			state &&
-			!removableTracks(state.settings, unique, list.kind, previous).length;
-		const disabled =
-			!ready ||
-			clearing ||
-			busy ||
-			!items.length ||
-			(api.offline && !done) ||
-			protectedFavorites;
+		const disabled = !ready || clearing || (syncable
+			? api.offline && !following && !previous
+			: busy || !items.length || (api.offline && !done));
+		const manage = syncable && (following || !!previous);
+		const snapshot = {
+			...list,
+			items: list.kind === "fav"
+				? state?.settings.likes ?? items
+				: api.offline && previous ? previous.items : items,
+		};
 		return {
 			key: list.key,
 			working,
 			progress,
 			done,
 			disabled,
+			syncable,
+			following,
+			manage,
+			title: list.kind === "fav" ? ui.fav : list.title,
+			count,
+			total: unique.length,
+			canFetch: !api.offline,
+			waiting: working && api.blocked
+				? api.mobileDownloads ? ui.waitNetwork : ui.waitWifi
+				: null,
+			follow: (value) => follow(snapshot, value),
 			remove() {
-				if (!state || disabled || !done) return;
-				state.settings.lists = (state.settings.lists || []).filter(
-					(l) => l.key !== list.key,
-				);
-				const remove = removableTracks(state.settings, unique, list.kind);
-				// As with a single track, don't immediately auto-download a removal.
-				if (autoFavorites)
-					state.settings.ignored = [
-						...new Set([...(state.settings.ignored || []), ...remove]),
-					];
-				persist(state);
+				if (!state || disabled || (!done && !manage)) return;
+				const targets = following && list.kind === "fav"
+					? snapshot.items
+					: previous?.items ?? unique;
+				const ok = updateSnapshot((settings) => ({
+					...settings,
+					...(list.kind === "fav" && { auto: false }),
+					lists: (settings.lists || []).filter((l) => l.key !== list.key),
+				}));
+				if (!ok) return;
+				state.reconcileOffline = true;
+				const remove = removableTracks(state.settings, [...new Set(targets)], list.kind);
 				if (remove.length) enqueue(remove, "remove");
 				else notify(ui.offlineRemoved);
 			},
@@ -417,13 +473,14 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 					: ui.download,
 			start() {
 				if (!state || disabled || done) return;
+				if (syncable) {
+					if (follow(snapshot, true)) notify(ui.autoDownloadStarted);
+					return;
+				}
 				if (api.blocked && count < unique.length) return notify(blockedHint);
-				if (autoFavorites) state.settings.ignored = [];
 				state.settings.lists = [
 					...(state.settings.lists || []).filter((l) => l.key !== list.key),
-					list.kind
-						? { key: list.key, kind: list.kind, items: unique }
-						: { key: list.key, title: list.title, items },
+					{ key: list.key, kind: list.kind, items: unique },
 				];
 				persist(state);
 				enqueue(unique, "manual");
@@ -432,11 +489,7 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 	}
 	return {
 		auto,
-		enable(value) {
-			if (queue.current?.clearing) return;
-			if (value && queue.current) queue.current.settings.ignored = [];
-			setAuto(value);
-		},
+		enable,
 		ready: ready && !clearing,
 		clearing,
 		clearDownloads,
@@ -451,6 +504,7 @@ export function useDownloads(account, library, fav, ui, notify, api) {
 		jobs,
 		toggle,
 		track,
+		updatePlaylist: (key, title, items) => updateSnapshot(updatedPlaylist, key, title, items),
 		renamePlaylist: (key, title) => updateSnapshot(renamedPlaylist, key, title),
 		forgetPlaylist: (key) => updateSnapshot(withoutPlaylist, key),
 		collection(kind, ids, id = "") {

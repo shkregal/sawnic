@@ -274,6 +274,7 @@ async function start() {
 		downloads = undefined;
 		return info();
 	});
+	handle("remote", (state) => client.remote(state));
 	handle("charts", (ids) => client.charts(ids));
 	handle("artist-images", () => client.artistImages());
 	handle("discover", (id) => client.discover(id));
@@ -296,13 +297,11 @@ async function start() {
 			throw new Error("api");
 		await client.call(liked ? "star" : "unstar", { id });
 	});
-	handle(
-		"playlist",
-		async (id) =>
-			(await client.call("getPlaylist", { id })).playlist?.entry?.map(
-				(t) => t.id,
-			) || [],
-	);
+	handle("playlist", async (id) => {
+		const { playlist } = await client.call("getPlaylist", { id });
+		if (!playlist || (!playlist.entry && playlist.songCount > 0)) throw Error("api");
+		return (playlist.entry ?? []).map((t) => t.id);
+	});
 	protocol.handle("sawnic", async (req) => {
 		try {
 			if (client) {

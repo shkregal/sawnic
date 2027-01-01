@@ -18,10 +18,12 @@ import { playlistItems } from "./browse.js";
 import { useBrowse } from "./useBrowse";
 import { qualityLabel } from "./quality";
 import { useSound } from "./useSound";
-import { PlaylistActionDialog, PlaylistDialog } from "./PlaylistDialog";
+import { DeletePlaylistDialog, PlaylistDialog, PlaylistName } from "./PlaylistDialog";
 import { duplicateName } from "./playlists.js";
+import { PlaylistToast, usePlaylistDeletion } from "./PlaylistToast";
 import { usePlaylistDrag } from "./usePlaylistDrag";
 import { transitionLength, remaining } from "./sound";
+import { reachedPlayThreshold } from "./listening";
 import {
 	readSession,
 	useSessionQueue,
@@ -46,6 +48,7 @@ import {
 	playbackTiming,
 } from "./playback.js";
 import { UpdatesProvider } from "./updates";
+import { useRemote } from "./useRemote";
 import { usePreference } from "./usePreference";
 import { Preferences, PlaybackSettings } from "./preferences";
 import { LocaleProvider, useLocale } from "./locale";
@@ -152,14 +155,19 @@ function Icon({
 		</button>
 	);
 }
-function PlaylistTitle({ list, editing, rename, remove }) {
+function PlaylistTitle({ list, lists, editing, rename, remove, notify }) {
 	const { ui, format } = useLocale();
 	const menu = useRef(null);
 	const [confirming, setConfirming] = useState(false);
+	const [renaming, setRenaming] = useState(false);
 
 	return (
 		<div className="playlistTitle">
-			<h1>{list.title}</h1>
+			<PlaylistName
+				{...{ list, lists, ui, notify, renaming, setRenaming }}
+				disabled={editing}
+				save={rename}
+			/>
 			<Icon
 				icon={Ellipsis}
 				label={ui.playlistOptions}
@@ -177,7 +185,7 @@ function PlaylistTitle({ list, editing, rename, remove }) {
 				<button
 					onClick={() => {
 						menu.current.hidePopover();
-						rename();
+						setRenaming(true);
 					}}
 				>
 					<Pencil /> {ui.renameList}
@@ -195,8 +203,7 @@ function PlaylistTitle({ list, editing, rename, remove }) {
 				</button>
 			</div>
 			{confirming && (
-				<PlaylistActionDialog
-					action="delete"
+				<DeletePlaylistDialog
 					{...{ list, ui, format }}
 					submit={remove}
 					close={() => setConfirming(false)}
@@ -381,11 +388,14 @@ function App({ data: initialData, account, logout, setAccount }) {
 	const [trail, setTrail] = useState([initialPage]),
 		[pos, setPos] = useState(0),
 		[query, setQuery] = useState("");
-	const [lists, setLists] = useState(initialLists),
+	const [storedLists, setLists] = useState(initialLists),
 		[fav, setFav] = useState(favs),
 		[history, setHistory] = useState(recent);
 	const files = useDownloads(account, library, fav, ui, notify, {
 		list: window.sawnic.downloads,
+		playlists: initialLists,
+		toIds: data.toIds,
+		fetchPlaylist: window.sawnic.playlist,
 		bytes: window.sawnic.downloadBytes,
 		clear: window.sawnic.clearDownloads,
 		change: window.sawnic.download,
@@ -411,6 +421,28 @@ function App({ data: initialData, account, logout, setAccount }) {
 		[library, ui],
 	);
 	const profile = JSON.stringify([account.server, account.user]);
+	const deletion = usePlaylistDeletion({
+		session: profile,
+		submit: window.sawnic.playlistChange,
+		notify,
+		ui,
+		onDeleted(key) {
+			listRevision.current++;
+			files.forgetPlaylist(key);
+			setLists((prev) =>
+				prev.map((l) => l.key === key
+					? { ...l, hidden: true, loaded: true, ids: [], count: 0 }
+					: l),
+			);
+		},
+	});
+	// Preserve the indices used in navigation even when a server sync arrives.
+	const lists = useMemo(
+		() => deletion.hidden.size
+			? storedLists.map((l) => deletion.hidden.has(l.key) ? { ...l, hidden: true } : l)
+			: storedLists,
+		[storedLists, deletion.hidden],
+	);
 	const sessionKey = "sawn.queue." + profile;
 	const [saved] = useState(() => readSession(sessionKey, initialData));
 	const [albumHistory, rememberAlbums] = usePreference(
@@ -623,11 +655,18 @@ function App({ data: initialData, account, logout, setAccount }) {
 		current.remote,
 		listening.stats,
 	);
-	useMediaKeys(current, playing, previousMode, {
+	const transport = {
 		play: () => setPlaying(true),
 		pause: () => setPlaying(false),
 		nexttrack: () => next(),
 		previoustrack: () => next(-1),
+	};
+	const remote = useRemote(profile, {
+		audio, playback, library, data, transport, playing, repeat, speed, total, elapsed,
+		deck: sound.deck, previousMode, seek, playQueue, setPlayback, setRepeat,
+	});
+	useMediaKeys(current, playing, previousMode, {
+		...transport,
 		stop: () => {
 			setPlaying(false);
 			seek(0);
@@ -796,14 +835,15 @@ function App({ data: initialData, account, logout, setAccount }) {
 			window.sawnic
 				.playlist(list.key)
 				.then((remoteIds) => {
-					if (active)
-						setLists((prev) =>
-							prev.map((l) =>
-								l === list
-									? { ...l, ...playlistItems(data, remoteIds), loaded: true }
-									: l,
-							),
-						);
+					if (!active) return;
+					files.updatePlaylist(list.key, list.title, remoteIds);
+					setLists((prev) =>
+						prev.map((l) =>
+							l === list
+								? { ...l, ...playlistItems(data, remoteIds), loaded: true }
+								: l,
+						),
+					);
 				})
 				.catch(() => {
 					if (!active) return;
@@ -1157,6 +1197,17 @@ function App({ data: initialData, account, logout, setAccount }) {
 			setSharing(false);
 		}
 	}
+	function deletePlaylist() {
+		deletion.schedule(list);
+		// Do not leave a deleted playlist behind the Back button.
+		const history = trail.slice(0, pos).filter((entry) => entry !== page);
+		if (history.at(-1) !== "home") history.push("home");
+		setTrail(history);
+		setPos(history.length - 1);
+		setLimit(trackBatch);
+		close();
+		main.current.scrollTop = 0;
+	}
 	async function changeList(action, target, options = {}) {
 		const { song, name, position, fromDialog } = options;
 		if (editing) return;
@@ -1174,7 +1225,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 					: song == null
 						? undefined
 						: all[song].remote,
-				name: action === "delete" ? target.title : title,
+				name: title,
 				position,
 			});
 			listRevision.current++;
@@ -1192,8 +1243,6 @@ function App({ data: initialData, account, logout, setAccount }) {
 			setLists((prev) =>
 				prev.map((l) => {
 					if (l.key !== target.key) return l;
-					if (action === "delete")
-						return { ...l, hidden: true, loaded: true, ids: [], count: 0 };
 					if (action === "rename") return { ...l, title };
 					return {
 						...l,
@@ -1203,18 +1252,15 @@ function App({ data: initialData, account, logout, setAccount }) {
 					};
 				}),
 			);
-			if (action === "delete") {
-				files.forgetPlaylist(target.key);
-				go("home");
-			} else if (action !== "add") close();
+			if (action === "rename") files.renamePlaylist(target.key, title);
+			if (result?.entries) files.updatePlaylist(target.key, target.title, result.entries);
+			if (action === "remove") close();
 			notify(
 				action === "add"
 					? result.duplicate
 						? ui.alreadyAdded
 						: format("addedTo", { name: target.title })
-					: action === "delete"
-						? ui.playlistDeleted
-						: ui.playlistUpdated,
+					: ui.playlistUpdated,
 			);
 		} catch (err) {
 			if (fromDialog) throw err;
@@ -1569,8 +1615,9 @@ function App({ data: initialData, account, logout, setAccount }) {
 		);
 	}
 	function openCollection() {
+		if (list?.loaded && !list.hidden) return files.playlist(list);
+		if (page === "fav") return files.collection(page, fav);
 		if (!content.length) return null;
-		if (list?.loaded) return files.playlist(list);
 		if (album)
 			return files.collection(
 				kind,
@@ -1582,7 +1629,6 @@ function App({ data: initialData, account, logout, setAccount }) {
 		if (kind === "mix") return files.collection(kind, content, pageMix.kind);
 		if (station && !station.loading)
 			return files.collection("radio", content, library[station.seed].remote);
-		if (page === "fav") return files.collection(page, fav);
 		if (page === "top" || page === "recent")
 			return files.collection(page, content);
 		return null;
@@ -1595,15 +1641,16 @@ function App({ data: initialData, account, logout, setAccount }) {
 				page === "new",
 			people = page === "artists";
 		const batch = !grid && openCollection();
-		const actions = !grid && !!content.length && (
+		const actions = !grid && (!!content.length || batch?.syncable) && (
 			<div className="row collectionActions">
-				<button className="primary" onClick={() => play(content)}>
+				<button className="primary" disabled={!content.length} onClick={() => play(content)}>
 					<Play size={18} fill="currentColor" />
 					{ui.play}
 				</button>
 				<Icon
 					icon={Shuffle}
 					label={ui.shuffle}
+					disabled={!content.length}
 					onClick={() => play(content, null, true)}
 				/>
 				{batch && (
@@ -1658,10 +1705,9 @@ function App({ data: initialData, account, logout, setAccount }) {
 							{list?.key && !list.hidden && !list.readonly && !data.offline ? (
 								<PlaylistTitle
 									key={JSON.stringify([list.key, list.title])}
-									list={list}
-									editing={editing}
-									rename={() => togglePanel("rename")}
-									remove={() => changeList("delete", list, { fromDialog: true })}
+									{...{ list, lists, editing, notify }}
+									rename={(name) => changeList("rename", list, { name, fromDialog: true })}
+									remove={deletePlaylist}
 								/>
 							) : (
 								<h1>{pageTitle}</h1>
@@ -1812,34 +1858,12 @@ function App({ data: initialData, account, logout, setAccount }) {
 		}
 		const titles = {
 			sleep: ui.sleepTimer,
-			rename: ui.renameList,
 			queue: ui.queue,
 			now: ui.now,
 			settings: ui.settings,
 			profile: ui.profile,
 			lyrics: ui.lyrics,
 		};
-		const form = (
-			<form
-				onSubmit={(e) => {
-					e.preventDefault();
-					changeList("rename", list, { name: e.target.titleInput.value });
-				}}
-			>
-				<small>{ui.serverPlaylist}</small>
-				<input
-					required
-					maxLength={100}
-					defaultValue={list?.title}
-					name="titleInput"
-					placeholder={ui.playlistName}
-					aria-label={ui.playlistName}
-				/>
-				<button className="primary" disabled={editing}>
-					<Pencil size={17} /> {ui.saveList}
-				</button>
-			</form>
-		);
 		return (
 			<aside
 				className={
@@ -1930,7 +1954,6 @@ function App({ data: initialData, account, logout, setAccount }) {
 						<div className="row">{controls()}</div>
 					</>
 				)}
-				{panel === "rename" && form}
 				{panel === "profile" && (
 					<>
 						<div className="row">
@@ -1944,7 +1967,10 @@ function App({ data: initialData, account, logout, setAccount }) {
 							</div>
 						</div>
 						<ServerStatus server={account.server} />
-						<button className="signOut" onClick={logout}>
+						<button className="signOut" onClick={() => {
+							deletion.undo();
+							logout();
+						}}>
 							<LogOut size={18} aria-hidden="true" />
 							{ui.signOut}
 						</button>
@@ -1952,6 +1978,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 				)}
 				{panel === "settings" && (
 					<Preferences
+						remote={remote}
 						focusTray={focusTray}
 						setFocusTray={setFocusTray}
 						{...{
@@ -2090,6 +2117,8 @@ function App({ data: initialData, account, logout, setAccount }) {
 											sound.settings.fade &&
 											!a.paused &&
 											!a.seeking &&
+											// Crossfading hands progress tracking to the next song.
+											reachedPlayThreshold(a.currentTime, a.duration) &&
 											remaining(a) <= sound.settings.fade
 										) {
 											const target = advance(playback, 1, true, repeat);
@@ -2504,11 +2533,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 						}
 					/>
 				)}
-				{notice && (
-					<div className="toast" role="status">
-						{notice}
-					</div>
-				)}
+				<PlaylistToast message={notice} {...{ deletion, ui, quantity }} />
 			</SidebarLayout>
 		</Catalog.Provider>
 	);

@@ -8,6 +8,10 @@ export function listenState(saved) {
 	};
 }
 
+export function reachedPlayThreshold(played, duration) {
+	return Number.isFinite(duration) && duration > 0 && played >= duration * 0.75;
+}
+
 export function recordProgress(state, audio, duration) {
 	const position = audio.currentTime;
 	if (audio.seeking || !Number.isFinite(position)) {
@@ -17,11 +21,7 @@ export function recordProgress(state, audio, duration) {
 	if (state.last !== null && position > state.last)
 		state.heard += position - state.last;
 	state.last = position;
-	if (
-		state.submitted ||
-		!(duration > 0) ||
-		state.heard < Math.min(duration / 2, 240)
-	)
+	if (state.submitted || !reachedPlayThreshold(state.heard, duration))
 		return false;
 	state.submitted = true;
 	return true;

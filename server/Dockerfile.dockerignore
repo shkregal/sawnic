@@ -1,0 +1,7 @@
+**
+!server/
+!server/Dockerfile
+!server/requirements.txt
+!server/charts.py
+!LICENSE
+!NOTICE

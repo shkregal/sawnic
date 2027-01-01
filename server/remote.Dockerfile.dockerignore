@@ -1,0 +1,7 @@
+**
+!server/
+!server/remote.Dockerfile
+!server/requirements.txt
+!server/remote.py
+!LICENSE
+!NOTICE

@@ -5,40 +5,86 @@ import { trackBatch } from "./trackRange.js";
 import { trackTime } from "./playback.js";
 import { duplicateName, playlistLimit, playlistMatches, toggleTrack } from "./playlists.js";
 
-export function PlaylistActionDialog({ action, list, lists, ui, format, submit, close }) {
-	const dialog = useRef(null);
+export function PlaylistName({
+	list, lists, ui, notify, renaming, setRenaming, save, disabled,
+}) {
 	const input = useRef(null);
-	const [saving, setSaving] = useState(false);
-	const [error, setError] = useState("");
-	const [name, setName] = useState(list.title);
-	const renaming = action === "rename";
-	const title = name.trim();
-	const duplicate = renaming && !!title && duplicateName(lists, title, list.key);
-	const disabled = saving || (renaming && (
-		!title || title === list.title || title.length > 100 || duplicate
-	));
+	const [pending, setPending] = useState("");
+
+	useLayoutEffect(() => {
+		if (renaming) {
+			input.current.focus();
+			input.current.select();
+		}
+	}, [renaming]);
+
+	async function finish(event) {
+		const title = event.currentTarget.value.trim();
+		setRenaming(false);
+		if (!title || title === list.title.trim()) return;
+		if (duplicateName(lists, title, list.key)) return notify(ui.duplicateList);
+		setPending(title);
+		try {
+			await save(title);
+		} catch (err) {
+			const reason = String(err);
+			if (reason.endsWith("changed")) notify(ui.listChanged);
+			else if (reason.endsWith("duplicateList")) notify(ui.duplicateList);
+			else notify(ui.listSaveFailed);
+		} finally {
+			setPending("");
+		}
+	}
+
+	return (
+		<h1 className="playlistName">
+			{renaming ? (
+				<input
+					ref={input}
+					defaultValue={list.title}
+					aria-label={ui.playlistName}
+					placeholder={ui.playlistName}
+					maxLength={100}
+					autoComplete="off"
+					enterKeyHint="done"
+					onBlur={finish}
+					onKeyDown={(event) => {
+						if (event.nativeEvent.isComposing) return;
+						if (event.key !== "Escape" && event.key !== "Enter") return;
+						event.preventDefault();
+						event.stopPropagation();
+						// Commit through blur only, so Enter cannot send two updates.
+						if (event.key === "Escape") event.currentTarget.value = "";
+						event.currentTarget.blur();
+					}}
+				/>
+			) : (
+				<button
+					type="button"
+					onClick={() => setRenaming(true)}
+					title={ui.renameList}
+					disabled={disabled || !!pending}
+					aria-busy={!!pending}
+				>
+					{pending || list.title}
+				</button>
+			)}
+		</h1>
+	);
+}
+
+export function DeletePlaylistDialog({ list, ui, format, submit, close }) {
+	const dialog = useRef(null);
 
 	useLayoutEffect(() => {
 		const el = dialog.current;
 		el.showModal();
-		input.current?.select();
 		return () => el.close();
 	}, []);
 
-	async function confirm(event) {
+	function confirm(event) {
 		event.preventDefault();
-		if (disabled) return;
-		setSaving(true);
-		setError("");
-		try {
-			await submit(title);
-		} catch (err) {
-			const reason = String(err);
-			if (reason.endsWith("changed")) setError(ui.listChanged);
-			else if (reason.endsWith("duplicateList")) setError(ui.duplicateList);
-			else setError(ui.listSaveFailed);
-			setSaving(false);
-		}
+		submit();
 	}
 
 	return (
@@ -46,50 +92,24 @@ export function PlaylistActionDialog({ action, list, lists, ui, format, submit, 
 			ref={dialog}
 			className="playlistActionDialog"
 			aria-labelledby="playlistActionTitle"
-			aria-describedby={renaming ? undefined : "deletePlaylistHint"}
+			aria-describedby="deletePlaylistHint"
 			onClick={(event) => {
-				if (!saving && event.target === event.currentTarget) close();
+				if (event.target === event.currentTarget) close();
 			}}
 			onCancel={(event) => {
 				event.preventDefault();
-				if (!saving) close();
+				close();
 			}}
 		>
 			<form onSubmit={confirm}>
-				<h2 id="playlistActionTitle">
-					{renaming ? ui.renameList : format("confirmDelete", { name: list.title })}
-				</h2>
-				{renaming ? (
-					<input
-						ref={input}
-						aria-label={ui.playlistName}
-						aria-invalid={duplicate}
-						placeholder={ui.playlistName}
-						value={name}
-						onChange={(event) => {
-							setName(event.target.value);
-							setError("");
-						}}
-						maxLength={100}
-						readOnly={saving}
-						autoComplete="off"
-						enterKeyHint="done"
-						required
-					/>
-				) : (
-					<p id="deletePlaylistHint">{ui.deleteListHint}</p>
-				)}
-				{(duplicate || error) && <p role="alert">{duplicate ? ui.duplicateList : error}</p>}
+				<h2 id="playlistActionTitle">{format("confirmDelete", { name: list.title })}</h2>
+				<p id="deletePlaylistHint">{ui.deleteListHint}</p>
 				<div className="playlistDialogActions">
-					<button type="button" disabled={saving} onClick={close}>
+					<button type="button" onClick={close}>
 						{ui.cancel}
 					</button>
-					<button
-						type="submit"
-						className={renaming ? "confirmRename" : "confirmDelete"}
-						disabled={disabled}
-					>
-						{renaming ? (saving ? ui.playlistSaving : ui.saveList) : ui.deleteButton}
+					<button type="submit" className="confirmDelete">
+						{ui.deleteButton}
 					</button>
 				</div>
 			</form>

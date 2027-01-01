@@ -280,3 +280,28 @@ test("Chart requests use authenticated form posts with repeated IDs and no URL c
 	assert.equal(track.format, "flac");
 	assert.equal(track.bitRate, 928);
 });
+
+test("same-length playlist edits trigger a metadata refresh without a catalog scan", async () => {
+	const client = new Navidrome(account);
+	let changed = "2026-01-01T12:00:00Z";
+	client.revision = async () => JSON.stringify(["test", 1]);
+	client.call = async (name) => {
+		if (name === "getPlaylists")
+			return { playlists: { playlist: [{ id: "p", name: "Set", songCount: 2, changed }] } };
+		if (name === "search3") throw Error("Unexpected catalog scan");
+		return {};
+	};
+	const tracks = [{ remote: "a" }];
+	client.restore({
+		revision: await client.revision(),
+		savedAt: Date.now(),
+		tracks,
+		meta: await client.userData(),
+	});
+	assert.equal(await client.sync(tracks), null);
+	client.lastLoad = 0;
+	changed = "2026-01-01T12:01:00Z";
+	const next = await client.sync(tracks);
+	assert.equal(next.tracks, tracks);
+	assert.equal(next.playlists[0].changed, changed);
+});

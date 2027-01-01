@@ -15,6 +15,7 @@ export function playlistInfo(list, user) {
 		title: list.name,
 		count: list.songCount ?? list.entry?.length ?? 0,
 		cover: list.coverArt,
+		changed: list.changed,
 		readonly: Boolean(
 			list.readonly ||
 				list.readOnly ||
