@@ -366,3 +366,55 @@ button.albumTitleLink:is(:hover, :focus-visible) {
 	font-weight: 500;
 	font-variant-numeric: tabular-nums;
 }
+
+/* The home preview and full chart share the same period controls. */
+.chartPeriods {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 7px;
+	width: 308px;
+	max-width: 100%;
+	margin: 0 0 12px;
+}
+.chartPeriods button {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 36px;
+	border-radius: 9px;
+	background: var(--card);
+	color: var(--muted);
+	font-size: 14px;
+	font-weight: 560;
+	text-align: center;
+	transition: color 140ms, background-color 140ms;
+}
+.chartPeriods button[aria-pressed="true"],
+.chartPeriods button[aria-pressed="true"]:hover:not(:disabled) {
+	color: var(--active, var(--accent));
+	background: color-mix(in srgb, currentColor 16%, var(--base));
+	font-weight: 650;
+}
+.chartPeriods button:focus-visible {
+	outline: 2px solid var(--active, var(--accent));
+	outline-offset: 2px;
+}
+.screen .chartPeriods {
+	width: 100%;
+}
+.screen .chartPeriods button {
+	min-height: 44px;
+}
+.chartLegacy,
+.chartStatus {
+	display: block;
+	margin-bottom: 12px;
+	color: var(--muted);
+	font-size: 14px;
+}
+.chartStatus button {
+	display: inline-flex;
+	margin-inline-start: 12px;
+	min-height: 40px;
+	color: var(--active, var(--accent));
+}

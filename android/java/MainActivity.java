@@ -384,7 +384,7 @@ public final class MainActivity extends Activity {
                     "queueIds","editQueue","playAt").contains(command))throw new IOException();
                 return lib.api("sawnicConnect","op","send","device",device,"command",command,
                     "args",args.getJSONObject("args").toString()).getJSONObject("remote");
-            case "charts":return lib.charts(args.getJSONArray("ids"));
+            case "charts":return lib.charts(args.getJSONArray("ids"),args.optString("period",""));
             case "artistImages":return lib.artistImages();
             case "discover":return new JSONArray(lib.discover(id,args.optBoolean("radio")));
             case "history":return lib.history();

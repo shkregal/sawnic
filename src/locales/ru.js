@@ -254,6 +254,13 @@ export default {
 		other: "альбома",
 	},
 	charts: "Топ-чарт",
+	chartPeriod: "Период чарта",
+	chartWeek: "7 дней",
+	chartMonth: "30 дней",
+	chartAll: "Всё время",
+	chartEmpty: "За этот период пока нет прослушиваний.",
+	chartLoading: "Загружаем чарт…",
+	chartFailed: "Не удалось загрузить чарт.",
 	popular: "Популярное",
 	popularOn: "Популярное на {server}",
 	playCount: {

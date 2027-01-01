@@ -249,6 +249,13 @@ export default {
 		other: "albums",
 	},
 	charts: "Top Charts",
+	chartPeriod: "Chart period",
+	chartWeek: "7 days",
+	chartMonth: "30 days",
+	chartAll: "All time",
+	chartEmpty: "No plays in this period yet.",
+	chartLoading: "Loading chart…",
+	chartFailed: "Couldn’t load the chart.",
 	popular: "Popular",
 	popularOn: "Popular on {server}",
 	playCount: {

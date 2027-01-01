@@ -3,7 +3,7 @@ import { SelectField } from "../src/SelectField";
 import { TrackWindow } from "../src/TrackWindow";
 import { trackBatch } from "../src/trackRange.js";
 import { qualityLabel } from "../src/quality";
-import { useChart, PlayCount } from "../src/Charts";
+import { ChartPeriods, ChartStatus, PlayCount, useTopChart } from "../src/Charts";
 import { AlbumLink, Credits, SongTarget } from "../src/Credits";
 import { ArtistImages, ArtistPortrait } from "../src/Artist";
 import { DeletePlaylistDialog, PlaylistDialog, PlaylistName } from "../src/PlaylistDialog";
@@ -35,6 +35,7 @@ import {
 	House,
 	Search,
 	Library,
+	ChartColumnIncreasing,
 	Download,
 	ChevronLeft,
 	ChevronRight,
@@ -96,7 +97,7 @@ function call(action, args = {}) {
 }
 const ping = () => call("ping");
 const recentSkips = async (db) => db.toIds(await call("skipped").catch(() => []));
-const loadChart = (ids) => call("charts", { ids });
+const loadChart = (ids, period) => call("charts", { ids, period });
 const loadArtistImages = () => call("artistImages");
 const stamp = (ms) =>
 	Math.floor(ms / 60000) +
@@ -364,7 +365,8 @@ function App() {
 	const connected = useConnectedPlayer(call, localNow, notify, ui);
 	const { now, selected } = connected;
 	const db = account?.db;
-	const chart = useChart(account?.offline ? null : loadChart, db);
+	const charts = useTopChart(account?.offline ? null : loadChart, db);
+	const { chart } = charts;
 	const updates = useMobileUpdate(checkLatest, call, ui, format);
 	const revision = useRef(0),
 		listRevision = useRef(0),
@@ -1254,10 +1256,13 @@ function App() {
 				) : (
 					<p>{ui.historyEmpty}</p>
 				)}
-				{!!chart?.ids.length && (
+				{charts.available && (
 					<>
 						{heading("charts")}
-						{rows(chart.ids, 5, false, chart.counts)}
+						<ChartPeriods state={charts} ui={ui} />
+						{chart?.ids.length
+							? rows(chart.ids, 5, false, chart.counts)
+							: <ChartStatus state={charts} ui={ui} />}
 					</>
 				)}
 				{heading("new")}
@@ -1524,6 +1529,7 @@ function App() {
 						[Users, "artists"],
 						[Music2, "songs"],
 						[Tags, "genres"],
+						...(charts.available ? [[ChartColumnIncreasing, "charts"]] : []),
 						[AudioLines, "recent"],
 					].map(([I, k]) => link(I, ui[k], () => go(k)))}
 					<div className="mobilePlaylists">
@@ -1552,6 +1558,7 @@ function App() {
 			["new", "albums", "artists", "artistAlbums"].includes(key);
 		return (
 			<>
+				{key === "charts" && <ChartPeriods state={charts} ui={ui} />}
 				{key === "recent" && (
 					<RecentSwitch
 						ui={ui}
@@ -1573,8 +1580,8 @@ function App() {
 					])}
 					page={page}
 					server={account.server}
-					loadChart={chart && loadChart}
-					counts={key === "charts" ? chart?.counts : undefined}
+					loadChart={charts.available && loadChart}
+					charts={key === "charts" ? charts : null}
 					artistBack={artistPage && icon(ArrowLeft, ui.back, back, "roundBack")}
 					source={source}
 					radioBusy={radioBusy}

@@ -268,6 +268,7 @@ test("Chart requests use authenticated form posts with repeated IDs and no URL c
 		assert.equal(opts.method, "POST");
 		assert.equal(opts.redirect, "error");
 		assert.deepEqual(opts.body.getAll("id"), ["one", "two"]);
+		assert.equal(opts.body.has("period"), false);
 		assert.equal(opts.body.get("u"), account.user);
 		assert.ok(opts.body.get("t"));
 		return Response.json({
@@ -304,4 +305,27 @@ test("same-length playlist edits trigger a metadata refresh without a catalog sc
 	const next = await client.sync(tracks);
 	assert.equal(next.tracks, tracks);
 	assert.equal(next.playlists[0].changed, changed);
+});
+
+test("Only Top Charts sends one explicit period, including the all-time override", async () => {
+	const requested = [];
+	const client = new Navidrome(account, (url, opts) => {
+		assert.equal(url, "https://music.example.org/base/rest/getSawnicCharts.view");
+		assert.equal(opts.method, "POST");
+		assert.ok(opts.body.get("t"));
+		const period = opts.body.get("period");
+		requested.push(period);
+		assert.deepEqual(opts.body.getAll("period"), [period]);
+		assert.equal(opts.body.has("days"), false);
+		assert.equal(opts.body.has("id"), false);
+		return Response.json({
+			"subsonic-response": { status: "ok", charts: { period, songs: [["one", 4]] } },
+		});
+	});
+	for (const period of ["7d", "30d", "all"]) {
+		assert.deepEqual(await client.charts([], period), { period, songs: [["one", 4]] });
+	}
+	assert.equal(await client.charts(["one"], "7d"), null);
+	assert.equal(await client.charts([], "91d"), null);
+	assert.deepEqual(requested, ["7d", "30d", "all"]);
 });

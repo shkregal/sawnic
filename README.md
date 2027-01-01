@@ -17,13 +17,13 @@ Under **Assets**, choose **one file** for your device. Each package includes eve
 
 The Windows installer is unsigned. The Android package is signed. The `.yml` and `.blockmap` files are for automatic updates. To verify a download, compare its SHA-256 hash with the entry in `SHA256SUMS.txt`.
 
-## What’s new in 0.6.7
+## What’s new in 0.6.8
 
-- **Sawnic Connect.** Control desktop playback from the regular Android player. The track, position and queue stay in sync, with audio on the computer. Choose **This phone** to return to your independent queue. Connect requires the [optional Navidrome plugin and relay](server/REMOTE.md).
-- **Keep playlists offline.** Turn on auto-download for individual playlists and Favorites. New additions download on sync, and removing one collection keeps tracks saved elsewhere.
-- **Resume on Android.** Reopen your queue at the saved position, with shuffle and repeat preserved. Use **Play next**, drag tracks to reorder them or clear upcoming songs.
-- **Undo playlist deletion.** Restore a playlist from the notification before the deletion is sent to the server.
-- **Listening history.** A play now counts after you have listened to 75% of the track. Skipping ahead does not add listening time.
+- **Compare three charts.** See which tracks led your server over the last **7 days**, **30 days** or **All time**. The first view opens on 30 days. Sawnic remembers your choice on each device.
+- **Open Top Charts directly.** Look below **Genres** in the desktop sidebar or in **Library** on Android. The same period buttons are available on Home and in the full chart.
+- **Switch periods without interrupting playback.** Each period has its own ten-minute cache. Your queue, personal Most played list and all-time artist totals stay unchanged.
+
+The period buttons require [Sawnic Charts](https://github.com/shkregal/sawnic-charts) 1.1 or later on your server. Older versions show all-time totals only. See [Shared charts](#shared-charts) for details.
 
 ## Screenshots
 
@@ -98,9 +98,13 @@ Sawnic uses stream information and the original track metadata when available. F
 
 ## Shared charts
 
-With the [optional charts companion](server/README.md) enabled by your server administrator, **Home → Top Charts** lists up to 50 tracks ranked by total plays across accounts. Artist profiles show the top tracks and total plays for that artist. Only tracks in libraries your account can access are included. Everyone with access to a shared library can see its aggregate counts.
+With [Sawnic Charts](https://github.com/shkregal/sawnic-charts) enabled for your account, **Home → Top Charts** ranks up to 50 tracks by plays across accounts in libraries you can access. On desktop and Android, select **7 days**, **30 days** or **All time** on Home or in the full chart. Home and the full chart share the same selection.
 
-If the endpoint is unavailable or there are no plays, the shared charts stay hidden. **Most played** always reflects your personal listening history.
+Find **Top Charts** directly below **Genres** in the desktop sidebar and in **Library** on Android. On desktop, you can hide the shortcut in **Settings → Sidebar** and still open the chart from Home.
+
+The 7-day and 30-day charts use Navidrome’s recorded listening history. Server administrators can enable it with `EnableScrobbleHistory`. You can switch periods even when a ranking is empty. Without the charts service, Sawnic hides the section.
+
+Artist profiles still show all-time server counts. **Most played** always reflects your personal listening history.
 
 ## Android
 

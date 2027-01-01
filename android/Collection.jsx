@@ -2,6 +2,7 @@ import { SelectField } from "../src/SelectField";
 import { PageEnd, TrackWindow } from "../src/TrackWindow";
 import { trackBatch } from "../src/trackRange.js";
 import { ArtistProfile } from "../src/Artist";
+import { ChartStatus } from "../src/Charts";
 import { useMemo, useState } from "react";
 import {
 	ArrowDown,
@@ -52,7 +53,7 @@ export function Collection({
 	artistBack,
 	loadChart,
 	server,
-	counts,
+	charts,
 	source,
 	refreshRadio,
 	radioBusy,
@@ -220,6 +221,7 @@ export function Collection({
 			)}
 		</>
 	);
+	if (charts && !source.length) return <ChartStatus state={charts} ui={ui} />;
 	const playback = !grid && (
 		<>
 			<button
@@ -264,7 +266,7 @@ export function Collection({
 			) : (
 				!grid &&
 				(!!source.length || batch?.syncable) &&
-				section !== "search" && (
+				section !== "search" && !charts && (
 					<div className="collectionInfo">
 						<small>{count}</small>
 						{download}
@@ -313,7 +315,7 @@ export function Collection({
 							</button>
 						</>
 					)}
-					{section === "search" && (
+					{(section === "search" || charts) && (
 						<small>{quantity("trackCount", ids.length)}</small>
 					)}
 					{!artistBack && playback}
@@ -397,7 +399,7 @@ export function Collection({
 				</div>
 			) : (
 				<TrackWindow count={ids.length}>
-					{(start, end) => rows(ids, end, false, counts, start, listRows)}
+					{(start, end) => rows(ids, end, false, charts?.chart?.counts, start, listRows)}
 				</TrackWindow>
 			)}
 			{grid && ids.length > limit && (

@@ -275,7 +275,7 @@ async function start() {
 		return info();
 	});
 	handle("remote", (state) => client.remote(state));
-	handle("charts", (ids) => client.charts(ids));
+	handle("charts", (ids, period) => client.charts(ids, period));
 	handle("artist-images", () => client.artistImages());
 	handle("discover", (id) => client.discover(id));
 	handle("similar", async (artist) => {

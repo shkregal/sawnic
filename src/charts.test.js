@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { catalog } from "./library.js";
-import { fetchChart, localChart, serverName } from "./charts.js";
+import { chartPeriods, chartTTL, fetchChart, localChart, serverName, topChartCache } from "./charts.js";
 import { createLocale } from "./i18n.js";
 
 test("Artist headlines use only the hostname of the connected server", () => {
@@ -42,4 +42,59 @@ test("Artist totals use all songs once, including songs outside the top 50", asy
 	assert.equal(await fetchChart(async () => null, ids), null);
 	assert.equal(await fetchChart(async () => [], ids, () => true), null);
 	assert.equal((await fetchChart(async () => [["guest", 5]], ["one"])).size, 0);
+});
+
+test("Chart periods use distinct cached rankings and share in-flight requests", async (t) => {
+	let now = 100;
+	t.mock.method(Date, "now", () => now);
+	const calls = [];
+	const load = async (ids, period) => {
+		assert.deepEqual(ids, []);
+		calls.push(period);
+		return { period, songs: [[period, calls.length]] };
+	};
+	const cache = topChartCache(load);
+	const first = cache("7d");
+	assert.equal(cache("7d"), first);
+	for (const period of chartPeriods) {
+		const { entries, legacy } = await cache(period).result;
+		assert.deepEqual([...entries.keys()], [period]);
+		assert.equal(legacy, false);
+	}
+	assert.deepEqual(calls, ["7d", "30d", "all"]);
+	now += chartTTL - 1;
+	assert.equal(cache("7d"), first);
+	now++;
+	assert.notEqual(cache("7d"), first);
+	assert.equal(calls.length, 4);
+	assert.notEqual(topChartCache(load)("7d"), first);
+});
+
+test("An empty period, an old server, and a failed chart are distinct", async () => {
+	const replies = [
+		{ period: "all", songs: [["stale", 500]] },
+		{ period: "30d", songs: Array(51).fill(["a", 9]) },
+		null,
+		{ period: "30d", songs: [] },
+	];
+	const cache = topChartCache(async () => replies.shift());
+	for (let n = 0; n < 3; n++) await assert.rejects(cache("30d").result);
+	assert.deepEqual(await cache("30d").result, { entries: new Map(), legacy: false });
+	const old = topChartCache(async () => ({ songs: [["a", 43]] }));
+	assert.deepEqual(await old("30d").result, { entries: new Map([["a", 43]]), legacy: true });
+});
+
+test("Failed requests can be retried without losing other periods", async () => {
+	let failed = false;
+	const cache = topChartCache(async (_, period) => {
+		if (period === "7d" && !failed) {
+			failed = true;
+			throw Error("429");
+		}
+		return { period, songs: [["one", period === "7d" ? 7 : 100]] };
+	});
+	const lifetime = cache("all");
+	await assert.rejects(cache("7d").result, /429/);
+	assert.equal((await cache("7d").result).entries.get("one"), 7);
+	assert.equal(cache("all"), lifetime);
 });

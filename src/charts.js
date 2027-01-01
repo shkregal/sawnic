@@ -1,5 +1,44 @@
-// The server ranks its whole catalog. For an artist, ask only for that
-// profile's track IDs, including collaborations and legacy artist credits.
+export const chartPeriods = ["7d", "30d", "all"];
+export const chartTTL = 10 * 60 * 1000;
+
+function readSongs(songs, limit, entries, scope) {
+	if (!Array.isArray(songs) || songs.length > limit) return false;
+	for (const item of songs) {
+		if (!Array.isArray(item)) continue;
+		const [remote, count] = item;
+		if (typeof remote !== "string" || (scope && !scope.has(remote))) continue;
+		if (Number.isSafeInteger(count) && count > 0) entries.set(remote, count);
+	}
+	return true;
+}
+
+// Keep at most three rankings per catalog. Switching away and back also
+// shares an in-flight request. Never fall back to another period on error.
+export function topChartCache(load) {
+	const requests = new Map();
+	async function fetchPeriod(period) {
+		const reply = await load([], period);
+		// Pre-1.1 companions ignore "period" and only serve lifetime totals.
+		const legacy = reply?.period === undefined;
+		if (!legacy && reply.period !== period) throw Error("chart period");
+		const entries = new Map();
+		if (!readSongs(reply?.songs, 50, entries)) throw Error("chart data");
+		return { entries, legacy };
+	}
+	return (period) => {
+		const now = Date.now();
+		const hit = requests.get(period);
+		if (hit && now < hit.expires) return hit;
+		const request = { expires: now + chartTTL, result: fetchPeriod(period) };
+		requests.set(period, request);
+		request.result.catch(() => {
+			if (requests.get(period) === request) requests.delete(period);
+		});
+		return request;
+	};
+}
+
+// Artist profiles include collaborations and songs outside the Top 50.
 export async function fetchChart(load, remoteIds, cancelled = () => false) {
 	const entries = new Map();
 	const scope = remoteIds && new Set(remoteIds);
@@ -7,15 +46,8 @@ export async function fetchChart(load, remoteIds, cancelled = () => false) {
 	for (let i = 0; i < (ids?.length ?? 1); i += 250) {
 		if (cancelled()) return null;
 		const batch = ids ? ids.slice(i, i + 250) : [];
-		const result = await load(batch);
-		if (!Array.isArray(result) || result.length > (ids ? batch.length : 50))
+		if (!readSongs(await load(batch), ids ? batch.length : 50, entries, scope))
 			return null;
-		for (const item of result) {
-			if (!Array.isArray(item)) continue;
-			const [remote, count] = item;
-			if (typeof remote !== "string" || (scope && !scope.has(remote))) continue;
-			if (Number.isSafeInteger(count) && count > 0) entries.set(remote, count);
-		}
 	}
 	return entries;
 }

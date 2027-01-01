@@ -1,7 +1,7 @@
 import { ClosePrompt } from "./ClosePrompt";
 import { PageEnd, TrackWindow } from "./TrackWindow";
 import { trackBatch } from "./trackRange.js";
-import { useChart, PlayCount } from "./Charts";
+import { ChartPeriods, ChartStatus, PlayCount, useTopChart } from "./Charts";
 import { AlbumLink, Credits, SongTarget } from "./Credits";
 import { ArtistImages, ArtistPortrait, ArtistProfile } from "./Artist";
 import { FavoriteTracks, Levels, PlayIndicator } from "./FavoriteTracks";
@@ -70,6 +70,7 @@ import {
 	UsersRound,
 	Music2,
 	Library,
+	ChartColumnIncreasing,
 	History,
 	Plus,
 	ChevronRight,
@@ -107,16 +108,16 @@ import {
 	recentTracks,
 } from "./library";
 const Catalog = createContext(null);
-const nav = [
+const librarySections = [
 	["home", House],
 	["fav", Heart],
 	["albums", Disc3],
 	["artists", UsersRound],
 	["songs", Music2],
 	["genres", Library],
+	["charts", ChartColumnIncreasing],
 	["recent", History],
 ];
-const sidebarSections = [...nav, ["playlists", ListMusic]];
 function TrackLead({ art, number, running }) {
 	const Glyph = running ? Pause : Play;
 	return (
@@ -360,7 +361,8 @@ function App({ data: initialData, account, logout, setAccount }) {
 
 	const { ui, quantity, format, number } = useLocale();
 	const { library, albums, artists, favs, recent, initialLists } = data;
-	const chart = useChart(window.sawnic.charts, data);
+	const charts = useTopChart(window.sawnic.charts, data);
+	const { chart } = charts;
 	const [localMixes, setMixList] = useState(() => homeMixes(data));
 	const [selectedMix, selectMix] = useState(null);
 	const initial = account.user[0].toUpperCase();
@@ -375,14 +377,16 @@ function App({ data: initialData, account, logout, setAccount }) {
 		[sharing, setSharing] = useState(false);
 	const listRevision = useRef(0);
 	const [mobile, setMobile] = useState(false);
+	const nav = librarySections.filter(([key]) => key !== "charts" || charts.available);
 	const [hidden, setHidden] = usePreference("hiddenSections", []);
 	const [startPage, setStartPage] = usePreference("startPage", "home");
 	const [doubleClickTracks, setDoubleClickTracks] = usePreference(
 		"doubleClickTracks",
 		true,
 	);
+	// Charts availability is only known after the startup route is chosen.
 	const startPages = [...nav.map(([key]) => key), "new", "top"].filter(
-		(key) => key === "home" || !hidden.includes(key),
+		(key) => key === "home" || (key !== "charts" && !hidden.includes(key)),
 	);
 	const initialPage = startPages.includes(startPage) ? startPage : "home";
 	const [trail, setTrail] = useState([initialPage]),
@@ -1602,10 +1606,13 @@ function App({ data: initialData, account, logout, setAccount }) {
 						<p>{ui.historyEmpty}</p>
 					</section>
 				)}
-				{!!chart?.ids.length && (
+				{charts.available && (
 					<section>
 						<Title onOpen={() => go("charts")}>{ui.charts}</Title>
-						{trackRows(chart.ids, 5, "normal", chart.counts)}
+						<ChartPeriods state={charts} ui={ui} />
+						{chart?.ids.length
+							? trackRows(chart.ids, 5, "normal", chart.counts)
+							: <ChartStatus state={charts} ui={ui} />}
 					</section>
 				)}
 				{shelf("new")}
@@ -1676,7 +1683,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 						ids={content}
 						db={data}
 						server={account.server}
-						loadChart={chart && window.sawnic.charts}
+						loadChart={charts.available && window.sawnic.charts}
 						renderPopular={(c) => trackRows(c.ids, 5, "normal", c.counts)}
 						{...{ ui, quantity, actions }}
 						renderAlbums={(ids) =>
@@ -1712,6 +1719,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 							) : (
 								<h1>{pageTitle}</h1>
 							)}
+							{page === "charts" && <ChartPeriods state={charts} ui={ui} />}
 							{page === "recent" && (
 								<RecentSwitch
 									ui={ui}
@@ -1807,6 +1815,8 @@ function App({ data: initialData, account, logout, setAccount }) {
 							{ui.retry}
 						</button>
 					</div>
+				) : page === "charts" && !content.length ? (
+					<ChartStatus state={charts} ui={ui} />
 				) : content.length ? (
 					<TrackWindow key={page} count={content.length}>
 						{(start, end) => trackRows(content, end, "normal",
@@ -2007,7 +2017,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 								? [current.format, "mp3"].filter(Boolean).join(" → ")
 								: current.format
 						}
-						sections={sidebarSections}
+						sections={[...nav, ["playlists", ListMusic]]}
 					/>
 				)}
 			</aside>
@@ -2191,6 +2201,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 							.map(([p, I]) => (
 								<button
 									title={ui[p]}
+									aria-current={page === p ? "page" : undefined}
 									className={"link " + (page === p ? "selected" : "")}
 									key={p}
 									onClick={() => go(p)}

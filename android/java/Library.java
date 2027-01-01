@@ -154,7 +154,11 @@ final class Library {
             return r;
         }finally{c.disconnect();}
     }
-    JSONArray charts(JSONArray ids)throws Exception{
+    Object charts(JSONArray ids,String period)throws Exception{
+        if(!period.isEmpty()){
+            if(ids.length()!=0||!Arrays.asList("7d","30d","all").contains(period))throw new IOException();
+            return api("getSawnicCharts","period",period).getJSONObject("charts");
+        }
         if(ids.length()>250)throw new IOException();
         String[] params=new String[ids.length()*2];
         for(int i=0;i<ids.length();i++){

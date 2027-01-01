@@ -106,11 +106,12 @@ export class Navidrome {
 		if (!remote || typeof remote !== "object" || Array.isArray(remote)) throw Error("api");
 		return remote;
 	}
-	async charts(ids) {
+	async charts(ids, period) {
 		if (!Array.isArray(ids) || ids.length > 250 ||
 			ids.some(id => typeof id !== "string" || !id || id.length > 512)) return null;
-		const reply = await this.call("getSawnicCharts", { id: ids }, 5000);
-		return reply.charts?.songs ?? null;
+		if (period != null && (ids.length || !["7d", "30d", "all"].includes(period))) return null;
+		const { charts } = await this.call("getSawnicCharts", period ? { period } : { id: ids }, 5000);
+		return (period ? charts : charts?.songs) ?? null;
 	}
 	async artistImages() {
 		const { artists } = await this.call("getArtists");
