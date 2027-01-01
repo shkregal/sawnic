@@ -23,7 +23,15 @@ The Windows installer is unsigned. The Android package is signed. The `.yml` and
 - **Open Top Charts directly.** Look below **Genres** in the desktop sidebar or in **Library** on Android. The same period buttons are available on Home and in the full chart.
 - **Switch periods without interrupting playback.** Each period has its own ten-minute cache. Your queue, personal Most played list and all-time artist totals stay unchanged.
 
-The period buttons require [Sawnic Charts](https://github.com/shkregal/sawnic-charts) 1.1 or later on your server. Older versions show all-time totals only. See [Shared charts](#shared-charts) for details.
+## Navidrome plugins
+
+You can browse your library and play music with a regular Navidrome account. Server administrators can enable the features below independently. Each repository includes setup instructions.
+
+| Feature in Sawnic | Server repositories | What to set up |
+| --- | --- | --- |
+| **My Wave** and **Track radio** | [AudioMuse-AI](https://github.com/NeptuneHub/AudioMuse-AI) and its [Navidrome plugin](https://github.com/NeptuneHub/AudioMuse-AI-NV-plugin) | Analyze your library with AudioMuse-AI and connect the plugin to it. Navidrome can then suggest tracks that sound similar. |
+| **[Top Charts](#shared-charts)** and play counts on artist pages | [Sawnic Charts](https://github.com/shkregal/sawnic-charts) | Install the plugin and charts service, then grant access to users. The 7-day and 30-day charts require Charts 1.1 or later and Navidrome listening history. |
+| **Control desktop playback from Android** | [Sawnic Connect](https://github.com/shkregal/sawnic-connect) | Install the plugin and relay, then grant access to the account you use on both devices. See [Android](#android) for device setup. |
 
 ## Screenshots
 
@@ -62,7 +70,7 @@ The period buttons require [Sawnic Charts](https://github.com/shkregal/sawnic-ch
 2. Enter your Navidrome username and password and sign in. **Remember me on this device** is already selected on Android and on computers with secure storage. Turn it off on a shared device.
 3. On **Home**, start **My Wave**, switch to **Your Mix** or open an album in **Recently played**.
 
-**My Wave** asks your Navidrome server for songs similar to selected tracks from your library. It uses favorites, listening history and skips to shape the queue. A server with the AudioMuse plugin can supply matches through Navidrome. Sawnic can start with local picks while the server responds or if recommendations are unavailable. The mix adapts if you run out of unheard songs or favorites. **Your Mix** still uses local listening history, favorite artists and genres.
+**My Wave** asks your Navidrome server for songs similar to selected tracks from your library. It uses favorites, listening history and skips to shape the queue. The [AudioMuse-AI plugin](#navidrome-plugins) can supply matches based on how the tracks sound. Sawnic can start with local picks while the server responds or if recommendations are unavailable. The mix adapts if you run out of unheard songs or favorites. **Your Mix** still uses local listening history, favorite artists and genres.
 
 Select a mix title or the background to see its tracks. Select a cover to start at that song. On desktop, hover over a cover to preview the artist and title or drag across the banner to switch mixes.
 
@@ -102,7 +110,7 @@ With [Sawnic Charts](https://github.com/shkregal/sawnic-charts) enabled for your
 
 Find **Top Charts** directly below **Genres** in the desktop sidebar and in **Library** on Android. On desktop, you can hide the shortcut in **Settings → Sidebar** and still open the chart from Home.
 
-The 7-day and 30-day charts use Navidrome’s recorded listening history. Server administrators can enable it with `EnableScrobbleHistory`. You can switch periods even when a ranking is empty. Without the charts service, Sawnic hides the section.
+Versions of Sawnic Charts before 1.1 show all-time totals only. The 7-day and 30-day charts use Navidrome’s recorded listening history. Server administrators can enable it with `EnableScrobbleHistory`. You can switch periods even when a ranking is empty. Without the charts service, Sawnic hides the section.
 
 Artist profiles still show all-time server counts. **Most played** always reflects your personal listening history.
 
@@ -116,7 +124,7 @@ Artist profiles still show all-time server counts. **Most played** always reflec
 - **Queue** remembers the track, position, order, shuffle and repeat for each account. After a restart, playback stays paused. Tap **… → Play next** on a song. In the queue, drag the grip to reorder upcoming tracks, tap **×** to remove one or **Clear** to remove all upcoming songs and stop autoplay for this queue.
 - **Track radio** uses server suggestions when available and ranks tracks in your library. Refresh the selection without restarting the current track or save it as a playlist.
 - **Copy link** in a track’s **…** menu creates a public link valid for seven days. Anyone with the link can listen. Your Navidrome account needs sharing permission.
-- **Sawnic Connect** lets you choose between independent playback and a shared player. Install the [Navidrome plugin and relay](server/REMOTE.md), sign in with the same account and enable **Settings → Integrations → Sync with phone** on the computer. Open **Devices** next to Cast on Android and choose the computer. The regular player shows the desktop track, position and queue. Playback, seeking, shuffle, repeat and queue edits apply to that computer. Audio stays there. Select **This phone** to return to the phone’s previous queue and position, paused. The desktop continues independently.
+- **Sawnic Connect** lets you choose between independent playback and a shared player. Once your administrator has set up the [plugin and relay](server/REMOTE.md), sign in on both devices with the same account and enable **Settings → Integrations → Sync with phone** on the computer. Open **Devices** next to Cast on Android and choose the computer. The regular player shows the desktop track, position and queue. Playback, seeking, shuffle, repeat and queue edits apply to that computer. Audio stays there. Select **This phone** to return to the phone’s previous queue and position, paused. The desktop continues independently.
 - **Audio output** opens from the Cast icon at the top of Home or in the full player. It selects Android audio devices such as your phone or connected headphones. Chromecast streaming is not included.
 - **Background playback** works with the screen locked. Use the media notification or headset controls. The app pauses when it loses audio focus or headphones disconnect.
 - **Downloads** use Wi-Fi or Ethernet by default. To allow offline music downloads over cellular, turn on **Settings → General → Download over mobile data**. This applies to individual songs, full collections and auto-downloads. Streaming uses its own quality settings.
