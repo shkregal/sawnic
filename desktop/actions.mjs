@@ -108,7 +108,9 @@ export async function copyTrackLink(
 	clipboard.writeText(url.href);
 }
 
-export async function reportPlay(client, track, submission) {
+export async function reportPlay(client, track, submission, time) {
 	if (typeof submission !== "boolean") throw new Error("api");
-	await client.call("scrobble", { id: id(track), submission });
+	const args = { id: id(track), submission };
+	if (submission && time !== undefined) args.time = time;
+	await client.call("scrobble", args);
 }

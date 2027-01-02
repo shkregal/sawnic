@@ -139,13 +139,6 @@ header {
 .brand {
 	width: 42px;
 }
-.mixCarousel > .brand {
-	position: absolute;
-	left: 14px;
-	top: 9px;
-	width: 24px;
-	pointer-events: none;
-}
 main,
 .full {
 	padding: 0 var(--pad) 24px;
@@ -294,7 +287,7 @@ main::-webkit-scrollbar,
 }
 .mixCopy {
 	position: absolute;
-	inset: 44px auto auto 16px;
+	inset: 30px auto auto 16px;
 	max-width: 55%;
 }
 .hero h1 {
@@ -1760,6 +1753,14 @@ main > h2 {
 @media (prefers-reduced-motion: no-preference) {
 	.collage {
 		animation: revealArtwork 260ms ease-out;
+	}
+	/* Slides stay mounted. Reverse smoothly if a swipe changes direction. */
+	.mixRail .weeklySong {
+		transition: opacity 260ms ease-out, transform 260ms ease-out;
+	}
+	.mixRail .hero:not([data-active]) .weeklySong {
+		opacity: 0.25;
+		transform: translateY(4px);
 	}
 	@keyframes revealArtwork {
 		from { opacity: 0.25; transform: translateY(4px); }

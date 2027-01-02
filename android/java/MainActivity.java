@@ -312,6 +312,7 @@ public final class MainActivity extends Activity {
                 }
                 next.downloads.schedule(false,false);
             }
+            ScrobbleService.flush(next);
             runOnUiThread(()->restoreQueue(next));
             return data;
         }
@@ -319,7 +320,10 @@ public final class MainActivity extends Activity {
             synchronized(Library.class){
                 Library.remember(this,null);
                 Library.active=null;
-                if(lib!=null)lib.downloads.clear();
+                if(lib!=null){
+                    lib.downloads.clear();
+                    ScrobbleService.cancel(lib);
+                }
             }
             if(lib!=null)lib.cache.forget();
             stopService(new Intent(this,RemotePlayback.class));
@@ -331,6 +335,7 @@ public final class MainActivity extends Activity {
         String id=args.optString("id");
         switch(action){
             case "sync":
+                ScrobbleService.flush(lib);
                 JSONObject update;
                 try{update=lib.refresh(args.optBoolean("force"));}
                 catch(Exception e){lib.offline=true;throw e;}
@@ -385,7 +390,7 @@ public final class MainActivity extends Activity {
                     args.getJSONObject("args"));
             case "charts":return lib.charts(args.getJSONArray("ids"),args.optString("period",""));
             case "artistImages":return lib.artistImages();
-            case "discover":return new JSONArray(lib.discover(id,args.optBoolean("radio")));
+            case "discover":return new JSONArray(lib.discover(id));
             case "history":return lib.history();
             case "lyrics":return lib.lyrics(id);
             case "starAlbum":lib.api(args.getBoolean("save")?"star":"unstar","albumId",id);break;

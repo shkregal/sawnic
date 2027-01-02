@@ -11,6 +11,11 @@ public final class PlaybackQueueTest {
     }
     public static void main(String[] args){
         List<String> songs=Arrays.asList("a","b","a","c");
+        PlaybackQueue tuned=new PlaybackQueue(songs);
+        tuned.playNext(1,"pinned");
+        tuned.addAutomatic(Arrays.asList("old"));
+        tuned.retune(1,Arrays.asList("b","x","y","pinned","y"));
+        check(tuned.equals(Arrays.asList("a","b","pinned","x","y")));
         PlaybackQueue q=new PlaybackQueue(songs);
         check(q.afterCompletion(1)==2 && q.afterCompletion(3)==-1);
         q.repeat=PlaybackQueue.ALL;

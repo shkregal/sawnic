@@ -569,8 +569,17 @@ p {
 	display: grid;
 	grid-template-rows: 100%;
 	place-items: center;
-	animation: appear 0.32s ease-out;
 	transition: translate 0.15s ease-out;
+}
+.visual,
+.hero .weeklySong {
+	animation: appear 0.32s ease-out backwards;
+}
+.hero .weeklySong:nth-child(2) {
+	animation-delay: 40ms;
+}
+.hero .weeklySong:nth-child(3) {
+	animation-delay: 80ms;
 }
 .bundle {
 	grid-area: 1 / 1;
@@ -1158,6 +1167,10 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 	gap: 25px;
 	align-items: center;
 	margin-bottom: 25px;
+}
+/* A standalone heading already separates the title from its filters. */
+.pagehead:has(> div > h1:only-child):has(+ .albumFilters) {
+	margin-bottom: 0;
 }
 .pagehead > div {
 	min-width: 0;

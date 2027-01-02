@@ -1,4 +1,5 @@
 import { Downloads } from "./offline.mjs";
+import { Scrobbles } from "./scrobbles.mjs";
 import { installationManager } from "./installUpdates.mjs";
 import { debianInstaller } from "./debUpdate.mjs";
 import { playlistChange, copyTrackLink, reportPlay } from "./actions.mjs";
@@ -75,6 +76,7 @@ async function start() {
 	const page = path.join(app.getAppPath(), "dist/index.html");
 	const file = path.join(app.getPath("userData"), "account.bin");
 	let downloads;
+	const scrobbles = new Scrobbles();
 	let client,
 		remembered = false;
 	const canSave = () =>
@@ -234,6 +236,7 @@ async function start() {
 		}
 		await next.call("ping");
 		await saveAccount(next.account, input.remember === true);
+		scrobbles.attach(null);
 		client = next;
 		return info();
 	});
@@ -245,6 +248,7 @@ async function start() {
 	});
 	handle("server-status", () => client.serverStatus());
 	handle("sync", () => downloads.library(true));
+	handle("flush-plays", () => { scrobbles.flush(); });
 	handle("download-bytes", () => downloads.downloadBytes());
 	handle("clear-downloads", () => downloads.clearDownloads());
 	handle("downloads", () => [...downloads.available.keys()]);
@@ -258,6 +262,7 @@ async function start() {
 	handle("lyrics", (id, artist, title) => client.lyrics(id, artist, title));
 	handle("load", async () => {
 		downloads = new Downloads(app.getPath("userData"), client, remembered);
+		scrobbles.attach(downloads);
 		await downloads.open();
 		const data = await downloads.library(false, (n) => {
 			if (!win.isDestroyed()) win.webContents.send("progress", n);
@@ -270,6 +275,7 @@ async function start() {
 		await saveAccount(null, false);
 		await downloads?.remember(false);
 		integration.clear();
+		scrobbles.attach(null);
 		client = undefined;
 		downloads = undefined;
 		return info();
@@ -278,19 +284,12 @@ async function start() {
 	handle("charts", (ids, period) => client.charts(ids, period));
 	handle("artist-images", () => client.artistImages());
 	handle("discover", (id) => client.discover(id));
-	handle("similar", async (artist) => {
-		if (typeof artist !== "string" || !artist || artist.length > 512) return [];
-		const result = await client.call(
-			"getSimilarSongs2",
-			{ id: artist, count: 60 },
-			3500,
-		);
-		return (result.similarSongs2?.song ?? []).map((t) => t.id);
-	});
 	handle("playlist-change", (change) => playlistChange(client, change));
 	handle("copy-track-link", (track) => copyTrackLink(client, track, clipboard));
 	handle("report-play", (track, submission) =>
-		reportPlay(client, track, submission),
+		submission === true
+			? scrobbles.count(track)
+			: reportPlay(client, track, submission),
 	);
 	handle("star", async (id, liked) => {
 		if (typeof id !== "string" || typeof liked !== "boolean")

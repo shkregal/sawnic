@@ -86,6 +86,7 @@ export function saveOrder(queue, library, repeat) {
 		items: queue.entries.map(({ id, slot, auto }) =>
 			auto ? [library[id].remote, slot, true] : [library[id].remote, slot],
 		),
+		...([0,1].includes(queue.mixKind) ? { mixKind: queue.mixKind } : {}),
 		...(queue.discover
 			? { discover: true, discoverTrim: queue.discoverTrim || 0 }
 			: {}),
@@ -133,6 +134,7 @@ export function restoreOrder(order, point, data) {
 			: 0;
 	return {
 		queue: {
+			...([0,1].includes(order.mixKind) ? { mixKind: order.mixKind } : {}),
 			...(order.discover === true
 				? {
 						discover: true,

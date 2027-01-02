@@ -48,6 +48,15 @@ final class PlaybackQueue extends AbstractList<String> implements RandomAccess {
         slots.add(to,slots.remove(from));
         return true;
     }
+    void retune(int index,List<String> songs){
+        List<Slot> future=slots.subList(index+1,size());
+        future.removeIf(s->!s.pinned);
+        Set<String> used=new HashSet<>();
+        used.add(get(index));
+        for(Slot slot:future)used.add(slot.id);
+        for(String id:songs)if(used.add(id))add(id);
+        autoStopped=false;
+    }
     void addAutomatic(List<String> songs){
         for(String id:songs)slots.add(new Slot(id,serial++,false,true));
     }

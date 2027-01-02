@@ -1,3 +1,10 @@
+.settingsGroup p.listeningInfo {
+	margin: 12px 0;
+	font-size: 13px;
+	line-height: 1.45;
+	color: var(--muted);
+	white-space: normal;
+}
 section.settingsGroup {
 	margin: 0;
 	font-size: 14px;

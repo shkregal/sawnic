@@ -10,7 +10,7 @@ import java.util.function.Predicate;
 // The queue is written only on edits. Frequent progress updates write a
 // separate small cursor tied to that exact queue, in the same private profile.
 final class QueueStore {
-    private static final ExecutorService io=Executors.newSingleThreadExecutor(r->{
+    static final ExecutorService io=Executors.newSingleThreadExecutor(r->{
         Thread thread=new Thread(r,"Sawnic queue storage");
         thread.setDaemon(true);
         return thread;

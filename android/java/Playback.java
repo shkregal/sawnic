@@ -68,7 +68,18 @@ public final class Playback extends Service {
             queue.playNext(index,id);
         }else{
             if(args.getInt("version")!=queueVersion||args.getInt("index")!=index)throw new IllegalArgumentException();
-            if("radio".equals(edit)){
+            if("tune".equals(edit)){
+                if(mixKind!=args.getInt("kind")||(mixKind!=0&&mixKind!=1))throw new IllegalArgumentException();
+                JSONArray songs=args.getJSONArray("ids");
+                if(songs.length()>40)throw new IllegalArgumentException();
+                List<String> order=new ArrayList<>();
+                for(int i=0;i<songs.length();i++){
+                    String remote=songs.getString(i);
+                    if(!source.tracks.containsKey(remote))throw new IllegalArgumentException();
+                    if(!localOnly||source.downloads.has(remote))order.add(remote);
+                }
+                queue.retune(index,order);
+            }else if("radio".equals(edit)){
                 if(radio.isEmpty()||!radio.equals(args.getString("id")))throw new IllegalArgumentException();
                 JSONArray songs=args.getJSONArray("ids");
                 int selected=args.getInt("start");
@@ -144,12 +155,12 @@ public final class Playback extends Service {
         }
         player.setVolume(gain*fraction*sleepVolume,gain*fraction*sleepVolume);
     }
-    private void report(boolean submission){
+    private void nowPlaying(){
         Library lib=library;
         String id=track.optString("remote");
         reports.execute(()->{
-            if(lib!=Library.active||!lib.options.optBoolean("reportStats"))return;
-            try{lib.api("scrobble","id",id,"submission",String.valueOf(submission));}
+            if(lib!=Library.active||!lib.connected())return;
+            try{lib.api("scrobble","id",id,"submission","false");}
             catch(Exception ignored){}
         });
     }
@@ -171,7 +182,8 @@ public final class Playback extends Service {
         if(!ready||!playing||!canExtend()||queue.size()-index>(discovery!=null?4:3))return;
         Library source=library;
         Discovery wave=discovery;
-        List<String> seeds=wave==null?Collections.emptyList():wave.sources(queue,index);
+        List<String> seeds=wave==null?Collections.singletonList(queue.get(queue.size()-1)):wave.sources(queue,index);
+        MixTaste taste=new MixTaste(source.options.optJSONObject("mix"+mixKind));
         int version=queueVersion,at=index;
         int window=Math.max(1,Math.min(60,source.tracks.size()/2));
         List<String> tail=new ArrayList<>(queue.subList(Math.max(0,index-window+1),queue.size()));
@@ -183,11 +195,12 @@ public final class Playback extends Service {
                 try{results.add(source.discover(seed));}catch(Exception ignored){}
             }
             if(Thread.currentThread().isInterrupted())return;
-            List<String> fallback=Recommendations.select(source.tracks,tail,likes,source.history(),avoid);
+            List<String> fallback=Recommendations.select(source.tracks,tail,likes,source.history(),avoid,
+                    results.isEmpty()?Collections.emptyList():results.get(0),taste);
             if(Thread.currentThread().isInterrupted())return;
             handler.post(()->{
                 if(instance!=this||!playing||wave!=discovery||version!=queueVersion||index!=at||source!=library||!canExtend())return;
-                List<String> next=wave==null?fallback:wave.select(source,queue,index,results);
+                List<String> next=wave==null?fallback:wave.select(source,queue,index,results,taste);
                 if(next.isEmpty())next=fallback;
                 if(next.isEmpty())return;
                 int before=index;
@@ -202,9 +215,11 @@ public final class Playback extends Service {
     }
 
     private void recordProgress(long position,long duration){
-        boolean enabled=library.options.optBoolean("reportStats");
-        if(enabled&&!announced){announced=true;report(false);}
-        if(listening.advance(position,duration,enabled))report(true);
+        if(!announced){announced=true;nowPlaying();}
+        if(listening.advance(position,duration)){
+            ScrobbleService.count(library,track.optString("remote"));
+            checkpoint();
+        }
     }
     private final Runnable monitor=new Runnable(){
         public void run(){
@@ -218,7 +233,7 @@ public final class Playback extends Service {
             int next=queue.afterCompletion(index);
             // The outgoing song stops reporting progress once the next one starts.
             if(!stopAtEnd && pendingSeek<0 && fade>0 && left>100 && left<=fade && outgoing==null && next>=0 && next!=index
-                && Listening.reachedThreshold(at,total)){
+                && total>0 && at>=total-total/4){
                 beginFade(left);
                 index=next;
                 start(false);

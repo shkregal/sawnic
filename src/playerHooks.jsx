@@ -42,7 +42,7 @@ export function useSessionQueue(
 	}, [key, remote, elapsed, playback.index, playback.entries]);
 }
 
-export function useListening(saved, enabled, track, total, onCount, onFailure) {
+export function useListening(saved, track, total, onCount, onFailure) {
 	const stats = useRef(listenState(saved));
 	function send(submit) {
 		const state = stats.current;
@@ -52,25 +52,25 @@ export function useListening(saved, enabled, track, total, onCount, onFailure) {
 				if (submit) onCount(track.id);
 			})
 			.catch(() => {
-				if (submit && state === stats.current) onFailure();
+				if (submit && state === stats.current) {
+					state.submitted = false;
+					onFailure();
+				}
 			});
 	}
 	function begin(audio) {
 		const state = stats.current;
 		state.last = audio.currentTime;
-		if (enabled && !state.announced) {
+		if (!state.announced) {
 			state.announced = true;
 			send(false);
 		}
 	}
 	function progress(audio) {
-		if (!enabled || (audio.paused && !audio.ended) || !audio.currentSrc) return;
+		if ((audio.paused && !audio.ended) || !audio.currentSrc) return;
 		if (!stats.current.announced) begin(audio);
 		if (recordProgress(stats.current, audio, total)) send(true);
 	}
-	useEffect(() => {
-		if (!enabled) stats.current.last = null;
-	}, [enabled]);
 	return {
 		stats,
 		begin,

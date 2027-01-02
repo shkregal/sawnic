@@ -52,6 +52,7 @@ import {
 	Radio,
 	RefreshCw,
 	AudioLines,
+	History,
 	Users,
 	Music2,
 	LogOut,
@@ -253,6 +254,7 @@ function MixCarousel({
 						<div
 							className="hero"
 							data-mix={mix.nameKey}
+							data-active={mix === mixes[active] || undefined}
 							key={copy ? "copy" + slot : mix.kind}
 							inert={copy ? "" : undefined}
 							aria-hidden={copy || undefined}
@@ -314,7 +316,6 @@ function MixCarousel({
 					);
 				})}
 			</div>
-			<Brand />
 			{settings}
 			{offline && <span className="offlineBadge">{offline}</span>}
 			{mixes.length > 1 && (
@@ -375,6 +376,8 @@ function App() {
 		scroll = useRef();
 	const connected = useConnectedPlayer(call, localNow, notify, ui);
 	const { now, selected } = connected;
+	const activePlayer = useRef(connected);
+	activePlayer.current = connected;
 	const db = account?.db;
 	const charts = useTopChart(account?.offline ? null : loadChart, db);
 	const { chart } = charts;
@@ -462,13 +465,12 @@ function App() {
 	}, [account?.user, account?.server]);
 	const selectedMix = useRef(null);
 	const [refreshing, setRefreshing] = useState(null);
-	const [overrides, setOverrides] = useState({});
+
 	const activeDb = useRef();
 	activeDb.current = db;
 	const radioRequest = useRef(0);
 	const [radioBusy, setRadioBusy] = useState(false);
 	useEffect(() => {
-		setOverrides({});
 		setRefreshing(null);
 	}, [db]);
 	const favoritePage = useRef(0);
@@ -489,25 +491,27 @@ function App() {
 		(id) => call("discover", { id }),
 		likes,
 		recentSongs,
+		JSON.stringify([account?.server, account?.user]),
+		localMixes,
 	);
 	const mixes = useMemo(
 		() => withWeeklyChart(db, withDiscover(
-			localMixes.map((m) => (overrides.db === db && overrides[m.kind]) || m),
-			discovery.mix,
+			localMixes,
+			discovery.mix, discovery.personal,
 		), charts.weekly),
-		[localMixes, discovery.mix, overrides, db, charts.weekly],
+		[localMixes, discovery.mix, discovery.personal, db, charts.weekly],
 	);
 	async function refreshMix(mix) {
 		setRefreshing(mix.kind);
 		try {
-			const suggested = mix.kind === 1 && !account.offline && navigator.onLine
-				? await discovery.refresh({
+			const suggested = mix.kind < 2 && !account.offline && navigator.onLine
+				? await discovery.refresh(mix.kind, {
 					skipped: await recentSkips(db),
 					exclude: mix.ids.slice(0, Math.min(3, Math.floor(db.ids.length / 4))),
 				})
 				: null;
 			if (activeDb.current !== db) return;
-			const next = suggested || (!mix.serverMix && makeMix(db, mix.kind, likes, recentSongs));
+			const next = suggested || (!mix.serverMix && makeMix(db, mix.kind, likes, recentSongs, discovery.settings(mix.kind)));
 			if (!next) return notify(ui.noMix);
 			// Give the new artwork a head start without blocking on an offline cover.
 			await Promise.race([
@@ -521,8 +525,7 @@ function App() {
 				new Promise((done) => setTimeout(done, 900)),
 			]);
 			if (activeDb.current !== db) return;
-			if (suggested) discovery.commit(next);
-			else setOverrides((old) => ({ ...old, db, [mix.kind]: next }));
+			discovery.commit(next);
 			notify(ui.mixUpdated);
 		} catch {
 			if (activeDb.current === db) notify(ui.noMix);
@@ -635,8 +638,9 @@ function App() {
 		setTrail((old) => [...(root ? [] : old), { key, ...details }]);
 	}
 	function back() {
-		const historyDialog = document.querySelector(".historyDialog[open]");
+		const historyDialog = document.querySelector(".historyDialog[open], .mixDialog[open]");
 		if (historyDialog) {
+			if (historyDialog.querySelector(".tuneApply:disabled")) return true;
 			historyDialog.close();
 			return true;
 		}
@@ -1058,8 +1062,9 @@ function App() {
 		try {
 			const [remote, skipped] = await Promise.all([
 				account.offline ? [] : Promise.race([
-					call("discover", { id: seed.remote, radio: true }).catch(() => []),
-					new Promise((done) => setTimeout(() => done([]), 1600)),
+					discovery.lookup(seed.remote).catch(() => []),
+					// A failed sonic lookup can be followed by a slower compatible provider.
+					new Promise((done) => setTimeout(() => done([]), 4000)),
 				]),
 				recentSkips(db),
 			]);
@@ -1547,17 +1552,21 @@ function App() {
 					ids: db.ids.filter((id) => tracks[id].genre === t.genre),
 				}));
 			});
-		if (key === "library")
+		if (key === "library") {
+			const wave = mixes.find(m => m.kind === 1);
 			return (
 				<>
+					{link(Heart, ui.fav, () => go("fav"))}
+					{wave && link(AudioLines, ui.discover, () => go("group", {
+						kind: "mix", groupId: wave.kind, ids: wave.ids, title: ui.discover,
+					}))}
 					{[
-						[Heart, "fav"],
 						[Disc3, "albums"],
 						[Users, "artists"],
 						[Music2, "songs"],
 						[Tags, "genres"],
 						...(charts.available ? [[ChartColumnIncreasing, "charts"]] : []),
-						[AudioLines, "recent"],
+						[History, "recent"],
 					].map(([I, k]) => link(I, ui[k], () => go(k)))}
 					<div className="mobilePlaylists">
 						<h2>{ui.playlists}</h2>
@@ -1568,8 +1577,11 @@ function App() {
 					)}
 				</>
 			);
+		}
+		const tuned = page.kind === "mix" && page.groupId < 2
+			? mixes.find(m => m.kind === page.groupId) : null;
 		const source =
-			page.ids ||
+			tuned?.ids || page.ids ||
 			{
 				fav: likes,
 				top: db.top,
@@ -1611,6 +1623,25 @@ function App() {
 					charts={key === "charts" ? charts : null}
 					artistBack={artistPage && icon(ArrowLeft, ui.back, back, "roundBack")}
 					source={source}
+					mixControls={tuned && {
+						mix: tuned,
+						value: discovery.settings(tuned.kind),
+						pending: discovery.pending(tuned.kind),
+						onApply: async value => {
+							const next = await discovery.tune(tuned.kind, value, { skipped: recentSkips(db) });
+							if (!next || activeDb.current !== db) return false;
+							settings({ ["mix" + tuned.kind]: value });
+							const player = activePlayer.current;
+							const playing = player.now;
+							if (!player.selected && playing.mixKind === tuned.kind && playing.id) {
+								await call("editQueue", {
+									edit: "tune", kind: tuned.kind, version: playing.queueVersion,
+									index: playing.queueIndex, ids: next.ids.map(i => tracks[i].remote),
+								});
+							}
+							return true;
+						},
+					}}
 					radioBusy={radioBusy}
 					refreshRadio={() => openRadio(tracks[db.toIds([page.groupId])[0]], true)}
 					saveRadio={() => openPlaylistDialog({

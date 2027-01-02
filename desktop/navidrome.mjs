@@ -64,6 +64,7 @@ export class Navidrome {
 		return this.account.server + "/rest/" + name + ".view";
 	}
 	async call(name, args = {}, timeout = 30000) {
+		if (name === "scrobble") timeout = 8000;
 		const r = await this.request(this.endpoint(name), {
 			method: "POST",
 			body: this.params({ f: "json", ...args }),
@@ -80,6 +81,8 @@ export class Navidrome {
 			throw new Error("offline");
 		}
 		const data = (await r.json())["subsonic-response"];
+		if (name === "scrobble" && data?.error?.code === 70)
+			throw new Error("missingTrack");
 		if (data?.status !== "ok")
 			throw new Error(
 				[40, 41, 44].includes(data?.error?.code) ? "login" : "api",
@@ -128,15 +131,17 @@ export class Navidrome {
 	async discover(id) {
 		if (typeof id !== "string" || !id || id.length > 512) return [];
 		const args = { id, count: 60 };
-		if (!this.noSonic)
+		if (!this.noSonic && !(this.retrySonicAt > Date.now()))
 			try {
 				const result = await this.call("getSonicSimilarTracks", args, 3500);
 				const ids = result.sonicMatch?.map((m) => m.entry?.id).filter(Boolean);
 				if (ids?.length) return ids.slice(0, 60);
 			} catch (e) {
-				if (e.message === "login" || e.name === "TimeoutError") return [];
+				if (e.message === "login") return [];
+				// Avoid repeating a failing extension on every new seed.
+				if (!this.noSonic) this.retrySonicAt = Date.now() + 60000;
 			}
-		const result = await this.call("getSimilarSongs2", args, 3500);
+		const result = await this.call("getSimilarSongs2", args, 12000);
 		return (result.similarSongs2?.song ?? []).slice(0, 60).map((t) => t.id);
 	}
 	async serverStatus() {
@@ -262,6 +267,8 @@ export class Navidrome {
 			seconds: t.duration,
 			year: t.year,
 			genre: t.genre,
+			moods: Array.isArray(t.moods) && t.moods.length ? t.moods : undefined,
+			bpm: t.bpm > 0 ? t.bpm : undefined,
 			genres: t.genres?.map((g) => g.name).filter(Boolean),
 			albumArtist: t.albumArtist,
 			plays: t.playCount,

@@ -272,7 +272,7 @@ export function Settings({
 					</SettingsGroup>
 					<SettingsGroup title={ui.accountSettings} icon={UserRound}>
 						<AccountStatus {...{ account, ping, remember, ui }} />
-						{toggle("reportStats", ui.statsHint)}
+						<p className="listeningInfo">{ui.statsHint}</p>
 						{children}
 					</SettingsGroup>
 				</>

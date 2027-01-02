@@ -17,12 +17,12 @@ Under **Assets**, choose **one file** for your device. Each package includes eve
 
 The Windows installer is unsigned. The Android package is signed. The `.yml` and `.blockmap` files are for automatic updates. To verify a download, compare its SHA-256 hash with the entry in `SHA256SUMS.txt`.
 
-## What’s new in 0.7.0
+## What’s new in 0.7.1
 
-- **Home** has more compact banners with a different background for each mix.
-- **Top This Week** is the third banner when the server has a seven-day chart. Play one of the leaders or open the full ranking.
-- **Sawnic Connect** shows the track playing on your computer in Android’s media controls. Pause, resume, seek or skip from the notification shade or lock screen.
-- **Version history** lists the changes in each release, even offline. Open **Settings → General → Updates → Version history** on desktop or Android.
+- Find **My Wave** just below **Favorites** in the desktop sidebar and in **Library** on Android.
+- Open **My Wave** or **Your Mix** and pick a mood to update the mix. Select it again or choose **Any** to clear it. **Customize** adjusts the tempo and balance of familiar and new music. Each mix remembers its own settings on this device.
+- Changing the mix keeps the current song and any tracks you added with **Play next**.
+- **Track radio** and **Autoplay** request suggestions based on individual tracks. If the server has no matches, Sawnic uses your library.
 
 ## Navidrome plugins
 
@@ -30,7 +30,7 @@ You can browse your library and play music with a regular Navidrome account. Ser
 
 | Feature in Sawnic | Server repositories | What to set up |
 | --- | --- | --- |
-| **My Wave** and **Track radio** | [AudioMuse-AI](https://github.com/NeptuneHub/AudioMuse-AI) and its [Navidrome plugin](https://github.com/NeptuneHub/AudioMuse-AI-NV-plugin) | Analyze your library with AudioMuse-AI and connect the plugin to it. Navidrome can then suggest tracks that sound similar. |
+| **My Wave**, **Your Mix**, **Track radio** and **Autoplay** | [AudioMuse-AI](https://github.com/NeptuneHub/AudioMuse-AI) and its [Navidrome plugin](https://github.com/NeptuneHub/AudioMuse-AI-NV-plugin) | Analyze your library with AudioMuse-AI and connect the plugin to it. Navidrome can then suggest tracks that sound similar. |
 | **[Top Charts](#shared-charts)** and play counts on artist pages | [Sawnic Charts](https://github.com/shkregal/sawnic-charts) | Install the plugin and charts service, then grant access to users. The 7-day and 30-day charts require Charts 1.1 or later and Navidrome listening history. |
 | **Control desktop playback from Android** | [Sawnic Connect](https://github.com/shkregal/sawnic-connect) | Install the plugin and relay, then grant access to the account you use on both devices. See [Android](#android) for device setup. |
 
@@ -71,7 +71,9 @@ You can browse your library and play music with a regular Navidrome account. Ser
 2. Enter your Navidrome username and password and sign in. **Remember me on this device** is already selected on Android and on computers with secure storage. Turn it off on a shared device.
 3. On **Home**, start **My Wave**, switch to **Your Mix** or open an album in **Recently played**.
 
-**My Wave** asks your Navidrome server for songs similar to selected tracks from your library. It uses favorites, listening history and skips to shape the queue. The [AudioMuse-AI plugin](#navidrome-plugins) can supply matches based on how the tracks sound. Sawnic can start with local picks while the server responds or if recommendations are unavailable. The mix adapts if you run out of unheard songs or favorites. **Your Mix** still uses local listening history, favorite artists and genres.
+**My Wave** and **Your Mix** ask Navidrome for songs similar to selected tracks. Sawnic tries sonic matches first, then similar songs by track ID and local recommendations. A regular Navidrome login is enough. By default, My Wave plays six new songs followed by a favorite when your library allows it. Your Mix brings back familiar songs more often.
+
+Mood and tempo are estimates. Sawnic uses mood tags and BPM when available, with genres, song titles and related tracks as weaker clues. You can change these preferences while listening.
 
 Select a mix title or the background to see its tracks. Select a cover to start at that song. On desktop, hover over a cover to preview the artist and title or drag across the banner to switch mixes.
 
@@ -117,7 +119,7 @@ Artist profiles still show all-time server counts. **Most played** always reflec
 
 ## Android
 
-- **Settings → General** shows the server connection status and lets you change **Remember me on this device**, language, start page, automatic favorite downloads and listening history. You can start on **Genres**, **Recently added** or **Most played**. **Appearance** controls the theme, accent and compact layout.
+- **Settings → General** shows the server connection status and lets you change **Remember me on this device**, language, start page and automatic favorite downloads. You can start on **Genres**, **Recently added** or **Most played**. **Appearance** controls the theme, accent and compact layout.
 - **Settings → Sound** includes autoplay, ReplayGain normalization, crossfade for automatic and manual track changes and a six-band equalizer with five presets. **Previous button** offers **Auto** (restart after three seconds of playback), **Previous track** and **Restart track**. The equalizer uses the device’s audio effects. Band frequencies and availability vary by device.
 - Tap the speedometer in **Now playing** to choose a speed from 0.5× to 2× and optionally preserve pitch.
 - **Home** shows up to five banners, including **Top This Week** when weekly rankings are available. Swipe in either direction or tap a dot to switch. Tap a cover to play its track or the background to open the mix. Refresh **My Wave** or **Your Mix** with the circular arrow. Open an album to see its tracks and more releases by the artist.
@@ -153,7 +155,7 @@ Artist profiles still show all-time server counts. **Most played** always reflec
 - **Share a track** by right-clicking it or opening **⋯** and choosing **Copy link**. This creates a [public link](https://opensubsonic.github.io/docs/endpoints/createshare/) on your server for seven days and copies it to the clipboard. Anyone with the link can listen. Your account needs sharing permission.
 - **Playlists** are saved on Navidrome. Search by track title, artist or album and sort the view without changing the saved order. Use **+** in the sidebar to create an empty playlist or choose up to 50 tracks in order. Drag a track onto a writable playlist in the sidebar to append it, or use **Add to playlist** from the track menu. To reorder upcoming tracks instead, drag a track by its grip in the queue. On desktop and Android, click or tap the playlist title to edit it in place. Press **Enter** or tap outside to save. Press **Esc** or leave the name blank to cancel. The **⋯** menu also offers rename and delete. Renaming keeps the track order and downloaded copies. After confirming deletion, you have 8 seconds to select **Undo** before Sawnic sends the request to Navidrome. If you delete several playlists in a row, **Undo all** restores the whole pending group. The tracks stay in your library. On desktop and Android, open a track’s **…** menu in an editable playlist and choose **Remove from playlist** to remove that occurrence.
 - **Queue** remembers the order, current track, playback position, shuffle and repeat on this device for each server and account. The player starts paused. Drag a queue handle to reorder upcoming tracks, or focus it and press ↑ or ↓. System media controls work where supported.
-- **Listening history** is sent to your Navidrome server by default. On desktop and Android, Sawnic [reports playback](https://opensubsonic.github.io/docs/endpoints/scrobble/) when a track starts. It submits a play once you have listened to 75% of the track’s duration. Seeking forward adds no listening time. A 12-minute track takes 9 minutes of playback at normal speed to count. To opt out, turn off **Settings → General → Send listening history to Navidrome**.
+- **Listening history** syncs to your connected Navidrome account on desktop and Android. Sawnic [reports the current track](https://opensubsonic.github.io/docs/endpoints/scrobble/) and counts a play once you hear 33% of the track. Seeking forward adds no listening time. Offline plays are saved separately for each server and user with the track ID and listening time. They sync when the connection returns or when you reopen the app with that account. Signing out pauses delivery until you sign back in to the same account.
 
 Sawnic loads your catalog through [OpenSubsonic](https://opensubsonic.github.io/docs/endpoints/search3/) in batches of up to 500 tracks. The desktop app checks for catalog changes every minute and when the window regains focus. It refreshes favorites, recent albums and playlists separately every 15 minutes. When the server omits its last scan time, Sawnic also reloads the catalog after 24 hours. If the player cannot open the original stream, it can request an MP3 stream from servers that support transcoding.
 

@@ -12,6 +12,10 @@ import { useDownloads, offlineLibrary } from "./useDownloads";
 import { Fragment } from "react";
 import { useSleep, SleepPanel } from "./sleep";
 import { useDiscover } from "./useDiscover";
+import { WaveHeader } from "./WaveHeader";
+import { MoodPicker } from "./MoodPicker";
+import { MixControls } from "./MixControls";
+import { retuneQueue } from "./mixTuning";
 import { discoverBatch, withDiscover, appendDiscover } from "./discover";
 import { recommend, extendQueue, stopAutoplay } from "./radio";
 import { playlistItems } from "./browse.js";
@@ -23,7 +27,6 @@ import { duplicateName } from "./playlists.js";
 import { PlaylistToast, usePlaylistDeletion } from "./PlaylistToast";
 import { usePlaylistDrag } from "./usePlaylistDrag";
 import { transitionLength, remaining } from "./sound";
-import { reachedPlayThreshold } from "./listening";
 import {
 	readSession,
 	useSessionQueue,
@@ -61,6 +64,7 @@ import {
 	Radio,
 	Download,
 	House,
+	AudioLines,
 	Link2,
 	GripVertical,
 	Trash2,
@@ -109,9 +113,11 @@ import {
 	recentTracks,
 } from "./library";
 const Catalog = createContext(null);
+const routeFor = key => key === "discover" ? "mix/1" : key;
 const librarySections = [
 	["home", House],
 	["fav", Heart],
+	["discover", AudioLines],
 	["albums", Disc3],
 	["artists", UsersRound],
 	["songs", Music2],
@@ -390,7 +396,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 		(key) => key === "home" || (key !== "charts" && !hidden.includes(key)),
 	);
 	const initialPage = startPages.includes(startPage) ? startPage : "home";
-	const [trail, setTrail] = useState([initialPage]),
+	const [trail, setTrail] = useState([routeFor(initialPage)]),
 		[pos, setPos] = useState(0),
 		[query, setQuery] = useState("");
 	const [storedLists, setLists] = useState(initialLists),
@@ -466,17 +472,17 @@ function App({ data: initialData, account, logout, setAccount }) {
 		() => recentAlbums(data, albumHistory),
 		[data, albumHistory],
 	);
-	const discovery = useDiscover(data, window.sawnic.discover, fav, recentSongs);
+	const discovery = useDiscover(data, window.sawnic.discover, fav, recentSongs, profile, localMixes);
 	const mixList = useMemo(
-		() => withWeeklyChart(data, withDiscover(localMixes, discovery.mix), charts.weekly),
-		[data, localMixes, discovery.mix, charts.weekly],
+		() => withWeeklyChart(data, withDiscover(localMixes, discovery.mix, discovery.personal), charts.weekly),
+		[data, localMixes, discovery.mix, discovery.personal, charts.weekly],
 	);
-	const [reportStats, setReportStats] = usePreference("reportStats", true);
 	const [playback, setPlayback] = useState(
 		() =>
 			saved?.queue ?? {
 				...makeQueue(mixList[0].ids),
 				discover: mixList[0].kind === 1,
+				mixKind: mixList[0].kind,
 			},
 	);
 	const drag = useQueueDrag(playback, setPlayback, moveUpcoming);
@@ -499,7 +505,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 		const initial = initialQueue.current;
 		if (initial && discovery.mix) {
 			setPlayback((q) =>
-				q === initial ? { ...makeQueue(discovery.mix.ids), discover: true } : q,
+				q === initial ? { ...makeQueue(discovery.mix.ids), discover: true, mixKind: 1 } : q,
 			);
 			initialQueue.current = null;
 		}
@@ -586,7 +592,8 @@ function App({ data: initialData, account, logout, setAccount }) {
 				: queue[index - 1]?.id;
 			// Combine the track change and its history update into a single lookup.
 			const timer = setTimeout(() => {
-				discoverBatch(data, window.sawnic.discover, {
+				discoverBatch(data, discovery.lookup, {
+					settings: discovery.settings(1),
 					fav,
 					history,
 					skipped: skipped.current,
@@ -604,6 +611,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 							: ids.length
 								? appendDiscover(q, ids)
 								: extendQueue(q, data, {
+										settings: discovery.settings(1),
 										fav,
 										history,
 										skipped: skipped.current,
@@ -619,20 +627,31 @@ function App({ data: initialData, account, logout, setAccount }) {
 		if (queue.length - index > 3) return;
 		// Removing a recommendation should not cause it to immediately reappear.
 		if (lastExtension.current === queue[index]) return;
-		const extended = extendQueue(playback, data, {
-			fav,
-			history,
-			skipped: skipped.current,
-		});
-		if (extended !== playback) {
-			lastExtension.current = queue[index];
-			setPlayback((q) => (q === playback ? extended : q));
-		}
+		// Prepare the next batch before the last item. A slow or unavailable
+		// provider must not leave the queue empty or replace a manual edit.
+		let cancelled = false;
+		const settings = playback.discover ? discovery.settings(1)
+			: playback.mixKind === 0 ? discovery.settings(0) : undefined;
+		const anchor = library[queue.at(-1).id]?.remote;
+		const finish = (ids) => {
+			if (cancelled) return;
+			cancelled = true;
+			const extended = extendQueue(playback, data, {
+				fav, history, skipped: skipped.current, similar: data.toIds(ids), settings,
+			});
+			if (extended !== playback) {
+				lastExtension.current = queue[index];
+				setPlayback(q => q === playback ? extended : q);
+			}
+		};
+		if (!anchor || data.offline || !navigator.onLine) { finish([]); return; }
+		const timeout = setTimeout(() => finish([]), queue.length - index === 1 ? 900 : 2500);
+		discovery.lookup(anchor).then(finish, () => finish([]));
+		return () => { cancelled = true; clearTimeout(timeout); };
 	}, [autoplay, repeat, playing, playback, data, history, fav]);
 	const total = duration || current.seconds;
 	const listening = useListening(
 		saved,
-		reportStats,
 		current,
 		total,
 		(id) => {
@@ -997,10 +1016,12 @@ function App({ data: initialData, account, logout, setAccount }) {
 	}
 	function play(q, i = 0, shuffle = random) {
 		if (!q.length) return;
-		const wave = mixList.some((m) => m.kind === 1 && m.ids === q);
+		const station = mixList.find((m) => m.kind < 2 && m.ids === q);
+		const wave = station?.kind === 1;
 		// Keep the 6:1 sequence unless Shuffle was explicitly requested.
 		const next = makeQueue(q, i, wave ? i === null : shuffle);
 		if (wave) next.discover = true;
+		if (station) next.mixKind = station.kind;
 		playQueue(next);
 	}
 	function select(q, i, active) {
@@ -1027,8 +1048,8 @@ function App({ data: initialData, account, logout, setAccount }) {
 			];
 		}
 		const ids = selection([]);
-		const artist = library[seed].artistId;
-		const initial = { seed, ids, loading: !!artist };
+		const song = !data.offline && library[seed].remote;
+		const initial = { seed, ids, loading: !!song };
 		setRadio(initial);
 		go("radio");
 		const order = makeQueue(ids, start);
@@ -1036,9 +1057,8 @@ function App({ data: initialData, account, logout, setAccount }) {
 			if (refresh || (current.id === seed && playing)) setPlayback(order);
 			else playQueue(order);
 		}
-		if (!artist) return;
-		window.sawnic
-			.similar(artist)
+		if (!song) return;
+		discovery.lookup(song)
 			.catch(() => [])
 			.then((remote) => {
 				const similar = data.toIds(remote);
@@ -1538,21 +1558,21 @@ function App({ data: initialData, account, logout, setAccount }) {
 		);
 	}
 	async function refreshMix() {
-		if (mix.kind === 1 && !data.offline && navigator.onLine) {
-			const suggested = await discovery.refresh({
+		if (mix.kind < 2 && !data.offline && navigator.onLine) {
+			const suggested = await discovery.refresh(mix.kind, {
 				skipped: skipped.current,
 				exclude: mix.ids.slice(0, Math.min(3, Math.floor(data.ids.length / 4))),
 			});
 			if (suggested) return suggested;
 		}
 		if (mix.serverMix) return notify(ui.noMix);
-		const refreshed = makeMix(data, mix.kind, fav, history);
+		const refreshed = makeMix(data, mix.kind, fav, history, discovery.settings(mix.kind), skipped.current);
 		if (!refreshed) return notify(ui.noMix);
 		return refreshed;
 	}
 	function commitMix(refreshed) {
 		if (!refreshed) return notify(ui.coverLoadFailed);
-		if (refreshed.serverMix) discovery.commit(refreshed);
+		if (refreshed.kind < 2) discovery.commit(refreshed);
 		else setMixList((prev) => prev.map((m) => (m === mix ? refreshed : m)));
 		notify(ui.mixUpdated);
 	}
@@ -1587,6 +1607,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 		// refresh gives Play a new list, without interrupting the old one.
 		const activeMix =
 			playback.source === mix.ids ||
+			(playback.mixKind === mix.kind && !mix.refreshed) ||
 			(mix.kind === 1 && playback.discover && !mix.refreshed);
 		return (
 			<>
@@ -1659,6 +1680,17 @@ function App({ data: initialData, account, logout, setAccount }) {
 				page === "new",
 			people = page === "artists";
 		const batch = !grid && openCollection();
+		const mixOptions = kind === "mix" && pageMix.kind < 2 && {
+			ui, mix: pageMix,
+			value: discovery.settings(pageMix.kind),
+			pending: discovery.pending(pageMix.kind),
+			onApply: async value => {
+				const next = await discovery.tune(pageMix.kind, value, { skipped: skipped.current });
+				if (!next) return false;
+				setPlayback(q => retuneQueue(q, pageMix.kind, next.ids));
+				return true;
+			},
+		};
 		const actions = !grid && (!!content.length || batch?.syncable) && (
 			<div className="row collectionActions">
 				<button className="primary" disabled={!content.length} onClick={() => play(content)}>
@@ -1681,6 +1713,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 						notify={notify}
 					/>
 				)}
+				{mixOptions && <MixControls key={pageMix.kind} {...mixOptions} />}
 				{kind !== "artist" && (
 					<small>{quantity("trackCount", content.length)}</small>
 				)}
@@ -1709,6 +1742,8 @@ function App({ data: initialData, account, logout, setAccount }) {
 							))
 						}
 					/>
+				) : mixOptions && pageMix.kind === 1 ? (
+					<WaveHeader title={pageTitle}>{actions}</WaveHeader>
 				) : (
 					<div className={album ? "pagehead albumHead" : "pagehead"}>
 						{station && <Cover n={all[station.seed].art} />}
@@ -1779,6 +1814,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 						</div>
 					</div>
 				)}
+				{mixOptions && <MoodPicker key={pageMix.kind} {...mixOptions} />}
 				{(!list || list.loaded) && browse.controls}
 				{page === "albums" && albumFilter.controls}
 				{browse.controls &&
@@ -2009,8 +2045,6 @@ function App({ data: initialData, account, logout, setAccount }) {
 							syncError,
 							dense,
 							setDense,
-							reportStats,
-							setReportStats,
 							files,
 							sound: sound.settings,
 							sleep,
@@ -2139,7 +2173,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 											!a.paused &&
 											!a.seeking &&
 											// Crossfading hands progress tracking to the next song.
-											reachedPlayThreshold(a.currentTime, a.duration) &&
+											a.currentTime >= a.duration * 0.75 &&
 											remaining(a) <= sound.settings.fade
 										) {
 											const target = advance(playback, 1, true, repeat);
@@ -2212,10 +2246,10 @@ function App({ data: initialData, account, logout, setAccount }) {
 							.map(([p, I]) => (
 								<button
 									title={ui[p]}
-									aria-current={page === p ? "page" : undefined}
-									className={"link " + (page === p ? "selected" : "")}
+									aria-current={page === routeFor(p) ? "page" : undefined}
+									className={"link " + (page === routeFor(p) ? "selected" : "")}
 									key={p}
-									onClick={() => go(p)}
+									onClick={() => go(routeFor(p))}
 								>
 									<I size={21} />
 									<span>{ui[p]}</span>

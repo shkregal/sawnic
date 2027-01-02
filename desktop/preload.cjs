@@ -1,4 +1,7 @@
 const { contextBridge, ipcRenderer } = require("electron");
+window.addEventListener("online", () => {
+	ipcRenderer.invoke("flush-plays").catch(() => {});
+});
 contextBridge.exposeInMainWorld("sawnic", {
 	autoInstall: (value) => ipcRenderer.invoke("auto-install", value),
 	streamInfo: (callback) => {
@@ -75,7 +78,6 @@ contextBridge.exposeInMainWorld("sawnic", {
 	charts: (ids, period) => ipcRenderer.invoke("charts", ids, period),
 	artistImages: () => ipcRenderer.invoke("artist-images"),
 	discover: (id) => ipcRenderer.invoke("discover", id),
-	similar: (artist) => ipcRenderer.invoke("similar", artist),
 	playlist: (id) => ipcRenderer.invoke("playlist", id),
 	progress: (callback) => {
 		const listener = (_, count) => callback(count);

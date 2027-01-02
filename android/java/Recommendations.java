@@ -15,7 +15,7 @@ final class Recommendations {
     }
     private static String artist(JSONObject t){return t.optString("artistKey",t.optString("artist"));}
     static List<String> select(Map<String,JSONObject> tracks,List<String> recentQueue,Set<String> favorites,
-            JSONArray history,Set<String> skipped){
+            JSONArray history,Set<String> skipped,List<String> matches,MixTaste taste){
         if(recentQueue.isEmpty())return Collections.emptyList();
         JSONObject seed=tracks.get(recentQueue.get(recentQueue.size()-1));
         if(seed==null)return Collections.emptyList();
@@ -26,18 +26,24 @@ final class Recommendations {
             if(i<20)recent.add(id);
             if(tracks.containsKey(id))preferred.add(artist(tracks.get(id)));
         }
+        Map<String,Integer> related=new HashMap<>();
+        for(int i=0;i<matches.size();i++)related.putIfAbsent(matches.get(i),Math.max(42,84-i));
         String genre=seed.optString("genre"),artist=artist(seed),album=seed.optString("albumKey",seed.optString("album"));
         PriorityQueue<Match> pool=new PriorityQueue<>(Comparator.comparingDouble(m->m.score));
         for(Map.Entry<String,JSONObject> entry:tracks.entrySet()){
             if(Thread.currentThread().isInterrupted())return Collections.emptyList();
             String id=entry.getKey();
-            if(blocked.contains(id))continue;
+            if(blocked.contains(id)||skipped.contains(id))continue;
             JSONObject t=entry.getValue();
             int plays=t.optInt("plays");
             double score=(!genre.isEmpty()&&genre.equalsIgnoreCase(t.optString("genre"))?35:0)
                 +(artist.equals(artist(t))?22:0)+(preferred.contains(artist(t))?10:0)
                 +(favorites.contains(id)?10:0)+(plays==0?8:Math.min(plays,6))
-                -(recent.contains(id)?25:0)-(skipped.contains(id)?90:0)+Math.random()*20;
+                -(recent.contains(id)?25:0)+Math.random()*20
+                +related.getOrDefault(id,0)+taste.score(t)*13;
+            boolean familiar=favorites.contains(id)||plays>0||recent.contains(id);
+            if("explore".equals(taste.balance)&&!familiar)score+=35;
+            if("familiar".equals(taste.balance)&&familiar)score+=35;
             if(pool.size()<75||score>pool.peek().score){
                 if(pool.size()==75)pool.poll();
                 pool.offer(new Match(id,t,score));

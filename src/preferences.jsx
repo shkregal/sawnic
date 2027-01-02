@@ -150,8 +150,6 @@ export function Preferences({
 	format,
 	dense,
 	setDense,
-	reportStats,
-	setReportStats,
 	files,
 	sound,
 	sleep,
@@ -321,12 +319,7 @@ export function Preferences({
 							<Storage {...{ files, ui, quantity, language }} />
 						</SettingsGroup>
 						<SettingsGroup title={ui.accountSettings} icon={UserRound}>
-							<Toggle
-								label={ui.reportStats}
-								description={ui.statsHint}
-								checked={reportStats}
-								onChange={setReportStats}
-							/>
+							<p className="listeningInfo">{ui.statsHint}</p>
 							{account.canSave ? (
 								<Toggle
 									label={ui.remember}

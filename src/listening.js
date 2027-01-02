@@ -9,7 +9,7 @@ export function listenState(saved) {
 }
 
 export function reachedPlayThreshold(played, duration) {
-	return Number.isFinite(duration) && duration > 0 && played >= duration * 0.75;
+	return Number.isFinite(duration) && duration > 0 && played * 100 >= duration * 33;
 }
 
 export function recordProgress(state, audio, duration) {

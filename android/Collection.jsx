@@ -1,3 +1,5 @@
+import { MixControls } from "../src/MixControls";
+import { MoodPicker } from "../src/MoodPicker";
 import { SelectField } from "../src/SelectField";
 import { PageEnd, TrackWindow } from "../src/TrackWindow";
 import { trackBatch } from "../src/trackRange.js";
@@ -56,6 +58,7 @@ export function Collection({
 	charts,
 	source,
 	refreshRadio,
+	mixControls,
 	radioBusy,
 	saveRadio,
 	grid,
@@ -270,6 +273,7 @@ export function Collection({
 					<div className="collectionInfo">
 						<small>{count}</small>
 						{download}
+						{mixControls && <MixControls mobile ui={ui} {...mixControls} />}
 						{page.kind === "radio" && (
 							<>
 								<button className="icon radioRefresh" aria-label={ui.refreshRadio}
@@ -284,6 +288,7 @@ export function Collection({
 					</div>
 				)
 			)}
+			{mixControls && <MoodPicker ui={ui} {...mixControls} />}
 			{(options || !grid) && (
 				<div className="collectionTools">
 					{options && (

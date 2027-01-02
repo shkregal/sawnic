@@ -22,12 +22,14 @@ final class Library {
     final File folder;
     final SharedPreferences prefs;
     final QueueStore queueStore;
+    final PlayStore plays;
     private volatile boolean remembered;
     final DownloadQueue downloads=new DownloadQueue(this);
     final AudioOutput output=new AudioOutput();
     volatile Map<String,JSONObject> tracks = Collections.emptyMap();
     volatile boolean offline;
     private volatile boolean noSonic;
+    private volatile long retrySonicAt;
     volatile JSONObject options;
     private static final String KEY = "sawnic.session";
     private static final SecureRandom rng = new SecureRandom();
@@ -49,6 +51,7 @@ final class Library {
         remembered=login.optBoolean("remember");
         cache=new CatalogCache(folder,remembered);
         queueStore=new QueueStore(folder);
+        plays=new PlayStore(folder);
         options=SoundSettings.load(this);
         if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException();
     }
@@ -133,8 +136,10 @@ final class Library {
     }
     JSONObject api(String route,String... args)throws Exception{
         HttpURLConnection c=open(endpoint(route));
+        if("scrobble".equals(route)){c.setConnectTimeout(3500);c.setReadTimeout(6000);}
         if("sawnicConnect".equals(route)){c.setConnectTimeout(3500);c.setReadTimeout(6500);}
-        if("ping".equals(route)||"getSawnicCharts".equals(route)||"getSonicSimilarTracks".equals(route)||"getSimilarSongs2".equals(route)){c.setConnectTimeout(3500);c.setReadTimeout(3500);}
+        if("ping".equals(route)||"getSawnicCharts".equals(route)||"getSonicSimilarTracks".equals(route)){c.setConnectTimeout(3500);c.setReadTimeout(3500);}
+        if("getSimilarSongs2".equals(route)){c.setConnectTimeout(3500);c.setReadTimeout(12000);}
         try{
             byte[] body=params(args).getBytes(UTF_8);
             c.setRequestMethod("POST");c.setDoOutput(true);
@@ -149,6 +154,7 @@ final class Library {
             if(!"ok".equals(r.optString("status"))){
                 JSONObject error=r.optJSONObject("error");
                 int code=error==null?0:error.optInt("code");
+                if(code==70&&"scrobble".equals(route))throw new IOException("missingTrack");
                 throw new IOException(code==40||code==41||code==44?"login":"api");
             }
             return r;
@@ -186,20 +192,15 @@ final class Library {
     }
     // Use the song ID for AudioMuse, including the older Instant Mix route.
     List<String> discover(String id) throws Exception {
-        return discover(id,false);
-    }
-    List<String> discover(String id,boolean radio) throws Exception {
         Map<String,JSONObject> catalog=tracks;
         if(!connected()||!catalog.containsKey(id))return Collections.emptyList();
         List<String> matches=new ArrayList<>();
         for(String route:new String[]{"getSonicSimilarTracks","getSimilarSongs2"}){
             if(this!=active)break;
             boolean sonic=route.equals("getSonicSimilarTracks");
-            if(sonic&&noSonic)continue;
+            if(sonic&&(noSonic||android.os.SystemClock.elapsedRealtime()<retrySonicAt))continue;
             try{
-                // Track radio can also use artist matches on a server without AudioMuse.
-                String seed=radio&&!sonic?catalog.get(id).optString("artistKey",id):id;
-                JSONObject response=api(route,"id",seed,"count","60");
+                JSONObject response=api(route,"id",id,"count","60");
                 JSONObject group=sonic?response:response.optJSONObject("similarSongs2");
                 JSONArray songs=group==null?null:group.optJSONArray(sonic?"sonicMatch":"song");
                 if(songs==null)continue;
@@ -212,7 +213,8 @@ final class Library {
                 }
                 if(!matches.isEmpty())break;
             }catch(IOException e){
-                if("login".equals(e.getMessage())||e instanceof java.net.SocketTimeoutException)break;
+                if("login".equals(e.getMessage()))break;
+                if(sonic)retrySonicAt=android.os.SystemClock.elapsedRealtime()+60000;
             }
         }
         return matches;
@@ -277,6 +279,7 @@ final class Library {
             .put("albumId",t.isNull("albumId")?null:t.optString("albumId"))
             .put("album",t.optString("album","—")).put("albumKey",t.isNull("albumId")?null:t.optString("albumId"))
             .put("cover",t.optString("coverArt",t.optString("albumId",""))).put("genre",t.optString("genre",""))
+            .put("moods",t.optJSONArray("moods")).put("bpm",t.optInt("bpm")>0?t.optInt("bpm"):null)
             .put("format",t.optString("suffix","")).put("bitRate",t.optInt("bitRate"))
             .put("seconds",t.optInt("duration")).put("number",t.optInt("track")).put("disc",t.optInt("discNumber"))
             .put("replayGain",t.optJSONObject("replayGain")).put("year",t.optInt("year")).put("played",t.optString("played","")).put("plays",t.optInt("playCount"))

@@ -46,7 +46,7 @@ final class Discovery {
         }
         return pool.remove(0);
     }
-    List<String> select(Library library,List<String> queue,int index,List<List<String>> results){
+    List<String> select(Library library,List<String> queue,int index,List<List<String>> results,MixTaste taste){
         Map<String,JSONObject> tracks=library.tracks;
         int from=Math.max(0,index-Math.min(60,tracks.size()/2));
         Set<String> used=new HashSet<>(queue.subList(from,queue.size()));
@@ -68,14 +68,28 @@ final class Discovery {
         List<String> extras=new ArrayList<>();
         for(String id:favorites)if(!used.contains(id)&&!candidates.contains(id)&&tracks.containsKey(id))extras.add(id);
         Collections.shuffle(extras);
+        if(taste.focused()){
+            // Score each song once. A large favorites list must not block player controls.
+            if(extras.size()>100)extras=extras.subList(0,100);
+            liked.addAll(extras);
+            extras=Collections.emptyList();
+            Map<String,Integer> scores=new HashMap<>();
+            for(List<String> pool:Arrays.asList(fresh,liked,other)){
+                for(String id:pool)scores.put(id,taste.score(tracks.get(id)));
+                pool.sort(Comparator.comparingInt(id->-scores.get(id)));
+            }
+        }
         List<String> picks=new ArrayList<>();
         JSONObject last=tracks.get(queue.get(queue.size()-1));
         String artist=last==null?"":last.optString("artistKey");
         while(picks.size()<7){
             String pick=null;
-            if((trimmed+queue.size()+picks.size()+1)%7==0){
+            int number=trimmed+queue.size()+picks.size()+1;
+            boolean familiar="familiar".equals(taste.balance);
+            if(!"explore".equals(taste.balance)&&(familiar?number%3!=0:number%7==0)){
                 pick=take(liked,tracks,artist);
                 if(pick==null)pick=take(extras,tracks,artist);
+                if(pick==null&&familiar)pick=take(other,tracks,artist);
             }
             if(pick==null)pick=take(fresh,tracks,artist);
             if(pick==null)pick=take(other,tracks,artist);

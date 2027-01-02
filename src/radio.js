@@ -1,3 +1,5 @@
+import { affinity } from "./mixTuning.js";
+
 const genres = (t) =>
 	(t.genres?.length ? t.genres : [t.genre])
 		.filter(Boolean)
@@ -11,6 +13,7 @@ export function recommend(
 		fav = data.favs,
 		history = data.recent,
 		similar = [],
+		settings,
 		skipped = [],
 		exclude = [],
 		count = 39,
@@ -21,7 +24,7 @@ export function recommend(
 		origin = library[seed];
 	const styles = new Set(genres(origin)),
 		liked = new Set(fav),
-		related = new Set(similar),
+		related = new Map(similar.map((id, rank) => [id, Math.max(42, 84 - rank)])),
 		avoid = new Set(skipped);
 	const recent = new Set(history.slice(0, 20)),
 		blocked = new Set([seed, ...exclude]);
@@ -30,17 +33,19 @@ export function recommend(
 	);
 	const pool = [];
 	for (const id of ids) {
-		if (blocked.has(id)) continue;
+		if (blocked.has(id) || avoid.has(id)) continue;
 		const t = library[id];
 		const score =
 			(genres(t).some((g) => styles.has(g)) ? 35 : 0) +
-			(related.has(id) ? 32 : 0) +
+			(related.get(id) || 0) +
+			affinity(t, settings) * 13 +
+			(settings?.balance === "familiar" && (liked.has(id) || t.plays || recent.has(id)) ? 35 : 0) +
+			(settings?.balance === "explore" && !(liked.has(id) || t.plays || recent.has(id)) ? 35 : 0) +
 			(t.artistKey === origin.artistKey ? 22 : 0) +
 			(artists.has(t.artistKey) ? 10 : 0) +
 			(liked.has(id) ? 10 : 0) +
 			(!t.plays ? 8 : Math.min(t.plays, 6)) -
-			(recent.has(id) ? 25 : 0) -
-			(avoid.has(id) ? 90 : 0) +
+			(recent.has(id) ? 25 : 0) +
 			random() * 20;
 		pool.push({ id, score });
 	}

@@ -167,6 +167,25 @@ test("Discover queries sonic matches with a track ID and uses the order returned
 	});
 	assert.deepEqual(await client.discover("seed-track"), ["b", "a"]);
 });
+test("a temporary sonic error falls back by song ID, then retries after cooldown", async () => {
+	const routes = [];
+	const client = new Navidrome(account, async (url, {body}) => {
+		const sonic = url.endsWith("/getSonicSimilarTracks.view");
+		routes.push([sonic,body.get("id")]);
+		return Response.json({"subsonic-response": sonic
+			? {status:"failed", error:{code:0,message:"Internal Server Error"}}
+			: {status:"ok", similarSongs2:{song:[{id:"match"}]}}});
+	});
+	assert.deepEqual(await client.discover("seed-a"),["match"]);
+	assert.deepEqual(await client.discover("seed-b"),["match"]);
+	assert.ok(client.retrySonicAt > Date.now());
+	client.retrySonicAt = Date.now() - 1;
+	assert.deepEqual(await client.discover("seed-c"),["match"]);
+	assert.deepEqual(routes,[
+		[true,"seed-a"],[false,"seed-a"],[false,"seed-b"],[true,"seed-c"],[false,"seed-c"],
+	]);
+});
+
 test("Legacy Instant Mix uses the same song ID and never retries a rejected login", async () => {
 	const routes = [];
 	const client = new Navidrome(account, async (url, { body }) => {

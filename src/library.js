@@ -1,4 +1,5 @@
 import { indexArtists, allCredits } from "./artists.js";
+import { affinity } from "./mixTuning.js";
 import { chooseDiscover } from "./discover.js";
 
 function unique(ids, key) {
@@ -155,10 +156,11 @@ function addCandidate(best, id, score, artist) {
 	if (best.length > 35) best.pop();
 }
 
-export function makeMix(data, kind, fav, history) {
+export function makeMix(data, kind, fav, history, settings, skipped = []) {
 	const { library, ids, top, newest } = data;
 	const liked = new Set(fav),
-		seen = new Set(history);
+		seen = new Set(history),
+		avoid = new Set(skipped);
 	const artists = new Map(),
 		genres = new Map();
 	for (const i of [
@@ -181,11 +183,16 @@ export function makeMix(data, kind, fav, history) {
 		const distinct = [],
 			fallback = [];
 		for (const i of ids) {
+			if (avoid.has(i)) continue;
 			const t = library[i];
-			if (kind === 1 && (liked.has(i) || seen.has(i) || t.plays || t.played))
+			const familiar = liked.has(i) || seen.has(i) || t.plays || t.played;
+			if (kind === 1 && settings?.balance !== "familiar" && familiar)
 				continue;
 			const score =
 				Math.random() * 13 +
+				affinity(t, settings) * 9 +
+				(familiar && settings?.balance === "familiar" ? 22 : 0) +
+				(!familiar && settings?.balance === "explore" ? 22 : 0) +
 				Math.min(5, genres.get(t.genre) || 0) +
 				Math.min(7, (artists.get(t.artistKey) || 0) * 2) +
 				(liked.has(i) ? 4 : 0) -
@@ -198,9 +205,14 @@ export function makeMix(data, kind, fav, history) {
 			35,
 		);
 	}
+	// Explicit tuning must also work if every track has been heard.
+	if (!choices.length && kind === 1 && settings && settings.balance !== "familiar") {
+		const known = makeMix(data, 0, fav, history, settings, skipped);
+		choices = known?.ids ?? [];
+	}
 	if (!choices.length) return null;
 	// Keep the same cadence while connecting or if the provider is unavailable.
-	if (kind === 1) choices = chooseDiscover(data, [choices], { fav, history });
+	if (kind === 1) choices = chooseDiscover(data, [choices], { fav, history, settings, skipped });
 	return mixCard(
 		data,
 		kind,

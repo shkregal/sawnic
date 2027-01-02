@@ -4,6 +4,21 @@ import { newer } from "../desktop/updates.mjs";
 // removes its history. scripts/release-notes.mjs uses the same translations.
 export const releases = [
 	{
+		version: "0.7.1",
+		en: [
+			"Open My Wave directly from the desktop sidebar or Android Library.",
+			"Choose a mood, tempo and balance of familiar and new songs for My Wave and Your Mix.",
+			"Tuning a mix keeps the current song and tracks you queued next.",
+			"Track radio and autoplay use similar songs from your server when available.",
+		],
+		ru: [
+			"«Моя волна» теперь в боковом меню на ПК и в медиатеке на Android.",
+			"В «Моей волне» и «Твоём миксе» можно выбрать настроение, темп и баланс знакомых и новых песен.",
+			"При смене настроек микса сохраняются текущий трек и песни, которые ты поставил следующими.",
+			"Радио и автовоспроизведение учитывают похожие треки с сервера, когда они доступны.",
+		],
+	},
+	{
 		version: "0.7.0",
 		en: [
 			"Each mix on Home has a smaller, distinct banner.",
