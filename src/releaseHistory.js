@@ -4,6 +4,21 @@ import { newer } from "../desktop/updates.mjs";
 // removes its history. scripts/release-notes.mjs uses the same translations.
 export const releases = [
 	{
+		version: "0.7.2",
+		en: [
+			"Album covers appear one at a time in mix banners on Home.",
+			"On Android, the sign-in form fits above the keyboard on smaller screens.",
+			"Android Autofill can now match the sign-in form to Sawnic’s app ID.",
+			"Android track lists keep artist names on one line. Tap a name to open the artist’s page.",
+		],
+		ru: [
+			"Обложки альбомов в баннерах на главной появляются по очереди.",
+			"На Android форма входа стала компактнее, чтобы клавиатура не перекрывала кнопку «Войти».",
+			"Автозаполнение Android теперь может распознать Sawnic по идентификатору приложения.",
+			"В списках треков на Android имена исполнителей занимают одну строку. Нажми на имя, чтобы открыть страницу исполнителя.",
+		],
+	},
+	{
 		version: "0.7.1",
 		en: [
 			"Open My Wave directly from the desktop sidebar or Android Library.",

@@ -1022,7 +1022,7 @@ function App() {
 				<strong>{t.name}</strong>
 				<small>
 					{badge}
-					{clickable ? <Credits track={t} open={openArtist} /> : t.artist}
+					{clickable ? <Credits inline track={t} open={openArtist} /> : t.artist}
 				</small>
 			</span>
 		);

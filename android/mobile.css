@@ -893,6 +893,32 @@ main > h2 {
 	height: 50px;
 	margin-top: 24px;
 }
+/* Android resizes the WebView above the keyboard. Keep the submit
+   action in view while retaining full-size input targets. */
+@media (max-height: 600px) {
+	.login {
+		--login-gap: clamp(6px, 7dvh - 23px, 16px);
+		padding-block: var(--login-gap);
+	}
+	.login form {
+		margin-top: var(--login-gap);
+	}
+	.login h1 {
+		font-size: 23px;
+		margin-bottom: var(--login-gap);
+	}
+	.login label {
+		margin: var(--login-gap) 0;
+	}
+	.login input:not([type="checkbox"]) {
+		height: 44px;
+		margin-top: 4px;
+	}
+	.login form button {
+		height: 44px;
+		margin-top: 0;
+	}
+}
 .center {
 	display: grid;
 	place-items: center;
@@ -1751,8 +1777,9 @@ main > h2 {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-	.collage {
-		animation: revealArtwork 260ms ease-out;
+	.mixRail .hero:not([data-active]) .collage {
+		opacity: 0;
+		transition: opacity 140ms ease-out;
 	}
 	/* Slides stay mounted. Reverse smoothly if a swipe changes direction. */
 	.mixRail .weeklySong {
@@ -1761,9 +1788,6 @@ main > h2 {
 	.mixRail .hero:not([data-active]) .weeklySong {
 		opacity: 0.25;
 		transform: translateY(4px);
-	}
-	@keyframes revealArtwork {
-		from { opacity: 0.25; transform: translateY(4px); }
 	}
 }
 .queuePanel {

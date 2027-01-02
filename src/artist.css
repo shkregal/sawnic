@@ -264,9 +264,6 @@ button.albumTitleLink:is(:hover, :focus-visible) {
 .tile .creditLinks {
 	display: block;
 }
-.screen .songTarget .creditLinks {
-	display: inline;
-}
 .screen .songTarget {
 	font-weight: 600;
 }
@@ -304,7 +301,6 @@ button.albumTitleLink:is(:hover, :focus-visible) {
 .tile small .creditLinks {
 	display: inline;
 }
-.screen .songTarget .creditLinks.multiple,
 .screen .info .creditLinks.multiple,
 .screen .albumBy .creditLinks.multiple,
 .trackArtist .creditLinks.multiple,
@@ -330,12 +326,9 @@ button.albumTitleLink:is(:hover, :focus-visible) {
 	text-overflow: ellipsis;
 	vertical-align: bottom;
 }
-.screen .songTarget .meta small:has(.multiple) {
+.screen .songTarget .meta small {
 	display: flex;
 	align-items: center;
-}
-.screen .songTarget:has(.multiple) {
-	padding-block: 4px;
 }
 .artistPopular h2 {
 	text-wrap: balance;

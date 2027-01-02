@@ -60,6 +60,41 @@
 		radial-gradient(ellipse 33% 123% at 78% 104%, #11b98492, transparent 90%),
 		linear-gradient(130deg, #0d2529, #0d4c50 52%, #0b433e);
 }
+/* DOM order is front, left, right. Deal the back pair first. */
+@media (prefers-reduced-motion: no-preference) {
+	.hero :is(.bundle, .collage) > button:nth-child(2) {
+		--deal-x: 17%;
+		--deal-angle: 6deg;
+	}
+	.hero :is(.bundle, .collage) > button:nth-child(3) {
+		--deal-x: -17%;
+		--deal-angle: -6deg;
+		--deal-delay: 140ms;
+	}
+	.hero :is(.bundle, .collage) > button:first-child:nth-last-child(2) {
+		--deal-delay: 140ms;
+	}
+	.hero :is(.bundle, .collage) > button:first-child:nth-last-child(3) {
+		--deal-delay: 280ms;
+	}
+	.hero .bundle:not(.pending) > .record,
+	.hero[data-active] .collage > button {
+		animation: dealCover 340ms cubic-bezier(.2, .75, .28, 1) var(--deal-delay, 0ms) backwards;
+	}
+	/* Keep the same animation attached when the refreshed layer takes over. */
+	.hero .bundle.entering > .stationary {
+		animation-delay: 0ms;
+		animation-timing-function: step-start;
+	}
+	@keyframes dealCover {
+		from {
+			opacity: 0;
+			translate: var(--deal-x, 0%) 14%;
+			rotate: var(--deal-angle, 0deg);
+			scale: .9;
+		}
+	}
+}
 .weeklyLeaders {
 	position: absolute;
 }

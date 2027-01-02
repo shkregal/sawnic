@@ -17,12 +17,12 @@ Under **Assets**, choose **one file** for your device. Each package includes eve
 
 The Windows installer is unsigned. The Android package is signed. The `.yml` and `.blockmap` files are for automatic updates. To verify a download, compare its SHA-256 hash with the entry in `SHA256SUMS.txt`.
 
-## What’s new in 0.7.1
+## What’s new in 0.7.2
 
-- Find **My Wave** just below **Favorites** in the desktop sidebar and in **Library** on Android.
-- Open **My Wave** or **Your Mix** and pick a mood to update the mix. Select it again or choose **Any** to clear it. **Customize** adjusts the tempo and balance of familiar and new music. Each mix remembers its own settings on this device.
-- Changing the mix keeps the current song and any tracks you added with **Play next**.
-- **Track radio** and **Autoplay** request suggestions based on individual tracks. If the server has no matches, Sawnic uses your library.
+- Album covers appear one at a time in the mix banners on Home. Sawnic respects your device’s reduced motion setting.
+- On Android, the sign-in form adapts to the space above the keyboard so you can reach **Sign in**.
+- Android Autofill can match the sign-in form to Sawnic’s app ID. The internal WebView address is no longer sent as a website.
+- Android track lists keep artist names on one line. Long credits end with an ellipsis, and you can still tap each visible name.
 
 ## Navidrome plugins
 

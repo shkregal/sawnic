@@ -64,7 +64,14 @@ public final class MainActivity extends Activity {
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         // Open the account and read disk while Android initializes the WebView.
         initialLibrary=requests.submit(()->handle("restore",new JSONObject(),Library.active));
-        web=new WebView(this);
+        web=new WebView(this){
+            @Override public void onProvideAutofillVirtualStructure(ViewStructure structure,int flags){
+                boolean local=(ORIGIN+"index.html").equals(getUrl());
+                super.onProvideAutofillVirtualStructure(local
+                    ?new AppAutofillStructure(structure,Uri.parse(ORIGIN).getHost())
+                    :structure,flags);
+            }
+        };
         web.setBackgroundColor(Color.rgb(16,16,18));
         android.widget.FrameLayout frame=new android.widget.FrameLayout(this);
         frame.addView(web);

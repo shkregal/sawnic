@@ -13,9 +13,31 @@ export function AlbumLink({ track, open, label, children }) {
 	);
 }
 
-export function Credits({ track, open, album = false }) {
+export function Credits({ track, open, album = false, inline = false }) {
 	const people = (album && track.albumCredits) || track.credits;
 	if (!open || track.removed || !people?.[0]?.artist) return track.artist;
+	// Inline links let the entire artist list share one ellipsis on a phone.
+	if (inline) return (
+		<span className="creditLinks">
+			{people.map((person, i) => (
+				<span key={person.artistKey}>
+					{i > 0 && ", "}
+					<span
+						className="creditName"
+						role="link"
+						tabIndex={0}
+						onClick={(event) => {
+							event.stopPropagation();
+							open(person);
+						}}
+						onKeyDown={(event) => {
+							if (event.key === "Enter") open(person);
+						}}
+					>{person.artist}</span>
+				</span>
+			))}
+		</span>
+	);
 	return (
 		<span className={people.length > 1 ? "creditLinks multiple" : "creditLinks"}>
 			{people.map((person, i) => (
