@@ -1,3 +1,4 @@
+import { matchesTerms, normalizeSearch, searchTerms, trackText } from "./search.js";
 import { allCredits } from "./artists.js";
 const tracks = [
 	"trackTitle",
@@ -74,10 +75,9 @@ export function browseIndex(data, page, ids) {
 		const t = page === "artists" ? data.artistByKey.get(id) : data.library[id],
 			g = groups.get(t[groupKey]);
 		const artist = page === "new" ? t.albumArtist || t.artist : t.artist;
-		const search =
-			page === "artists"
-				? artist
-				: [!grouped ? t.name : "", artist, t.album].join(" ");
+		const search = grouped
+			? normalizeSearch(page === "artists" ? artist || "" : [artist, t.album].join(" "))
+			: trackText(t);
 		return {
 			id,
 			position,
@@ -90,7 +90,7 @@ export function browseIndex(data, page, ids) {
 			plays: g?.plays ?? t.plays,
 			count: g?.count,
 			genres: g?.genres,
-			search: (search || "").toLowerCase(),
+			search,
 		};
 	});
 	return { rows, genres: [...genres].sort(text) };
@@ -102,12 +102,12 @@ export function browseRows(
 	now = Date.now(),
 ) {
 	const from = now - days * 86400000,
-		query = search.trim().toLowerCase();
+		terms = searchTerms(search);
 	const result = index.rows.filter(
 		(r) =>
 			(!days || r.added >= from) &&
 			(!genre || r.genres?.has(genre)) &&
-			(!query || r.search.includes(query)),
+			(!terms.length || matchesTerms(r.search, terms)),
 	);
 	const direction = reverse ? -1 : 1;
 	const field = {

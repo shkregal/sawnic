@@ -1,3 +1,6 @@
+import { SearchStart, recordSearch } from "../src/SearchStart";
+import { searchTracks, searchLibrary } from "../src/search.js";
+import { SearchResults } from "../src/SearchResults";
 import { MixControls } from "../src/MixControls";
 import { MoodPicker } from "../src/MoodPicker";
 import { SelectField } from "../src/SelectField";
@@ -52,6 +55,7 @@ const choices = {
 
 export function Collection({
 	page,
+	searchStart,
 	artistBack,
 	loadChart,
 	server,
@@ -89,6 +93,13 @@ export function Collection({
 	const reverse = !!sort?.reverse;
 	const [downloaded, setDownloaded] = useState(false);
 	const [search, setSearch] = useState("");
+	const results = useMemo(
+		() => searchStart ? searchLibrary(db, searchStart.lists, search) : null,
+		[db, searchStart?.lists, search],
+	);
+	function submitSearch() {
+		if (results?.best) recordSearch(searchStart.profile, search);
+	}
 	const [genre, setGenre] = useState("");
 	const [days, setDays] = useState(0);
 	const [seed, setSeed] = useState(0);
@@ -115,6 +126,7 @@ export function Collection({
 		return downloaded ? rows.filter(({ id }) => files.saved.has(db.library[id].remote)) : rows;
 	}, [section, index, order, reverse, search, days, genre, downloaded, db, files.saved]);
 	const sorted = useMemo(() => {
+		if (searchStart) return results?.songs ?? [];
 		if (listRows) return listRows.map((row) => row.id);
 		if (albums) {
 			const result = albumResults(
@@ -128,18 +140,11 @@ export function Collection({
 		}
 		if (index)
 			return browseResults(index, { order, reverse, search, days, genre });
-		const query = search.trim().toLowerCase();
-		return query
-			? source.filter((id) => {
-					const t = db.library[id];
-					return [t.name, t.artist, t.album]
-						.join(" ")
-						.toLowerCase()
-						.includes(query);
-				})
-			: source;
+		return searchTracks(db.library, source, search);
 	}, [
 		source,
+		searchStart,
+		results,
 		db,
 		albums,
 		index,
@@ -202,9 +207,7 @@ export function Collection({
 		? section === "artists"
 			? ui.searchArtists
 			: ui.searchAlbums
-		: section === "search"
-			? ui.search
-			: ui.searchCollection;
+		: ui.searchCollection;
 	const count = quantity("trackCount", ids.length);
 	const download = (
 		<>
@@ -231,7 +234,7 @@ export function Collection({
 				className="icon collectionShuffle"
 				disabled={!ids.length}
 				aria-label={ui.shuffleMix}
-				onClick={() => play(ids, null)}
+				onClick={() => { submitSearch(); play(ids, null); }}
 			>
 				<Shuffle size={22} />
 			</button>
@@ -239,12 +242,87 @@ export function Collection({
 				className="icon albumPlay"
 				aria-label={ui.play}
 				disabled={!ids.length}
-				onClick={() => play(ids)}
+				onClick={() => { submitSearch(); play(ids); }}
 			>
 				<Play />
 			</button>
 		</>
 	);
+	const downloadFilter = !grid && (
+		<button
+			className="icon downloadedFilter"
+			aria-label={ui.onlyDownloaded}
+			title={ui.onlyDownloaded}
+			aria-pressed={downloaded}
+			onClick={() => {
+				if (!downloaded) notify(ui.onlyDownloaded);
+				toggleDownloaded();
+			}}
+		>
+			<ListFilter size={20} />
+		</button>
+	);
+	const find = (
+		<div className="collectionFind">
+			<label className="search collectionSearch">
+				<Search size={19} />
+				<input
+					type="search"
+					placeholder={placeholder}
+					aria-label={placeholder}
+					value={search}
+					enterKeyHint="search"
+					onKeyDown={(e) => {
+						if (searchStart && e.key === "Enter" && !e.nativeEvent.isComposing) {
+							submitSearch();
+							e.currentTarget.blur();
+						}
+					}}
+					onChange={(e) => {
+						setSearch(e.target.value);
+						if (searchStart && !e.target.value.trim()) setDownloaded(false);
+						reset();
+					}}
+				/>
+			</label>
+			{!searchStart && downloadFilter}
+		</div>
+	);
+	if (searchStart) {
+		const { profile, openGenre, cover, lists, open, children } = searchStart;
+		return (
+			<>
+				{find}
+				{results ? (
+					<SearchResults
+						{...{ ui, db, quantity, results, cover, lists, reset }}
+						trackIds={ids}
+						previewCount={3}
+						tools={
+							<div className="collectionTools">
+								<small>{quantity("trackCount", ids.length)}</small>
+								{downloadFilter}
+								{playback}
+							</div>
+						}
+						tracks={(start, end, preview) =>
+							rows(preview ? results.songs : ids, end, false, undefined, start, null, submitSearch)}
+						open={(type, id) => { submitSearch(); open(type, id); }}
+						onPlay={(type, id) => {
+							submitSearch();
+							if (type === "songs") play(results.songs, results.songs.indexOf(id));
+							else play(type === "artists" ? db.artistTracks(id) : db.group(id));
+						}}
+					/>
+				) : (
+					<SearchStart {...{ profile, openGenre, cover, ui }} genres={db.genres}
+						onSearch={(text) => { setSearch(text); reset(); }}>
+						{children}
+					</SearchStart>
+				)}
+			</>
+		);
+	}
 	return (
 		<>
 			{artistBack ? (
@@ -269,7 +347,7 @@ export function Collection({
 			) : (
 				!grid &&
 				(!!source.length || batch?.syncable) &&
-				section !== "search" && !charts && (
+				!charts && (
 					<div className="collectionInfo">
 						<small>{count}</small>
 						{download}
@@ -320,7 +398,7 @@ export function Collection({
 							</button>
 						</>
 					)}
-					{(section === "search" || charts) && (
+					{charts && (
 						<small>{quantity("trackCount", ids.length)}</small>
 					)}
 					{!artistBack && playback}
@@ -359,35 +437,7 @@ export function Collection({
 					</SelectField>
 				</div>
 			)}
-			<div className="collectionFind">
-				<label className="search collectionSearch">
-					<Search size={19} />
-					<input
-						type="search"
-						placeholder={placeholder}
-						aria-label={placeholder}
-						value={search}
-						onChange={(e) => {
-							setSearch(e.target.value);
-							reset();
-						}}
-					/>
-				</label>
-				{!grid && (
-					<button
-						className="icon downloadedFilter"
-						aria-label={ui.onlyDownloaded}
-						title={ui.onlyDownloaded}
-						aria-pressed={downloaded}
-						onClick={() => {
-							if (!downloaded) notify(ui.onlyDownloaded);
-							toggleDownloaded();
-						}}
-					>
-						<ListFilter size={20} />
-					</button>
-				)}
-			</div>
+			{find}
 			{!ids.length ? (
 				<p>
 					{section === "recent" && !source.length

@@ -1,3 +1,5 @@
+import { matchesTerms, normalizeSearch, searchTerms } from "./search.js";
+
 export const albumOrders = [
 	"new",
 	"recent",
@@ -88,10 +90,10 @@ export function albumResults(
 			albums.sort((a, b) => (random.get(a.id) || 0) - (random.get(b.id) || 0));
 			break;
 	}
-	const q = search.trim().toLowerCase();
-	if (q)
+	const terms = searchTerms(search);
+	if (terms.length)
 		albums = albums.filter((a) =>
-			(a.title + " " + a.artist).toLowerCase().includes(q),
+			matchesTerms(normalizeSearch(a.title + " " + a.artist), terms),
 		);
 	return albums.map((a) => a.id);
 }

@@ -1138,7 +1138,7 @@ function App() {
 			<DownloadedIcon className="saved" role="img" aria-label={ui.downloaded} />
 		) : null;
 	}
-	function rows(ids, end, record = false, counts, start = 0, listRows) {
+	function rows(ids, end, record = false, counts, start = 0, listRows, onSelect) {
 		const showPlay = key === "top" || (key === "home" && ids === db.top);
 		// Duplicate entries in a playlist keep their absolute occurrence.
 		const visible = ids.slice(start, end);
@@ -1165,7 +1165,10 @@ function App() {
 							name: t.name + " · " + t.artist,
 						})}
 						className="main"
-						select={() => (active ? toggle() : play(ids, i))}
+						select={() => {
+							if (!active || !now.playing) onSelect?.();
+							active ? toggle() : play(ids, i);
+						}}
 					>
 						{counts && <span className="chartRank">{i + 1}</span>}
 						{showPlay && (
@@ -1544,14 +1547,15 @@ function App() {
 					</button>
 				</MobileSettings>
 			);
-		if (key === "genres")
-			return db.genres.map((t) => {
-				const title = t.genre || ui.unknownGenre;
-				return link(Tags, title, () => go("group", {
-					kind: "genre", groupId: t.genre, title,
-					ids: db.ids.filter((id) => tracks[id].genre === t.genre),
-				}));
+		function openGenre(t) {
+			if (!t) return go("genres");
+			go("group", {
+				kind: "genre", groupId: t.genre, title: t.genre || ui.unknownGenre,
+				ids: db.ids.filter((id) => tracks[id].genre === t.genre),
 			});
+		}
+		if (key === "genres")
+			return db.genres.map((t) => link(Tags, t.genre || ui.unknownGenre, () => openGenre(t)));
 		if (key === "library") {
 			const wave = mixes.find(m => m.kind === 1);
 			return (
@@ -1618,6 +1622,21 @@ function App() {
 						grid,
 					])}
 					page={page}
+					searchStart={key === "search" && {
+						profile: JSON.stringify([account.server, account.user]),
+						openGenre,
+						lists: playlists,
+						open: (type, id) => {
+							if (type === "artists") openArtist(db.artistByKey.get(id));
+							else if (type === "playlists") openPlaylist(playlists[id]);
+							else openAlbum(tracks[id]);
+						},
+						cover: (t) => <Cover t={t} />,
+						children: <>
+							{heading(recent.length ? "recent" : "new")}
+							<div className="shelf">{tiles((recent.length ? recent : db.newest).slice(0, 14))}</div>
+						</>,
+					}}
 					server={account.server}
 					loadChart={charts.available && loadChart}
 					charts={key === "charts" ? charts : null}

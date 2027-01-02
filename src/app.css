@@ -191,7 +191,6 @@ nav {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
 	gap: 3px;
-	margin-top: 12px;
 }
 .link {
 	width: 100%;
@@ -1149,8 +1148,8 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 	align-items: center;
 	margin-bottom: 25px;
 }
-/* A standalone heading already separates the title from its filters. */
-.pagehead:has(> div > h1:only-child):has(+ .albumFilters) {
+/* A standalone heading already separates the title from the filters or genre grid. */
+.pagehead:has(> div > h1:only-child):has(+ :is(.albumFilters, .genres)) {
 	margin-bottom: 0;
 }
 .pagehead > div {

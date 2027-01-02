@@ -1,3 +1,5 @@
+import { searchTracks } from "./search.js";
+
 // The desktop and Android clients send the initial selection in one request.
 export const playlistLimit = 50;
 
@@ -9,18 +11,7 @@ export function duplicateName(lists, name, except) {
 }
 
 export function playlistMatches(db, ids, query, limit) {
-	const words = query.trim().toLowerCase().split(/\s+/);
-	const result = [];
-	for (const id of ids) {
-		if (words[0]) {
-			const t = db.library[id];
-			const text = [t.name, t.artist, t.album].join(" ").toLowerCase();
-			if (!words.every((word) => text.includes(word))) continue;
-		}
-		result.push(id);
-		if (result.length === limit) break;
-	}
-	return result;
+	return searchTracks(db.library, ids, query, limit);
 }
 
 export function toggleTrack(ids, id) {

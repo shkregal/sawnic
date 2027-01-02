@@ -1,3 +1,6 @@
+import { SearchStart, recordSearch } from "./SearchStart";
+import { searchLibrary } from "./search.js";
+import { SearchResults } from "./SearchResults";
 import { ClosePrompt } from "./ClosePrompt";
 import { PageEnd, TrackWindow } from "./TrackWindow";
 import { trackBatch } from "./trackRange.js";
@@ -398,7 +401,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 	const initialPage = startPages.includes(startPage) ? startPage : "home";
 	const [trail, setTrail] = useState([routeFor(initialPage)]),
 		[pos, setPos] = useState(0),
-		[query, setQuery] = useState("");
+		[query, setQuery] = useState(null);
 	const [storedLists, setLists] = useState(initialLists),
 		[fav, setFav] = useState(favs),
 		[history, setHistory] = useState(recent);
@@ -534,7 +537,8 @@ function App({ data: initialData, account, logout, setAccount }) {
 		observer.observe(input.current);
 		return () => observer.disconnect();
 	}, []);
-	const page = query ? "search" : trail[pos],
+	const searching = query !== null;
+	const page = searching ? "search" : trail[pos],
 		current = all[queue[index].id],
 		mix = mixList.find((m) => m.kind === selectedMix) ?? mixList[0];
 	const sound = useSound(audio, volume, current.replayGain);
@@ -704,9 +708,9 @@ function App({ data: initialData, account, logout, setAccount }) {
 		seekbackward: ({ seekOffset }) =>
 			seek(Math.max(0, elapsed - (seekOffset || 10))),
 	});
+	const results = useMemo(() => searchLibrary(data, lists, query), [data, lists, query]);
 	const base = useMemo(() => {
 		const ids = data.ids;
-		const q = query.toLowerCase().trim();
 		return {
 			fav,
 			albums,
@@ -718,16 +722,9 @@ function App({ data: initialData, account, logout, setAccount }) {
 			top: data.top,
 			charts: chart?.ids ?? [],
 
-			search: q
-				? ids.filter((i) =>
-						[all[i].name, all[i].artist, all[i].album]
-							.join(" ")
-							.toLowerCase()
-							.includes(q),
-					)
-				: [],
+			search: results?.songs ?? [],
 		};
-	}, [data, all, query, fav, recentShelf, recentSongs, showRecentAlbums, chart]);
+	}, [data, results, fav, recentShelf, recentSongs, showRecentAlbums, chart]);
 	const albumFilter = useAlbumFilter(
 		data,
 		history,
@@ -813,24 +810,30 @@ function App({ data: initialData, account, logout, setAccount }) {
 			</AlbumLink>
 		);
 	}
+	function changeSearch(value) {
+		setLimit(trackBatch);
+		setQuery(value);
+		main.current.scrollTop = 0;
+	}
 	function go(p) {
 		setLimit(trackBatch);
 		close();
-		setQuery("");
+		setQuery(null);
 		if (trail[pos] !== p) {
 			setTrail([...trail.slice(0, pos + 1), p]);
 			setPos(pos + 1);
 		}
 		main.current.scrollTop = 0;
 	}
-	const canBack = !!pos || !!query;
-	const canForward = pos < trail.length - 1 && !query;
+	const canBack = !!pos || searching;
+	const canForward = pos < trail.length - 1 && !searching;
 	function move(d) {
 		if (d < 0 ? !canBack : !canForward) return;
 		setLimit(trackBatch);
 		close();
-		if (query) {
-			setQuery("");
+		if (searching) {
+			changeSearch(null);
+			input.current.blur();
 			return;
 		}
 		setPos((v) => Math.max(0, Math.min(v + d, trail.length - 1)));
@@ -1016,6 +1019,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 	}
 	function play(q, i = 0, shuffle = random) {
 		if (!q.length) return;
+		if (searching && q === content) recordSearch(profile, query);
 		const station = mixList.find((m) => m.kind < 2 && m.ids === q);
 		const wave = station?.kind === 1;
 		// Keep the 6:1 sequence unless Shuffle was explicitly requested.
@@ -1025,8 +1029,10 @@ function App({ data: initialData, account, logout, setAccount }) {
 		playQueue(next);
 	}
 	function select(q, i, active) {
-		if (active && (playing || elapsed > 0)) setPlaying(!playing);
-		else play(q, i);
+		if (active && (playing || elapsed > 0)) {
+			if (searching && q === content && !playing) recordSearch(profile, query);
+			setPlaying(!playing);
+		} else play(q, i);
 	}
 	function startRadio(seed, refresh = false) {
 		const replace = !refresh || playback.source === radio?.ids;
@@ -1346,7 +1352,7 @@ function App({ data: initialData, account, logout, setAccount }) {
 				return;
 			if (e.key === "Escape") {
 				close();
-				setQuery("");
+				if (searching) changeSearch(null);
 				input.current.blur();
 				return;
 			}
@@ -1673,6 +1679,23 @@ function App({ data: initialData, account, logout, setAccount }) {
 		return null;
 	}
 	function view() {
+		if (searching && !query.trim())
+			return (
+				<SearchStart
+					key={profile}
+					ui={ui}
+					profile={profile}
+					genres={data.genres}
+					openGenre={(t) => go(t ? "genre/" + t.id : "genres")}
+					cover={(t) => <Cover n={t.art} />}
+					onSearch={(text) => {
+						changeSearch(text);
+						input.current.focus();
+					}}
+				>
+					{shelf(recentShelf.length ? "recent" : "new")}
+				</SearchStart>
+			);
 		const grid =
 				page === "artists" ||
 				(page === "recent" && showRecentAlbums) ||
@@ -1719,6 +1742,32 @@ function App({ data: initialData, account, logout, setAccount }) {
 				)}
 			</div>
 		);
+		if (results)
+			return (
+				<SearchResults
+					ui={ui}
+					db={data}
+					quantity={quantity}
+					results={results}
+					lists={lists}
+					cover={(t) => <Cover n={t.cover} />}
+					tools={actions}
+					reset={() => { main.current.scrollTop = 0; }}
+					tracks={(start, end, preview) =>
+						trackRows(content, end, preview ? "top" : "normal", undefined, start)}
+					open={(type, id) => {
+						recordSearch(profile, query);
+						if (type === "playlists") go("list/" + id);
+						else if (type === "artists") openArtist(data.artistByKey.get(id));
+						else openAlbum(all[id]);
+					}}
+					onPlay={(type, id) => {
+						if (type === "songs") return play(content, content.indexOf(id));
+						recordSearch(profile, query);
+						play(type === "artists" ? data.artistTracks(id) : data.group(id));
+					}}
+				/>
+			);
 		return (
 			<div className="page">
 				{kind === "artist" && album ? (
@@ -2311,22 +2360,28 @@ function App({ data: initialData, account, logout, setAccount }) {
 						<Search size={19} />
 						<input
 							ref={input}
-							value={query}
+							value={query ?? ""}
 							placeholder={shortSearch ? ui.search : ui.placeholder}
 							aria-label={ui.search}
-							onFocus={close}
-							onChange={(e) => {
-								setLimit(trackBatch);
-								setQuery(e.target.value);
-								main.current.scrollTop = 0;
+							onFocus={() => {
+								close();
+								if (!searching) changeSearch("");
 							}}
+							onKeyDown={(e) => {
+								if (results?.best && e.key === "Enter" && !e.nativeEvent.isComposing)
+									recordSearch(profile, query);
+							}}
+							onChange={(e) => changeSearch(e.target.value)}
 						/>
-						{query ? (
+						{searching ? (
 							<Icon
-								label={ui.clearSearch}
+								label={query ? ui.clearSearch : ui.close}
 								size={16}
 								icon={X}
-								onClick={() => setQuery("")}
+								onClick={() => {
+									changeSearch(query ? "" : null);
+									if (query) input.current.focus();
+								}}
 							/>
 						) : (
 							<kbd>Ctrl K</kbd>

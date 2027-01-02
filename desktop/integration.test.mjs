@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:net";
 import { once } from "node:events";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import {
@@ -12,6 +12,7 @@ import {
 	socketPaths,
 	activity,
 } from "./discord.mjs";
+import { readPreferences } from "./preferences.mjs";
 import { startupManager, startupMode } from "./startup.mjs";
 
 test("XDG startup writes a quoted command and removes it when disabled", (t) => {
@@ -78,6 +79,24 @@ test("Packaged Windows startup registers the current executable", () => {
 	manager.set(false);
 	assert.equal(manager.enabled(), false);
 });
+test("Discord defaults on for new profiles and preserves saved choices", (t) => {
+	const dir = mkdtempSync(join(tmpdir(), "sawn-prefs-"));
+	t.after(() => rmSync(dir, { recursive: true, force: true }));
+	const file = join(dir, "desktop.json");
+	assert.equal(readPreferences(file).discord, true);
+	for (const discord of [undefined, false, true]) {
+		writeFileSync(file, JSON.stringify({ discord, startMinimized: true, closeToTray: false }));
+		const prefs = readPreferences(file);
+		assert.equal(prefs.discord, discord ?? true);
+		assert.equal(prefs.startMinimized, true);
+		assert.equal(prefs.closeToTray, false);
+	}
+	for (const invalid of ["{", "null", "[]", '{"discord":"false"}']) {
+		writeFileSync(file, invalid);
+		assert.equal(readPreferences(file).discord, false);
+	}
+});
+
 test("Discord publishes only playback information, excluding any library URLs", () => {
 	assert.equal(socketPaths("win32")[0], "\\\\.\\pipe\\discord-ipc-0");
 	const playing = activity({

@@ -4,6 +4,21 @@ import { newer } from "../desktop/updates.mjs";
 // removes its history. scripts/release-notes.mjs uses the same translations.
 export const releases = [
 	{
+		version: "0.7.3",
+		en: [
+			"Search by artist, track and album in any order. Extra spaces no longer affect matches.",
+			"See the top result or filter by tracks, artists, albums and playlists. Search opens with recent queries, genres and albums.",
+			"Desktop navigation and the Genres page have tighter spacing.",
+			"Discord Rich Presence is on by default for new desktop profiles. Saved choices stay unchanged. Manage sharing in Settings → Integrations.",
+		],
+		ru: [
+			"Ищи музыку по исполнителю, названию трека и альбому в любом порядке. Лишние пробелы больше не мешают поиску.",
+			"В поиске появились лучшее совпадение и фильтры по трекам, исполнителям, альбомам и плейлистам. До ввода запроса видны история поиска, жанры и альбомы.",
+			"На ПК уменьшили отступы в боковой панели и в разделе «Жанры».",
+			"В новых профилях на ПК Discord Rich Presence включён по умолчанию. Сохранённый выбор не изменится. Управлять показом музыки можно в настройках интеграций.",
+		],
+	},
+	{
 		version: "0.7.2",
 		en: [
 			"Album covers appear one at a time in mix banners on Home.",

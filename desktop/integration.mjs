@@ -1,26 +1,11 @@
-import { closePreferences, windowClose } from "./windowClose.mjs";
+import { readPreferences } from "./preferences.mjs";
+import { windowClose } from "./windowClose.mjs";
 import { desktopControls } from "./controls.mjs";
 import { app, dialog, Tray, Menu, nativeImage } from "electron";
-import { readFileSync, writeFileSync, renameSync } from "node:fs";
+import { writeFileSync, renameSync } from "node:fs";
 import path from "node:path";
 import { startupManager, startupMode } from "./startup.mjs";
 import { DiscordPresence } from "./discord.mjs";
-
-function readPreferences(file) {
-	try {
-		const saved = JSON.parse(readFileSync(file, "utf8"));
-		return {
-			...closePreferences(saved),
-			startMinimized:
-				typeof saved.startMinimized === "boolean"
-					? saved.startMinimized
-					: undefined,
-			discord: saved.discord === true,
-		};
-	} catch {
-		return { ...closePreferences(), discord: false };
-	}
-}
 
 export function desktopIntegration(win, handle, icon, clearCache) {
 	const file = path.join(app.getPath("userData"), "desktop.json");

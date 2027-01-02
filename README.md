@@ -17,12 +17,12 @@ Under **Assets**, choose **one file** for your device. Each package includes eve
 
 The Windows installer is unsigned. The Android package is signed. The `.yml` and `.blockmap` files are for automatic updates. To verify a download, compare its SHA-256 hash with the entry in `SHA256SUMS.txt`.
 
-## What’s new in 0.7.2
+## What’s new in 0.7.3
 
-- Album covers appear one at a time in the mix banners on Home. Sawnic respects your device’s reduced motion setting.
-- On Android, the sign-in form adapts to the space above the keyboard so you can reach **Sign in**.
-- Android Autofill can match the sign-in form to Sawnic’s app ID. The internal WebView address is no longer sent as a website.
-- Android track lists keep artist names on one line. Long credits end with an ellipsis, and you can still tap each visible name.
+- Find a track by typing the artist, title and album in any order. Extra spaces and capitalization no longer affect matches.
+- Open [Search](#search) for recent queries, genres and albums. See the top result or filter by tracks, artists, albums and playlists.
+- On desktop, Home sits closer to the logo and the Genres grid sits closer to its heading.
+- [Discord Rich Presence](#discord-rich-presence) is on by default for new desktop profiles. Sawnic keeps your saved choice.
 
 ## Navidrome plugins
 
@@ -36,7 +36,7 @@ You can browse your library and play music with a regular Navidrome account. Ser
 
 ## Screenshots
 
-Sawnic 0.7.2 on desktop and Android, captured in Chromium with the same demo library.
+Sawnic 0.7.3 on desktop and Android, captured in Chromium with the same demo library.
 
 ![Desktop Home with My Wave, favorite tracks, recently played albums and the player](docs/screenshots/desktop-home.png)
 
@@ -46,6 +46,13 @@ Sawnic 0.7.2 on desktop and Android, captured in Chromium with the same demo lib
   <img src="docs/screenshots/android-home.png" width="32%" alt="Android Home with My Wave, favorite tracks and recently played albums">
   <img src="docs/screenshots/android-album.png" width="32%" alt="Burning Sky by Mira Vale with the album track list and download controls">
   <img src="docs/screenshots/android-player.png" width="32%" alt="Now playing with album art, playback controls, audio output, lyrics and queue">
+</p>
+
+### Search results
+
+<p align="center">
+  <img src="docs/screenshots/desktop-search.png" width="73%" alt="Desktop search for Mira Vale with the artist, matching tracks and albums">
+  <img src="docs/screenshots/android-search.png" width="23%" alt="Android search with five filters and the top result above the track list">
 </p>
 
 ### My Wave
@@ -107,6 +114,16 @@ Drag the right edge of the desktop sidebar to resize it. Drag it all the way lef
 Open **Recently played** in the desktop sidebar or in **Library** on Android. Switch between **Tracks** and **Albums**. Your device remembers the last view. Home always shows recently played albums, with one cover per album.
 
 Choose **Dark**, **Light**, **OLED black** or **Linen** in **Settings → Appearance** on desktop and Android. Ten accent colors are available. Each device remembers its own selection.
+
+## Search
+
+Press **Ctrl+K** or click the search field on desktop. On Android, open **Search** and tap the field to type. Before you type, you can browse genres or return to recently played albums.
+
+Try `Vale Sunward Mira` to find *Sunward* by Mira Vale. Every word must match, but the order does not matter. You can also use part of a word. The same matching works in Favorites and playlists.
+
+**All** highlights the top result and previews matching tracks, artists, albums and playlists. Choose a filter to see every match in that category. On Android, **Tracks** also lets you show only downloaded songs.
+
+Sawnic keeps up to five recent queries on this device for each server and account. Select one to run it again, use **×** to remove it or choose **Clear** to remove the entire search history.
 
 ## Audio quality
 
@@ -199,7 +216,7 @@ The extension uses a local socket in the user's private runtime directory. The p
 
 ### Discord Rich Presence
 
-Start the Discord desktop app, allow activity sharing in Discord and enable **Settings → Integrations → Discord Rich Presence** in Sawnic. The public Sawnic application ID is built in. While you listen, Sawnic sends the title, artist and playback timing to the local Discord client. Pausing clears the activity. Library URLs and Navidrome credentials stay out of the activity. See [Discord RPC](https://docs.discord.com/developers/topics/rpc).
+Discord Rich Presence is on by default for new desktop profiles. You can turn it off in **Settings → Integrations → Discord Rich Presence**. Existing profiles keep their saved choice. To show your music, run the Discord desktop app and allow activity sharing in Discord. The public Sawnic application ID is built in. While you listen, Sawnic sends the title, artist and playback timing to the local Discord client. Pausing clears the activity. Library URLs and Navidrome credentials stay out of the activity. See [Discord RPC](https://docs.discord.com/developers/topics/rpc).
 
 ## Updates
 
