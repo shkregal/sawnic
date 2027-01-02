@@ -36,34 +36,41 @@ You can browse your library and play music with a regular Navidrome account. Ser
 
 ## Screenshots
 
-### Favorites on desktop and Android
+Sawnic 0.7.2 on desktop and Android, captured in Chromium with the same demo library.
 
-<p align="center">
-  <img src="docs/screenshots/desktop-favorites.png" width="74%" alt="Desktop Favorites with download and sort controls, and a heart beside the lyrics button">
-  <img src="docs/screenshots/android-favorites.png" width="22%" alt="Android Favorites with a partially downloaded collection waiting for Wi-Fi">
-</p>
-
-### Desktop
-
-![Home with My Wave, Favorite tracks, recently played albums and the desktop player](docs/screenshots/desktop-home.png)
-
-<details>
-<summary>Browse albums on desktop</summary>
-
-![Albums sorted by date added, with search, sorting controls and the playback queue button](docs/screenshots/desktop-albums.png)
-
-</details>
+![Desktop Home with My Wave, favorite tracks, recently played albums and the player](docs/screenshots/desktop-home.png)
 
 ### Android
 
-- **Shuffle** reorders the queue without restarting the current song. Turn it off to restore the original order. **Repeat** cycles through queue, track and off. The small **1** means the current song will repeat. Repeat takes priority over autoplay, and the sleep timer still stops playback.
 <p align="center">
-  <img src="docs/screenshots/android-home.png" width="32%" alt="Android Home with My Wave, Favorite tracks and recently played albums">
-  <img src="docs/screenshots/android-album.png" width="32%" alt="Album view with download, shuffle and track controls">
+  <img src="docs/screenshots/android-home.png" width="32%" alt="Android Home with My Wave, favorite tracks and recently played albums">
+  <img src="docs/screenshots/android-album.png" width="32%" alt="Burning Sky by Mira Vale with the album track list and download controls">
   <img src="docs/screenshots/android-player.png" width="32%" alt="Now playing with album art, playback controls, audio output, lyrics and queue">
 </p>
 
-*Desktop and Android Home show 0.6.3. On Android, Favorites shows 0.5.8 and the album and player views show 0.5.1. All screenshots use demo libraries on Linux and Android 14.*
+### My Wave
+
+<p align="center">
+  <img src="docs/screenshots/desktop-wave.png" width="73%" alt="Desktop My Wave with six moods and a selection of tracks for Happy">
+  <img src="docs/screenshots/android-wave.png" width="23%" alt="Android My Wave with Happy selected and a search field for the mix">
+</p>
+
+<details>
+<summary>Favorites on desktop and Android</summary>
+
+<p align="center">
+  <img src="docs/screenshots/desktop-favorites.png" width="73%" alt="Desktop Favorites sorted by date liked with search and download controls">
+  <img src="docs/screenshots/android-favorites.png" width="23%" alt="Android Favorites with downloaded tracks and shuffle and play controls">
+</p>
+
+</details>
+
+<details>
+<summary>Albums on desktop</summary>
+
+![Desktop album grid sorted by date added, with album search and the player](docs/screenshots/desktop-albums.png)
+
+</details>
 
 ## First listen
 
@@ -124,6 +131,7 @@ Artist profiles still show all-time server counts. **Most played** always reflec
 - Tap the speedometer in **Now playing** to choose a speed from 0.5× to 2× and optionally preserve pitch.
 - **Home** shows up to five banners, including **Top This Week** when weekly rankings are available. Swipe in either direction or tap a dot to switch. Tap a cover to play its track or the background to open the mix. Refresh **My Wave** or **Your Mix** with the circular arrow. Open an album to see its tracks and more releases by the artist.
 - **Now playing** opens when you tap the mini player. Use the microphone for lyrics and the list icon for the queue. Tap a timed lyric to seek or choose a song in the queue. Open **… → Sleep timer** to stop after a set duration or at the end of the track. The timer runs in the playback service, including when the screen is locked.
+- **Shuffle** reorders the queue without restarting the current song. Turn it off to restore the original order. **Repeat** cycles through queue, track and off. The small **1** means the current song will repeat. Repeat takes priority over autoplay, and the sleep timer still stops playback.
 - **Queue** remembers the track, position, order, shuffle and repeat for each account. After a restart, playback stays paused. Tap **… → Play next** on a song. In the queue, drag the grip to reorder upcoming tracks, tap **×** to remove one or **Clear** to remove all upcoming songs and stop autoplay for this queue.
 - **Track radio** uses server suggestions when available and ranks tracks in your library. Refresh the selection without restarting the current track or save it as a playlist.
 - **Copy link** in a track’s **…** menu creates a public link valid for seven days. Anyone with the link can listen. Your Navidrome account needs sharing permission.
